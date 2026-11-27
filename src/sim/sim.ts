@@ -72,7 +72,7 @@ export interface Enemy {
   state: EState; st: number; freeze: number; coat: number; coatMax: number; cracked: number; shield: boolean;
   atk: EAttack | null; atkHit: boolean; combo: Combo; passive: boolean; think: number; strafe: number;
   wallArmed: number; hitFlash: number; spawn: { x: number; z: number }; lastHitKind: HitKind | null; shake: number;
-  stun: number; brokenT: number; hBase: number; freezeAt: number;
+  stun: number; brokenT: number; hBase: number; freezeAt: number; /** frames it has stood on a ledge above the player */ perch?: number;
   /** (powers) statuses: slow, burn, foam/glue/set lock, carried, tied */
   sx: EStatus;
   /** (campaign) a boss id (campaign.ts runs its phases), body scale, how fast it thinks (1 = normal) */
@@ -954,6 +954,13 @@ export class Sim {
     // ---- AI: approach, keep distance, strafe, take the attack token
     neutral();
     if (e.passive || p.ko > 0) { b.vx *= 0.8; b.vz *= 0.8; face(0.05); this.integrateBody(b, G); return; }
+    // a foe knocked up onto a ledge with water or a drop between it and the player used to stand there for good (the fight
+    // could not end): after 3 s up there it jumps back down towards where it came in
+    if (b.ground && b.y > 0.6 && !e.boss && p.b.y < b.y - 0.5) {
+      e.perch = (e.perch ?? 0) + 1;
+      if (e.perch > 180) { const sx = e.spawn.x - b.x, sz = e.spawn.z - b.z, sl = Math.hypot(sx, sz) || 1; b.vy = 7; b.vx = sx / sl * 6; b.vz = sz / sl * 6; b.ground = false; e.perch = 0; this.emit('hopdown', { id: e.id }); this.integrateBody(b, G); return; }
+    } else if (b.ground) e.perch = 0;
+    if (!b.ground && (e.perch ?? 0) === 0 && b.y > 0.3 && e.state === 'idle') { this.integrateBody(b, G); return; } // (in the hop: no steering)
     e.think -= ts * (e.aggro ?? 1);
     const pref = e.kind === 'varnisher' ? 8.5 : e.kind === 'hound' ? 4.0 : 2.2;
     let tx = 0, tz = 0;

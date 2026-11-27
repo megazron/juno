@@ -1,4 +1,4 @@
-// Shared pieces for the level environments (step 6, owner: "The world should be different based on levels").
+// Shared pieces for the level environments (step 6: every level has its own world).
 // Everything here is my own three.js code; the only third-party data are the CC0 textures and skies listed in
 // docs/LEGAL.md (ambientCG, Poly Haven), loaded from public/env/.
 import * as THREE from 'three';

@@ -150,8 +150,8 @@ function enemyPD(e: Enemy, phase: number, t: number, stF: number): PD {
   // (review of the 1-3 clip: a launched knight flew and lay like a plank) a body in the air is thrown, not posed: the back
   // arches, the head goes back, arms and legs trail and flail out of step, each foe twisted its own way; on the ground it
   // sprawls unevenly (one knee up, one arm across, the head rolled aside) and its limbs bounce once as it lands
-  const side = (e.id * 37) % 2 ? 1 : -1;
-  if (e.state === 'air') { const fl = Math.sin(t * 11 + e.id), f2 = Math.cos(t * 9 + e.id * 2);
+  const eid = Number.isFinite(e.id) ? e.id : 0, side = (eid * 37) % 2 ? 1 : -1; // (the footprint generator poses a foe with no id)
+  if (e.state === 'air') { const fl = Math.sin((t || 0) * 11 + eid), f2 = Math.cos((t || 0) * 9 + eid * 2);
     pd = { ...pd, p: -20 - Math.min(65, e.st * 3), spine: [-14, 0, 9 * side], chest: [-18, 22 * side, 0], head: [-24, -18 * side, 0], armL: [-118 + 30 * fl, 0, 34 + 26 * (side > 0 ? 1 : 0)], foreL: [-30 - 20 * f2, 0, 0], armR: [-74 - 38 * f2, 0, -48 + 18 * fl], foreR: [-50 + 20 * fl, 0, 0],
       thighL: [-50 + 25 * fl, 0, 8], shinL: [62 + 28 * f2, 0, 0], thighR: [-12 - 25 * fl, 0, -8], shinR: [42 - 25 * f2, 0, 0] }; }
   if (e.state === 'down' || e.state === 'dead') pd = { ...pd, ...sprawl(side, Math.exp(-e.st / 7)) };

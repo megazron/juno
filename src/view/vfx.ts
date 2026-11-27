@@ -1,4 +1,4 @@
-// (vfx) The attack-effects toolkit (owner: "Every attack should have a different effect", the feel of a heavy, spectacular
+// (vfx) The attack-effects toolkit (every attack has its own effect: the feel of a heavy, spectacular
 // action game: embers, debris, energy arcs, shockwaves, distortion, slow-mo and camera drama). Each move is a
 // COMPOSITION of layers, written as a short recipe; tools/vfx_test.ts checks that no two moves share a recipe.
 // Layers (name:args, separated by spaces):
