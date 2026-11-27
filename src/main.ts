@@ -344,7 +344,8 @@ async function storyHold() {
   // (review of the 1-2 clip) the card fades out BEFORE play begins: the first transformation used to flash under the fading title
   hold.style.opacity = '0'; setTimeout(() => hold.remove(), 1600);
   await new Promise((r) => setTimeout(r, 1100));
-  started = true; if (story.lv.beats[1]?.k !== 'cut') storyView?.showTitle();
+  // (review of the 1-2 clip) no level title over a transformation or a cutscene that comes in the first beats: the card has just shown it
+  started = true; if (!story.lv.beats.slice(1, 4).some((b) => b.k === 'cut')) storyView?.showTitle();
 }
 if (Q.get('autostart') === '1') { if (story) storyHold(); else begin(); }
 const touchOn = Q.get('touch') === '1' || matchMedia('(pointer: coarse)').matches;

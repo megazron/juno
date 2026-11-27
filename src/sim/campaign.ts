@@ -139,8 +139,9 @@ export const CUTS: Record<string, Cut> = {
       cast: [{ who: 'juno', g: 'kneel_over', look: 'face:ennis' }, { who: 'ennis', g: 'lie_reach', look: null }, { who: 'ennis', g: 'lie', look: null, at: 120 }] },
     { f: 120, from: P(1.0, 0.8, 2.7), to: P(0.8, 0.72, 2.4), look: 'wrist', letter: true, fov: 26,
       cast: [{ who: 'juno', g: 'kneel_wrist', look: 'wrist' }] },
-    { f: 150, from: P(2.0, 0.4, 0.5), to: P(1.8, 0.42, 0.75), look: 'face:juno', letter: true, fov: 30, act: (s, r) => { r.ennis(s, false); }, line: L('c5', 'juno', 'Hey. Hey, stay with me. Please.'),
-      cast: [{ who: 'juno', g: 'kneel_over', look: 'face:ennis' }, { who: 'juno', g: 'kneel_hurt', look: [3, 0.2, 1.6], at: 100 }] },
+    // (review of the g1 clip: from 0.4 m up this showed the crown of his bowed head. The lens is on the deck now and his eyes are on where Ennis's face was)
+    { f: 150, from: P(1.55, 0.12, 1.05), to: P(1.35, 0.14, 1.25), look: 'face:juno', letter: true, fov: 30, act: (s, r) => { r.ennis(s, false); }, line: L('c5', 'juno', 'Hey. Hey, stay with me. Please.'),
+      cast: [{ who: 'juno', g: 'kneel_over', look: [1.6, 0.25, 1.5] }, { who: 'juno', g: 'kneel_hurt', look: [2.4, 0.5, 1.5], at: 110 }] },
   ] },
   first_transform: { id: 'first_transform', music: 'transform', shots: [
     { f: 130, from: P(0.7, 0.2, 2.2), to: P(0.55, 0.15, 1.8), mode: 'ots', who: 'juno', look: 'face:boss', letter: true, fov: 46, line: L('t1', 'juno', 'It turned him into glass. It is coming for the next one.'),

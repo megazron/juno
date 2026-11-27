@@ -152,7 +152,7 @@ export function storm(ctx: Ctx, o: { sun: THREE.DirectionalLight; rim: THREE.Dir
     // a real strike flickers: two or three pulses in the first 0.4 s, then dies
     const pulse = flT < 0.45 ? (Math.sin(flT * 55) * 0.5 + 0.5) * Math.exp(-flT * 5) + Math.exp(-flT * 9) * 0.6 : 0;
     S.flash = fl * pulse;
-    o.sun.intensity = base.sun + S.flash * 7; o.rim.intensity = base.rim + S.flash * 3; o.hemi.intensity = base.hemi + S.flash * 2.2;
+    o.sun.intensity = base.sun + S.flash * 3.5; o.rim.intensity = base.rim + S.flash * 3; o.hemi.intensity = base.hemi + S.flash * 2.2;
     o.sun.color.setRGB(0.56 + S.flash * 0.4, 0.65 + S.flash * 0.3, 0.78 + S.flash * 0.2);
     cloud.u.flash.value = S.flash; cloud.u.dir.value.copy(flashDir); cloud.u.t.value = t;
     (sc.fog as THREE.Fog).color.copy(fogCol).lerp(new THREE.Color('#41506a'), Math.min(1, S.flash * 0.5)); (sc.background as THREE.Color).copy((sc.fog as THREE.Fog).color);
