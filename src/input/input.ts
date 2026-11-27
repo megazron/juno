@@ -62,10 +62,22 @@ export class Input {
     if (b(13)) held |= B.T0;
     const r = { held, mx: dz(p.axes[0] || 0), my: dz(p.axes[1] || 0), lx: dz(p.axes[2] || 0), ly: dz(p.axes[3] || 0) };
     if (held || r.mx || r.my || r.lx || r.ly) this.usingPad = true;
-    if (b(9)) this.onKey('PadStart');
     return r;
   }
 
+  /** (cheat menu, pause) pad buttons as key codes on the frame they go down: Pad0..Pad15, and Start as PadStart too.
+   *  Polled every drawn frame, so it works on the title and in pause, when the sim (and pad()) does not run. */
+  private padPrev: boolean[] = [];
+  pollPadKeys() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const p = (this.padIndex >= 0 ? pads[this.padIndex] : null) || Array.from(pads).find((x) => x) || null;
+    if (!p) return;
+    for (let i = 0; i < Math.min(16, p.buttons.length); i++) {
+      const on = !!p.buttons[i]?.pressed;
+      if (on && !this.padPrev[i]) { this.usingPad = true; this.onKey(i === 9 ? 'PadStart' : 'Pad' + i); }
+      this.padPrev[i] = on;
+    }
+  }
   /** camera look since the last call (mouse, right stick); called once per rendered frame */
   takeLook(dt: number) {
     let x = this.look.x, y = this.look.y; this.look.x = 0; this.look.y = 0;

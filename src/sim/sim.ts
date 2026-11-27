@@ -92,7 +92,7 @@ export interface Trap { x: number; z: number; r: number; life: number }
 
 export type SimEvent = { t: string; [k: string]: any };
 
-export interface Settings { parryWindow: number; warmthDrain: boolean; infiniteSpark: boolean; passive: boolean; autoRespawn: boolean; fullBeatUses: number }
+export interface Settings { parryWindow: number; warmthDrain: boolean; infiniteSpark: boolean; passive: boolean; autoRespawn: boolean; fullBeatUses: number; /** (test cheats) Juno takes no harm */ god?: boolean; /** (test cheats) any hit that lands finishes a foe */ oneHit?: boolean }
 
 function rngNext(s: { v: number }) { // mulberry32
   let t = (s.v = (s.v + 0x6d2b79f5) | 0);
@@ -696,6 +696,7 @@ export class Sim {
     }
     dmg *= shatterBonus(this, e, heavyish && kind !== 'light');
     if (this.dmgHook) dmg = this.dmgHook(e, dmg, { kind, heavy: heavyish, armor: !!h.armor || glass, form: p.form, move: m.id });
+    if (this.settings.oneHit && e.kind !== 'statue') dmg = Math.max(dmg, e.hp + 1);
     e.hp -= dmg; e.hitFlash = 6; e.lastHitKind = kind;
     if (!glance || e.state === 'air') e.combo.hits++;
     if (e.dizzy <= 0 && kind !== 'finisher') { e.stagger += stg; if (e.stagger >= e.staggerMax) { e.stagger = e.staggerMax; e.dizzy = 300; this.emit('dizzy', { id: e.id }); } }
@@ -881,6 +882,7 @@ export class Sim {
     p.freeze = hs; if (e) e.freeze = hs;
     p.comboT = 0;
     this.emit('phit', { kind: a.kind, dmg: Math.round(dmg), x: b.x - dx * b.r, y: b.y + Math.min(1.1, b.h * 0.6), z: b.z - dz * b.r, dx, dz });
+    if (this.settings.god) p.hp = Math.max(p.hp, p.hpMax);
     if (p.hp <= 0) { p.hp = 0; p.ko = 90; this.emit('pko'); if (p.form !== 'human') this.forceHuman(false); }
     return 'hit';
   }
@@ -1186,6 +1188,7 @@ export class Sim {
       if (p.warmth <= 0) { p.warmth = 0; this.forceHuman(true); }
     } else p.warmth = Math.min(p.warmthMax, p.warmth + p.warmthMax * 0.1 * DT);
     if (this.settings.infiniteSpark) p.spark = p.sparkMax;
+    if (this.settings.god) { p.hp = p.hpMax; p.warmth = Math.max(p.warmth, p.warmthMax * 0.5); }
     // RUSH HOUR's speed: from running speed and combo pace
     if (p.form === 'rush') {
       const v = Math.hypot(p.b.vx, p.b.vz) / STATS.rush.sprint;

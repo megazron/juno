@@ -133,7 +133,9 @@ export class StoryView {
           const g = new THREE.Group(); g.position.set(x, 0, z + 0.5);
           const put = (geo: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number, rx = 0, ry = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.rotation.set(rx, ry, 0); me.castShadow = true; g.add(me); return me; };
           put(cylGeo(0.07, 0.11, y + 0.5, 10), M.steel, 0, (y + 0.5) / 2, 0); put(boxGeo(1.5, 0.08, 0.08), M.steel, 0, y, 0); put(boxGeo(0.3, 0.4, 0.22), M.dark, 0, y - 0.5, 0.12);
-          const hornM = (M.steel as THREE.Material).clone(); hornM.side = THREE.DoubleSide;
+          // (seen on the GPU: small, dark, unlit, it did not read) the horns are painted a worn signal cream, with a lit red tally lamp on the box
+          const hornM = new THREE.MeshStandardMaterial({ color: '#c8b98e', roughness: 0.55, metalness: 0.2, side: THREE.DoubleSide, emissive: '#2a2416', emissiveIntensity: 0.6 });
+          put(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshStandardMaterial({ color: '#400808', emissive: '#ff3020', emissiveIntensity: 3.0 }), 0, y - 0.38, 0.24);
           for (const i of [-1, 0, 1]) { const h = new THREE.Group(); h.position.set(i * 0.62, y, 0.05); h.rotation.y = i * 0.5; g.add(h);
             const cone = new THREE.Mesh(cylGeo(0.36, 0.05, 0.7, 18, true), hornM); cone.rotation.x = Math.PI / 2 - 0.12; cone.position.set(0, -0.05, 0.42); cone.castShadow = true; h.add(cone);
             const drv = new THREE.Mesh(cylGeo(0.09, 0.09, 0.3, 10), M.dark); drv.rotation.x = Math.PI / 2; h.add(drv); }

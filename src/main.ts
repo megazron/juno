@@ -36,9 +36,20 @@ import { StoryView } from './view/story_view.ts';
 import { KnotsScreen } from './ui/knots.ts';
 import { campaignBot } from './campaign_bot.ts';
 import { Vfx } from './view/vfx.ts';
-import { TransformCine, cineSettings } from './view/transform_cine/cine.ts';
+import { TransformCine, cineSettings, cineTestSession } from './view/transform_cine/cine.ts';
+import { NO_INPUT } from './sim/sim.ts';
+import { parseCheat, jumpTo, ffStep, FF_KEEP, CHEAT_WORD } from './sim/cheats.ts';
+import type { CheatOpts } from './sim/cheats.ts';
+import { CheatMenu, CodeWatcher, cornerTaps } from './ui/cheat_menu.ts';
+import { Hitboxes, FreeCam } from './view/debug_draw.ts';
 
 const Q = new URLSearchParams(location.search);
+// (test cheats) `?cheat=<word>` (src/sim/cheats.ts) starts a test session: it is marked on screen and keeps its own save keys
+const cheatQ = parseCheat(Q);
+let cheat: CheatOpts = cheatQ ?? {}, cheatOn = !!cheatQ;
+let storyBot: (() => import('./sim/sim.ts').InputFrame) | null = null;
+function cheatSession() { if (!cheatOn) { cheatOn = true; } KnotsScreen.prefix = 'juno.cheat.'; cineTestSession(); cheatMenu?.markSession(); }
+if (cheatOn) { KnotsScreen.prefix = 'juno.cheat.'; cineTestSession(); }
 const quality = Q.get('quality') || 'web';
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: true });
@@ -313,8 +324,15 @@ const toggles = {
 };
 hud.buildPanel(sim, panelActions, toggles);
 let paused = false;
+// (test cheats) the word or the pad sequence opens the test menu, on the title or in pause; on the title a key that could
+// start the word waits a moment before it starts the game
+const watcher = new CodeWatcher(() => { clearTimeout(titleWait); cheatMenu?.toggle(true); });
+let titleWait = 0;
+const startGame = () => { if (story) storyHold(); else begin(); };
 input.onKey = (code) => {
-  if (!started) { begin(); return; }
+  if (cheatMenu?.open) return;
+  if (!started || paused) { if (watcher.push(code)) return; }
+  if (!started) { if (holding) return; clearTimeout(titleWait); if (watcher.prefix()) titleWait = setTimeout(startGame, 1500) as unknown as number; else startGame(); return; }
   if (code === 'KeyP' || code === 'Escape' || code === 'PadStart') { const on = hud.panel.style.display === 'none'; hud.panel.style.display = on ? 'block' : 'none'; paused = on; if (on) document.exitPointerLock?.(); }
   if (code === 'KeyO') { hud.showFrame = !hud.showFrame; hud.frame.style.display = hud.showFrame ? 'block' : 'none'; }
   if (code === 'KeyM') sfx.musicOn = !sfx.musicOn;
@@ -323,7 +341,7 @@ input.onKey = (code) => {
 const title = document.getElementById('title')!;
 let started = false;
 function begin() { if (started) return; started = true; artReady.then(() => warmAll()); title.style.display = 'none'; sfx.start(); if (world.storm) sfx.rainBed(); for (const f of FORMS) if (f !== 'human') cine.preload(f); }
-title.addEventListener('pointerdown', (e) => { e.preventDefault(); if (story) storyHold(); else begin(); });
+title.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.clientX < innerWidth * 0.12 && e.clientY < innerHeight * 0.12) return; /* the corner taps of the test menu */ startGame(); });
 /** (glitch sweep) the first time a form, a foe, a cocoon or an effect was drawn, the frame stood still while its shaders were
  *  built and its textures went to the card (the opening transformation of 1-2 froze for 2.7 s on the capture). renderer.compile
  *  only sees what is visible, so here everything hidden is shown for the compile, with the lights left exactly as they are (the
@@ -365,6 +383,7 @@ async function storyHold() {
   await artReady; bar.style.width = '45%';
   if (storyView) await Promise.race([storyView.preloadVoices(storyView.lineIds()), new Promise((r) => setTimeout(r, 9000))]);
   bar.style.width = '75%';
+  if (cheat.at && cheat.at !== 'start') cheatJump(cheat.at);
   warmAll();
   await new Promise<void>((r) => { let n = 0; const f = () => { if (++n >= 40) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
   bar.style.width = '100%';
@@ -388,8 +407,9 @@ function stepOnce() {
   if (paused || cine.active || cinePending) return;
   prev.x = sim.p.b.x; prev.y = sim.p.b.y; prev.z = sim.p.b.z;
   for (const e of sim.enemies) eprev.set(e.id, { x: e.b.x, y: e.b.y, z: e.b.z });
-  const inp = input.frame(cam.yaw, sim.frame);
-  sim.step(story?.cut ? { held: 0, mx: 0, mz: 0 } : inp);
+  const inp = freeCam.on && !input.script ? NO_INPUT : input.frame(cam.yaw, sim.frame);
+  if (cheat.loom) sim.settings.infiniteSpark = true;
+  sim.step(story?.cut ? NO_INPUT : inp);
   for (const e of sim.events) onEvent(e);
   if (story && storyView) { story.step(); for (const e of story.out) { storyView.onEvent(e); if (e.t === "guardbreak" || e.t === "shieldoff") onEvent(e); } story.out = []; }
   syncEnemies();
@@ -408,8 +428,10 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; tAcc += dt;
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; if (started && tline.length < 600) tline.push(`${Math.round(tAcc)}:${sim.frame}:${story ? story.i : -1}:${Math.round(fps)}:${sim.p.form}`); }
   // camera look (per real frame, so it stays smooth in slow-mo)
+  input.pollPadKeys();
   const lk = input.takeLook(dt);
-  cam.yaw -= lk.x; cam.pitch = Math.max(-0.15, Math.min(1.1, cam.pitch + lk.y));
+  if (freeCam.on) freeCam.look(lk.x, lk.y);
+  else { cam.yaw -= lk.x; cam.pitch = Math.max(-0.15, Math.min(1.1, cam.pitch + lk.y)); }
   if (cine.active) { cine.frame(dt); return; }
   const alpha = started ? clock.advance(dt * reelScale, stepOnce) : 0;
   render(dt, alpha);
@@ -667,6 +689,10 @@ function render(dt: number, alpha: number) {
   fx.update(dt * (sim.slowmo > 0 ? Math.max(0.35, sim.slowScale) : 1), new THREE.Vector3(cur.x, cur.y, cur.z));
   vfx.update(dt);
   hud.update(sim, dt, project);
+  // (test cheats) hitboxes, the free camera, no HUD
+  hitboxes.update(sim, !!cheat.hit);
+  if (freeCam.on) freeCam.apply(camera, input.keys, dt);
+  if (cheat.hud === false) hudVis(false);
   // (step 5) count every pass of the frame (the post chain renders several), not just the last one
   renderer.info.autoReset = false; renderer.info.reset();
   post.render(dt);
@@ -678,7 +704,7 @@ const storyView = story ? new StoryView(scene, sim, story, fx, sfx, (key) => { c
 // (campaign) the Knots screen (T or Tab): spend the Knots a level gives on the Spindle tree (src/ui/knots.ts)
 const knots = new KnotsScreen(['brawn', 'onetwo', 'uturn', 'rush', 'hangtime', 'airmail', 'pintsize']);
 // (skill tree) the mutations bought change the sim (`?muts=all` turns every built one on, for demos and recordings)
-function syncMuts() { sim.muts.clear(); for (const [f, slots] of Object.entries(knots.tree)) for (const sl of slots) if (sl.startsWith('M')) sim.muts.add(`${f}:${sl}`); if (Q.get('muts') === 'all') for (const sl of ['M1', 'M2', 'M3']) sim.muts.add(`pintsize:${sl}`); }
+function syncMuts() { sim.muts.clear(); for (const m of cheat.muts ?? []) sim.muts.add(m); for (const [f, slots] of Object.entries(knots.tree)) for (const sl of slots) if (sl.startsWith('M')) sim.muts.add(`${f}:${sl}`); if (Q.get('muts') === 'all') for (const sl of ['M1', 'M2', 'M3']) sim.muts.add(`pintsize:${sl}`); }
 syncMuts(); knots.onBuy = () => syncMuts();
 if (story) {
   knots.setForms([...(story.lv.forms.length ? story.lv.forms : ['brawn']), ...(story.lv.id === '1-2' ? ['onetwo'] : story.lv.id === '1-3' ? ['uturn'] : [])]);
@@ -692,8 +718,57 @@ if (story) {
   storyView!.renderer = renderer;
   pview.rebuild(sim);
   addEventListener('keydown', (k) => { if ((k.code === 'Enter' || k.code === 'KeyX') && story.cut) story.skipCut(); });
-  if (Q.get('bot') === '1') { const bot = campaignBot(story); input.script = () => bot(); }
+  if (Q.get('bot') === '1') { const bot = campaignBot(story); storyBot = bot; input.script = () => bot(); }
 }
+
+// ------------------------------------------------------------------ test cheats (src/sim/cheats.ts, src/ui/cheat_menu.ts)
+const hitboxes = new Hitboxes(scene), freeCam = new FreeCam();
+function hudVis(show: boolean) {
+  for (const c of Array.from(hud.root.children)) if (c !== hud.panel) (c as HTMLElement).style.visibility = show ? '' : 'hidden';
+  const sv = storyView as unknown as Record<string, HTMLElement | undefined> | null;
+  if (sv) for (const k of ['goalEl', 'hintEl', 'bossEl', 'pipEl']) if (sv[k]) sv[k]!.style.visibility = show ? '' : 'hidden';
+}
+/** a jump: play the level from its start to the checkpoint with the autopilot, through the same sim and story code as
+ *  play (src/sim/cheats.ts ffStep); the story view hears only what still matters (the stage, who is there, the goal, the
+ *  boss bar), then everything of the last frame, so the checkpoint itself starts with its cut, line and music cue */
+function cheatJump(at: string) {
+  if (!story || !storyView) return;
+  const bot = storyBot ?? campaignBot(story);
+  let last: SimEvent[] = [];
+  const hear = (evs: SimEvent[], all: boolean) => { for (const e of evs) if (all || FF_KEEP.has(e.t)) storyView.onEvent(e); };
+  let f = -1;
+  try { f = jumpTo(story, at, () => { hear(last, false); ffStep(sim, story, bot); last = story.out; story.out = []; }); } catch (e) { console.warn('[cheat] jump failed', e); }
+  hear(last, true); hear(story.out, true); story.out = [];
+  if (f < 0) console.warn('[cheat] checkpoint not reached:', at);
+  syncEnemies(); pview.rebuild(sim);
+  prev.x = cur.x = sim.p.b.x; prev.y = cur.y = sim.p.b.y; prev.z = cur.z = sim.p.b.z;
+  for (const e of sim.enemies) eprev.set(e.id, { x: e.b.x, y: e.b.y, z: e.b.z });
+  cam.yaw = sim.p.b.yaw;
+  window.__juno.jumped = { at, frames: f, beat: story.i, kind: story.beat?.k ?? 'end' };
+}
+function applyCheat(o: CheatOpts) {
+  cheat = o; cheatSession();
+  sim.settings.god = !!o.god; sim.settings.oneHit = !!o.oneHit; if (o.loom) sim.settings.infiniteSpark = true;
+  reelScale = o.speed ?? 1;
+  if (o.free && !freeCam.on) freeCam.start(camera); else if (!o.free) freeCam.on = false;
+  hudVis(o.hud !== false);
+  if (o.roster) sim.allowed = !story && o.roster.length === FORMS.length - 1 ? null : new Set(o.roster as FormId[]);
+  if (o.knots !== undefined && o.knots !== knots.knots) { knots.knots = o.knots; knots.save(); }
+  syncMuts();
+}
+const cheatMenu = new CheatMenu({
+  level: story ? story.lv.id : null,
+  forms: FORMS.filter((f) => f !== 'human').map((f) => ({ id: f, name: FORM_NAME[f] })),
+  muts: ['pintsize:M1', 'pintsize:M2', 'pintsize:M3'],
+  get: () => cheat,
+  live: () => ({ roster: sim.allowed ? [...sim.allowed] : FORMS.filter((f) => f !== 'human'), knots: knots.knots, muts: [...sim.muts] }),
+  apply: applyCheat,
+  playCine: (form) => { if (!started) startGame(); const t = setInterval(() => { if (started && window.__juno.artReady) { clearInterval(t); cinePending = form; } }, 200); },
+  pause: (on) => { paused = on || hud.panel.style.display !== 'none' || knots.open; },
+  weather: story ? undefined : { options: ['clear', 'storm'], current: Q.get('storm') === '1' ? 'storm' : 'clear', set: (w) => { const q = new URLSearchParams(location.search); q.set('storm', w === 'storm' ? '1' : '0'); q.set('cheat', CHEAT_WORD); location.search = q.toString(); } },
+});
+cornerTaps(() => cheatMenu.toggle(true));
+if (cheatQ) { cheatMenu.markSession(); artReady.then(() => applyCheat(cheat)); applyCheat(cheat); }
 requestAnimationFrame(frame);
 artReady.then(() => { window.__juno.artReady = true; });
 
@@ -701,6 +776,8 @@ artReady.then(() => { window.__juno.artReady = true; });
 declare global { interface Window { __juno: any } }
 window.__juno = {
   ready: true, sim, opts, cam, artReady: false,
+  /** (test cheats) the session and the menu; `jumped` is set once a `?at=` jump has landed */
+  cheat: () => ({ on: cheatOn, opts: cheat, menu: cheatMenu.open, prefix: KnotsScreen.prefix }), jumped: null as null | Record<string, unknown>,
   /** (transform cinematics) play one now, and its state */
   cine: (form: string) => { cinePending = form; return true; }, cineState: () => ({ active: cine.active, t: cine.t, form: cine.active ? cine.spec.form : null }), cineSettings,
   perf: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, progs: renderer.info.programs?.length, fps }),

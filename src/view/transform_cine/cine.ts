@@ -29,7 +29,9 @@ export interface CineHost {
   name?: (form: string) => string;
 }
 type Mode = 'first' | 'always' | 'off';
-const STORE = 'juno.cine';
+let STORE = 'juno.cine';
+/** (test cheats) a test session keeps the seen cinematics under another key */
+export function cineTestSession() { STORE = 'juno.cheat.cine'; }
 /** the player's setting and the forms whose cinematic has been seen (localStorage) */
 export const cineSettings = {
   read(): { mode: Mode; seen: string[] } { try { const o = JSON.parse(localStorage.getItem(STORE) || '{}'); return { mode: o.mode === 'always' || o.mode === 'off' ? o.mode : 'first', seen: Array.isArray(o.seen) ? o.seen : [] }; } catch { return { mode: 'first', seen: [] }; } },

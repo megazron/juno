@@ -14,7 +14,7 @@
     "test:smoke": "playwright test",
     "test": "npm run typecheck && npm run test:feel && npm run test:pose && npm run test:body",
     "test:body": "node --experimental-strip-types tools/gen_reach.ts --check && node --experimental-strip-types tools/body_test.ts",
-    "test:campaign": "node --experimental-strip-types tools/campaign_test.ts && node --experimental-strip-types tools/puzzle_test.ts"
+    "test:campaign": "node --experimental-strip-types tools/campaign_test.ts && node --experimental-strip-types tools/puzzle_test.ts && node --experimental-strip-types tools/cheat_test.ts"
   },
   "dependencies": {
     "three": "^0.187.0"

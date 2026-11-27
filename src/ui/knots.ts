@@ -13,6 +13,8 @@ import { BUILT_MUTS } from '../sim/powers.ts';
 const built = new Set([...Object.values(MOVES).map((m) => m.name.toLowerCase()), ...BUILT_MUTS.map((n) => n.toLowerCase())]);
 
 export class KnotsScreen {
+  /** (test cheats) a test session keeps its Knots under other keys: the real save is never written */
+  static prefix = 'juno.';
   root: HTMLElement; open = false; form: string; forms: string[];
   knots = 0; tree: Record<string, string[]> = {};
   onBuy: ((form: string, slot: Slot) => void) | null = null;
@@ -28,8 +30,8 @@ export class KnotsScreen {
       else if (this.open && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) { const i = this.forms.indexOf(this.form) + (e.code === 'ArrowRight' ? 1 : -1); this.form = this.forms[(i + this.forms.length) % this.forms.length]; this.draw(); }
     });
   }
-  load() { try { this.knots = Number(localStorage.getItem('juno.knots') ?? 0) || 0; this.tree = JSON.parse(localStorage.getItem('juno.tree') ?? '{}'); } catch { this.knots = 0; this.tree = {}; } }
-  save() { try { localStorage.setItem('juno.knots', String(this.knots)); localStorage.setItem('juno.tree', JSON.stringify(this.tree)); } catch { /* private mode */ } }
+  load() { try { this.knots = Number(localStorage.getItem(KnotsScreen.prefix + 'knots') ?? 0) || 0; this.tree = JSON.parse(localStorage.getItem(KnotsScreen.prefix + 'tree') ?? '{}'); } catch { this.knots = 0; this.tree = {}; } }
+  save() { try { localStorage.setItem(KnotsScreen.prefix + 'knots', String(this.knots)); localStorage.setItem(KnotsScreen.prefix + 'tree', JSON.stringify(this.tree)); } catch { /* private mode */ } }
   earn(n: number) { this.knots += n; this.save(); if (this.open) this.draw(); }
   setForms(forms: string[]) { this.forms = forms.filter((f) => POWERBOOK.some((b) => b.id === f)); if (!this.forms.includes(this.form)) this.form = this.forms[0]; if (this.open) this.draw(); }
   toggle(on = !this.open) { this.open = on; this.root.style.display = on ? 'block' : 'none'; if (on) this.draw(); }
