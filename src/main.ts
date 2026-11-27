@@ -340,8 +340,10 @@ async function storyHold() {
   bar.style.width = '100%';
   // hold the card at least 2.5 s (a title beat, not a flash)
   await new Promise((r) => setTimeout(r, Math.max(300, 2500 - (performance.now() - t0))));
-  started = true; if (story.lv.beats[1]?.k !== 'cut') storyView?.showTitle();
+  // (review of the 1-2 clip) the card fades out BEFORE play begins: the first transformation used to flash under the fading title
   hold.style.opacity = '0'; setTimeout(() => hold.remove(), 1600);
+  await new Promise((r) => setTimeout(r, 1100));
+  started = true; if (story.lv.beats[1]?.k !== 'cut') storyView?.showTitle();
 }
 if (Q.get('autostart') === '1') { if (story) storyHold(); else begin(); }
 const touchOn = Q.get('touch') === '1' || matchMedia('(pointer: coarse)').matches;
