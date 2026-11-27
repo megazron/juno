@@ -1,0 +1,2 @@
+# the reference clips are rebuilt by tools/vo/make_refs.py (22 MB of WAV, deterministic); not committed
+*.wav

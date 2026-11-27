@@ -1,0 +1,5924 @@
+{
+ "human": {
+  "height": 1.46,
+  "outline": "#141826",
+  "joints": {
+   "hips": [
+    0,
+    0.74,
+    0
+   ],
+   "spine": [
+    0,
+    0.81,
+    0
+   ],
+   "chest": [
+    0,
+    0.9700000000000001,
+    0
+   ],
+   "neck": [
+    0,
+    1.2000000000000002,
+    0
+   ],
+   "head": [
+    0,
+    1.2600000000000002,
+    0
+   ],
+   "armL": [
+    0.175,
+    1.1600000000000001,
+    0
+   ],
+   "foreL": [
+    0.175,
+    0.9400000000000002,
+    0
+   ],
+   "handL": [
+    0.175,
+    0.7400000000000002,
+    0
+   ],
+   "armR": [
+    -0.175,
+    1.1600000000000001,
+    0
+   ],
+   "foreR": [
+    -0.175,
+    0.9400000000000002,
+    0
+   ],
+   "handR": [
+    -0.175,
+    0.7400000000000002,
+    0
+   ],
+   "thighL": [
+    0.085,
+    0.71,
+    0
+   ],
+   "shinL": [
+    0.085,
+    0.35,
+    0
+   ],
+   "footL": [
+    0.085,
+    0,
+    0
+   ],
+   "thighR": [
+    -0.085,
+    0.71,
+    0
+   ],
+   "shinR": [
+    -0.085,
+    0.35,
+    0
+   ],
+   "footR": [
+    -0.085,
+    0,
+    0
+   ],
+   "tail": [
+    0,
+    0.74,
+    -0.1
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     -0.01,
+     0
+    ],
+    "size": [
+     0.27,
+     0.17,
+     0.17
+    ],
+    "color": "#3b4048"
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.12,
+     0
+    ],
+    "r": 0.115,
+    "color": "#2e3a87"
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.1,
+     0
+    ],
+    "size": [
+     0.31,
+     0.25,
+     0.19
+    ],
+    "color": "#2e3a87"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.1,
+     0.098
+    ],
+    "size": [
+     0.04,
+     0.22,
+     0.01
+    ],
+    "color": "#f2b134"
+   },
+   {
+    "joint": "neck",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.06,
+     0
+    ],
+    "r": 0.05,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0,
+     0.11,
+     0.012
+    ],
+    "r": 0.118,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0,
+     0.16,
+     -0.005
+    ],
+    "r": 0.112,
+    "color": "#22160f"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "cap",
+    "a": [
+     -0.1,
+     0.235,
+     -0.07
+    ],
+    "b": [
+     0.1,
+     0.235,
+     -0.07
+    ],
+    "r": 0.045,
+    "color": "#f2b134"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.16,
+     -0.112
+    ],
+    "size": [
+     0.2,
+     0.13,
+     0.035
+    ],
+    "color": "#f2b134",
+    "rot": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0.042,
+     0.125,
+     0.112
+    ],
+    "r": 0.016,
+    "color": "#f1e9da"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     -0.042,
+     0.125,
+     0.112
+    ],
+    "r": 0.016,
+    "color": "#f1e9da"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0.042,
+     0.125,
+     0.124
+    ],
+    "r": 0.009,
+    "color": "#141826"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     -0.042,
+     0.125,
+     0.124
+    ],
+    "r": 0.009,
+    "color": "#141826"
+   },
+   {
+    "joint": "armL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.2,
+     0
+    ],
+    "r": 0.052,
+    "color": "#2e3a87"
+   },
+   {
+    "joint": "armR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.2,
+     0
+    ],
+    "r": 0.052,
+    "color": "#2e3a87"
+   },
+   {
+    "joint": "foreL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.18,
+     0
+    ],
+    "r": 0.044,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "foreR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.18,
+     0
+    ],
+    "r": 0.044,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "handL",
+    "group": "armL",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.035,
+     0
+    ],
+    "r": 0.048,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "handR",
+    "group": "armR",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.035,
+     0
+    ],
+    "r": 0.048,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "thighL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.32,
+     0
+    ],
+    "r": 0.068,
+    "color": "#3b4048"
+   },
+   {
+    "joint": "thighR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.32,
+     0
+    ],
+    "r": 0.068,
+    "color": "#3b4048"
+   },
+   {
+    "joint": "shinL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.32,
+     0
+    ],
+    "r": 0.05,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "shinR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.32,
+     0
+    ],
+    "r": 0.05,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "footL",
+    "group": "legL",
+    "shape": "box",
+    "a": [
+     0,
+     0.045,
+     0.05
+    ],
+    "size": [
+     0.1,
+     0.09,
+     0.23
+    ],
+    "color": "#f1e9da"
+   },
+   {
+    "joint": "footR",
+    "group": "legR",
+    "shape": "box",
+    "a": [
+     0,
+     0.045,
+     0.05
+    ],
+    "size": [
+     0.1,
+     0.09,
+     0.23
+    ],
+    "color": "#f1e9da"
+   },
+   {
+    "joint": "footL",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.012,
+     0.05
+    ],
+    "size": [
+     0.104,
+     0.026,
+     0.234
+    ],
+    "color": "#f2b134"
+   },
+   {
+    "joint": "footR",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.012,
+     0.05
+    ],
+    "size": [
+     0.104,
+     0.026,
+     0.234
+    ],
+    "color": "#f2b134"
+   },
+   {
+    "joint": "foreL",
+    "group": "deco",
+    "shape": "cyl",
+    "a": [
+     0,
+     -0.16,
+     0
+    ],
+    "r": 0.055,
+    "size": [
+     0,
+     0.022,
+     0
+    ],
+    "rot": [
+     0,
+     0,
+     90
+    ],
+    "color": "#c8643b",
+    "emissive": "#f2b134",
+    "glow": 0.25,
+    "tag": "spindle"
+   }
+  ]
+ },
+ "brawn": {
+  "height": 3.4,
+  "outline": "#2a0e08",
+  "joints": {
+   "hips": [
+    0,
+    1.25,
+    0
+   ],
+   "spine": [
+    0,
+    1.41,
+    0
+   ],
+   "chest": [
+    0,
+    1.8299999999999998,
+    0
+   ],
+   "neck": [
+    0,
+    2.87,
+    0
+   ],
+   "head": [
+    0,
+    2.87,
+    0.08
+   ],
+   "armL": [
+    1,
+    2.69,
+    0
+   ],
+   "foreL": [
+    1,
+    2.03,
+    0
+   ],
+   "handL": [
+    1,
+    1.4699999999999998,
+    0
+   ],
+   "armR": [
+    -1,
+    2.69,
+    0
+   ],
+   "foreR": [
+    -1,
+    2.03,
+    0
+   ],
+   "handR": [
+    -1,
+    1.4699999999999998,
+    0
+   ],
+   "thighL": [
+    0.38,
+    1.15,
+    0
+   ],
+   "shinL": [
+    0.38,
+    0.5999999999999999,
+    0
+   ],
+   "footL": [
+    0.38,
+    -1.1102230246251565e-16,
+    0
+   ],
+   "thighR": [
+    -0.38,
+    1.15,
+    0
+   ],
+   "shinR": [
+    -0.38,
+    0.5999999999999999,
+    0
+   ],
+   "footR": [
+    -0.38,
+    -1.1102230246251565e-16,
+    0
+   ],
+   "tail": [
+    0,
+    1.25,
+    -0.3
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     1,
+     0.36,
+     0.7
+    ],
+    "color": "#8e3522"
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.14,
+     0
+    ],
+    "size": [
+     1.05,
+     0.42,
+     0.74
+    ],
+    "color": "#a8432b"
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.5,
+     0
+    ],
+    "size": [
+     1.66,
+     1.08,
+     0.94
+    ],
+    "color": "#a8432b"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     1.06,
+     0
+    ],
+    "size": [
+     1.2,
+     0.1,
+     0.8
+    ],
+    "color": "#d8b48a"
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0.7,
+     0.94,
+     -0.05
+    ],
+    "r": 0.36,
+    "color": "#a8432b"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "cyl",
+    "a": [
+     0.7,
+     1.32,
+     -0.18
+    ],
+    "r": 0.12,
+    "size": [
+     0,
+     0.38,
+     0
+    ],
+    "color": "#8e3522",
+    "tag": "chimneyL"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.24,
+     0
+    ],
+    "size": [
+     0.44,
+     0.5,
+     0.42
+    ],
+    "color": "#8e3522"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.2,
+     0.215
+    ],
+    "size": [
+     0.2,
+     0.32,
+     0.02
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 1.2,
+    "tag": "door"
+   },
+   {
+    "joint": "armL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.6,
+     0
+    ],
+    "r": 0.23,
+    "color": "#a8432b"
+   },
+   {
+    "joint": "armR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.6,
+     0
+    ],
+    "r": 0.23,
+    "color": "#a8432b"
+   },
+   {
+    "joint": "foreL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.5,
+     0
+    ],
+    "r": 0.26,
+    "color": "#8e3522"
+   },
+   {
+    "joint": "foreR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.5,
+     0
+    ],
+    "r": 0.26,
+    "color": "#8e3522"
+   },
+   {
+    "joint": "handL",
+    "group": "armL",
+    "shape": "box",
+    "a": [
+     0,
+     -0.2,
+     0.02
+    ],
+    "size": [
+     0.56,
+     0.56,
+     0.56
+    ],
+    "color": "#a8432b"
+   },
+   {
+    "joint": "handR",
+    "group": "armR",
+    "shape": "box",
+    "a": [
+     0,
+     -0.2,
+     0.02
+    ],
+    "size": [
+     0.56,
+     0.56,
+     0.56
+    ],
+    "color": "#a8432b"
+   },
+   {
+    "joint": "handL",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     -0.2,
+     0.3
+    ],
+    "size": [
+     0.4,
+     0.4,
+     0.04
+    ],
+    "color": "#d8b48a"
+   },
+   {
+    "joint": "handR",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     -0.2,
+     0.3
+    ],
+    "size": [
+     0.4,
+     0.4,
+     0.04
+    ],
+    "color": "#d8b48a"
+   },
+   {
+    "joint": "thighL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.5,
+     0
+    ],
+    "r": 0.27,
+    "color": "#8e3522"
+   },
+   {
+    "joint": "thighR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.5,
+     0
+    ],
+    "r": 0.27,
+    "color": "#8e3522"
+   },
+   {
+    "joint": "shinL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.5,
+     0
+    ],
+    "r": 0.29,
+    "color": "#a8432b"
+   },
+   {
+    "joint": "shinR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.5,
+     0
+    ],
+    "r": 0.29,
+    "color": "#a8432b"
+   },
+   {
+    "joint": "footL",
+    "group": "legL",
+    "shape": "box",
+    "a": [
+     0,
+     0.12,
+     0.1
+    ],
+    "size": [
+     0.6,
+     0.24,
+     0.82
+    ],
+    "color": "#8e3522"
+   },
+   {
+    "joint": "footR",
+    "group": "legR",
+    "shape": "box",
+    "a": [
+     0,
+     0.12,
+     0.1
+    ],
+    "size": [
+     0.6,
+     0.24,
+     0.82
+    ],
+    "color": "#8e3522"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     -0.5,
+     0.75,
+     0.48
+    ],
+    "size": [
+     0.24,
+     0.22,
+     0.03
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 0.9,
+    "tag": "window"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     -0.5,
+     0.75,
+     -0.48
+    ],
+    "size": [
+     0.24,
+     0.22,
+     0.03
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 0.9,
+    "tag": "window"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.75,
+     0.48
+    ],
+    "size": [
+     0.24,
+     0.22,
+     0.03
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 0.9,
+    "tag": "window"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.75,
+     -0.48
+    ],
+    "size": [
+     0.24,
+     0.22,
+     0.03
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 0.9,
+    "tag": "window"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0.5,
+     0.75,
+     0.48
+    ],
+    "size": [
+     0.24,
+     0.22,
+     0.03
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 0.9,
+    "tag": "window"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0.5,
+     0.75,
+     -0.48
+    ],
+    "size": [
+     0.24,
+     0.22,
+     0.03
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 0.9,
+    "tag": "window"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     -0.5,
+     0.35,
+     0.48
+    ],
+    "size": [
+     0.24,
+     0.22,
+     0.03
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 0.9,
+    "tag": "window"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     -0.5,
+     0.35,
+     -0.48
+    ],
+    "size": [
+     0.24,
+     0.22,
+     0.03
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 0.9,
+    "tag": "window"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0.5,
+     0.35,
+     0.48
+    ],
+    "size": [
+     0.24,
+     0.22,
+     0.03
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 0.9,
+    "tag": "window"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0.5,
+     0.35,
+     -0.48
+    ],
+    "size": [
+     0.24,
+     0.22,
+     0.03
+    ],
+    "color": "#3a1408",
+    "emissive": "#ffb347",
+    "glow": 0.9,
+    "tag": "window"
+   }
+  ]
+ },
+ "onetwo": {
+  "height": 1.8,
+  "outline": "#1b0b1e",
+  "joints": {
+   "hips": [
+    0,
+    0.85,
+    0
+   ],
+   "spine": [
+    0,
+    0.96,
+    0
+   ],
+   "chest": [
+    0,
+    1.16,
+    0
+   ],
+   "neck": [
+    0,
+    1.49,
+    0.03
+   ],
+   "head": [
+    0,
+    1.54,
+    0.03
+   ],
+   "armL": [
+    0.29,
+    1.45,
+    0
+   ],
+   "foreL": [
+    0.29,
+    1.16,
+    0
+   ],
+   "handL": [
+    0.29,
+    0.8999999999999999,
+    0
+   ],
+   "armR": [
+    -0.29,
+    1.45,
+    0
+   ],
+   "foreR": [
+    -0.29,
+    1.16,
+    0
+   ],
+   "handR": [
+    -0.29,
+    0.8999999999999999,
+    0
+   ],
+   "thighL": [
+    0.13,
+    0.7999999999999999,
+    0
+   ],
+   "shinL": [
+    0.13,
+    0.37999999999999995,
+    0
+   ],
+   "footL": [
+    0.13,
+    -5.551115123125783e-17,
+    0
+   ],
+   "thighR": [
+    -0.13,
+    0.7999999999999999,
+    0
+   ],
+   "shinR": [
+    -0.13,
+    0.37999999999999995,
+    0
+   ],
+   "footR": [
+    -0.13,
+    -5.551115123125783e-17,
+    0
+   ],
+   "tail": [
+    0,
+    0.85,
+    -0.15
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     0.38,
+     0.2,
+     0.26
+    ],
+    "color": "#2f8f8a"
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.14,
+     0
+    ],
+    "r": 0.16,
+    "color": "#7d2a8c"
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.15,
+     0
+    ],
+    "size": [
+     0.5,
+     0.36,
+     0.34
+    ],
+    "color": "#c2307a"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.07,
+     0.172
+    ],
+    "size": [
+     0.46,
+     0.06,
+     0.01
+    ],
+    "color": "#2f8f8a",
+    "tag": "mood"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.2,
+     0.172
+    ],
+    "size": [
+     0.46,
+     0.06,
+     0.01
+    ],
+    "color": "#f2b134",
+    "tag": "mood"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0,
+     0.07,
+     0.07
+    ],
+    "r": 0.13,
+    "color": "#7d2a8c"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "cap",
+    "a": [
+     0.05,
+     0.12,
+     0.12
+    ],
+    "b": [
+     0.08,
+     0.27,
+     0.15
+    ],
+    "r": 0.018,
+    "color": "#2f8f8a"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0.08,
+     0.28,
+     0.15
+    ],
+    "r": 0.04,
+    "color": "#f1e9da",
+    "emissive": "#7ff3e8",
+    "glow": 0.6
+   },
+   {
+    "joint": "armL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.27,
+     0
+    ],
+    "r": 0.075,
+    "color": "#7d2a8c"
+   },
+   {
+    "joint": "armR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.27,
+     0
+    ],
+    "r": 0.075,
+    "color": "#7d2a8c"
+   },
+   {
+    "joint": "foreL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.24,
+     0
+    ],
+    "r": 0.08,
+    "color": "#c2307a"
+   },
+   {
+    "joint": "foreR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.24,
+     0
+    ],
+    "r": 0.08,
+    "color": "#c2307a"
+   },
+   {
+    "joint": "handL",
+    "group": "armL",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.09,
+     0
+    ],
+    "r": 0.15,
+    "color": "#f1e9da",
+    "emissive": "#fff1c4",
+    "glow": 0.5,
+    "tag": "knuckleL"
+   },
+   {
+    "joint": "handR",
+    "group": "armR",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.09,
+     0
+    ],
+    "r": 0.15,
+    "color": "#f1e9da",
+    "emissive": "#fff1c4",
+    "glow": 0.5,
+    "tag": "knuckleR"
+   },
+   {
+    "joint": "thighL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.38,
+     0
+    ],
+    "r": 0.09,
+    "color": "#7d2a8c"
+   },
+   {
+    "joint": "thighR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.38,
+     0
+    ],
+    "r": 0.09,
+    "color": "#7d2a8c"
+   },
+   {
+    "joint": "shinL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.36,
+     0
+    ],
+    "r": 0.075,
+    "color": "#2f8f8a"
+   },
+   {
+    "joint": "shinR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.36,
+     0
+    ],
+    "r": 0.075,
+    "color": "#2f8f8a"
+   },
+   {
+    "joint": "footL",
+    "group": "legL",
+    "shape": "box",
+    "a": [
+     0,
+     0.04,
+     0.06
+    ],
+    "size": [
+     0.13,
+     0.08,
+     0.26
+    ],
+    "color": "#7d2a8c"
+   },
+   {
+    "joint": "footR",
+    "group": "legR",
+    "shape": "box",
+    "a": [
+     0,
+     0.04,
+     0.06
+    ],
+    "size": [
+     0.13,
+     0.08,
+     0.26
+    ],
+    "color": "#7d2a8c"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     -0.13893167409179946,
+     0.49509436805418416,
+     -0.2
+    ],
+    "size": [
+     0.07,
+     0.34,
+     0.03
+    ],
+    "color": "#c2307a",
+    "rot": [
+     -25,
+     0,
+     44
+    ],
+    "tag": "fan"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     -0.0749213186831824,
+     0.528349416730686,
+     -0.2
+    ],
+    "size": [
+     0.07,
+     0.34,
+     0.03
+    ],
+    "color": "#2f8f8a",
+    "rot": [
+     -25,
+     0,
+     22
+    ],
+    "tag": "fan"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.54,
+     -0.2
+    ],
+    "size": [
+     0.07,
+     0.34,
+     0.03
+    ],
+    "color": "#c2307a",
+    "rot": [
+     -25,
+     0,
+     0
+    ],
+    "tag": "fan"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0.0749213186831824,
+     0.528349416730686,
+     -0.2
+    ],
+    "size": [
+     0.07,
+     0.34,
+     0.03
+    ],
+    "color": "#2f8f8a",
+    "rot": [
+     -25,
+     0,
+     -22
+    ],
+    "tag": "fan"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0.13893167409179946,
+     0.49509436805418416,
+     -0.2
+    ],
+    "size": [
+     0.07,
+     0.34,
+     0.03
+    ],
+    "color": "#c2307a",
+    "rot": [
+     -25,
+     0,
+     -44
+    ],
+    "tag": "fan"
+   }
+  ]
+ },
+ "rush": {
+  "height": 1.8,
+  "outline": "#3a2410",
+  "joints": {
+   "hips": [
+    0,
+    0.95,
+    0
+   ],
+   "spine": [
+    0,
+    1.06,
+    0
+   ],
+   "chest": [
+    0,
+    1.26,
+    0
+   ],
+   "neck": [
+    0,
+    1.56,
+    0.02
+   ],
+   "head": [
+    0,
+    1.61,
+    0.02
+   ],
+   "armL": [
+    0.24,
+    1.53,
+    0
+   ],
+   "foreL": [
+    0.24,
+    1.25,
+    0
+   ],
+   "handL": [
+    0.24,
+    0.99,
+    0
+   ],
+   "armR": [
+    -0.24,
+    1.53,
+    0
+   ],
+   "foreR": [
+    -0.24,
+    1.25,
+    0
+   ],
+   "handR": [
+    -0.24,
+    0.99,
+    0
+   ],
+   "thighL": [
+    0.11,
+    0.9099999999999999,
+    0
+   ],
+   "shinL": [
+    0.11,
+    0.4499999999999999,
+    0
+   ],
+   "footL": [
+    0.11,
+    -1.1102230246251565e-16,
+    0
+   ],
+   "thighR": [
+    -0.11,
+    0.9099999999999999,
+    0
+   ],
+   "shinR": [
+    -0.11,
+    0.4499999999999999,
+    0
+   ],
+   "footR": [
+    -0.11,
+    -1.1102230246251565e-16,
+    0
+   ],
+   "tail": [
+    0,
+    0.95,
+    -0.14
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     0.3,
+     0.18,
+     0.22
+    ],
+    "color": "#c98f45",
+    "gloss": true
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.14,
+     0
+    ],
+    "r": 0.13,
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.14,
+     0
+    ],
+    "size": [
+     0.4,
+     0.32,
+     0.26
+    ],
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0,
+     0.13,
+     0.13
+    ],
+    "r": 0.065,
+    "color": "#5a2a0a",
+    "emissive": "#ff6a10",
+    "glow": 1,
+    "tag": "core"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0.12,
+     0.2,
+     0.132
+    ],
+    "size": [
+     0.04,
+     0.2,
+     0.01
+    ],
+    "color": "#ff6a10",
+    "emissive": "#ff6a10",
+    "glow": 0.4,
+    "rot": [
+     0,
+     0,
+     -25
+    ]
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "cone",
+    "a": [
+     0,
+     0.08,
+     0.07
+    ],
+    "r": 0.12,
+    "size": [
+     0,
+     0.36,
+     0
+    ],
+    "rot": [
+     90,
+     0,
+     0
+    ],
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.11,
+     0.12
+    ],
+    "size": [
+     0.2,
+     0.025,
+     0.06
+    ],
+    "color": "#141826",
+    "emissive": "#ff6a10",
+    "glow": 0.5
+   },
+   {
+    "joint": "armL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.26,
+     0
+    ],
+    "r": 0.062,
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "armR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.26,
+     0
+    ],
+    "r": 0.062,
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "foreL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.24,
+     0
+    ],
+    "r": 0.058,
+    "color": "#c98f45",
+    "gloss": true
+   },
+   {
+    "joint": "foreR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.24,
+     0
+    ],
+    "r": 0.058,
+    "color": "#c98f45",
+    "gloss": true
+   },
+   {
+    "joint": "handL",
+    "group": "armL",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.05,
+     0
+    ],
+    "r": 0.07,
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "handR",
+    "group": "armR",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.05,
+     0
+    ],
+    "r": 0.07,
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "thighL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.42,
+     0
+    ],
+    "r": 0.08,
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "thighR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.42,
+     0
+    ],
+    "r": 0.08,
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "shinL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.42,
+     0
+    ],
+    "r": 0.066,
+    "color": "#c98f45",
+    "gloss": true
+   },
+   {
+    "joint": "shinR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.42,
+     0
+    ],
+    "r": 0.066,
+    "color": "#c98f45",
+    "gloss": true
+   },
+   {
+    "joint": "footL",
+    "group": "legL",
+    "shape": "box",
+    "a": [
+     0,
+     0.035,
+     0.07
+    ],
+    "size": [
+     0.11,
+     0.07,
+     0.25
+    ],
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "footR",
+    "group": "legR",
+    "shape": "box",
+    "a": [
+     0,
+     0.035,
+     0.07
+    ],
+    "size": [
+     0.11,
+     0.07,
+     0.25
+    ],
+    "color": "#e2b86e",
+    "gloss": true
+   },
+   {
+    "joint": "tail",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0,
+     0.02,
+     -0.06
+    ],
+    "r": 0.07,
+    "color": "#e2b86e",
+    "gloss": true,
+    "tag": "tail"
+   },
+   {
+    "joint": "tail",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0,
+     0.06,
+     -0.2
+    ],
+    "r": 0.05,
+    "color": "#e2b86e",
+    "gloss": true,
+    "tag": "tail"
+   },
+   {
+    "joint": "tail",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0,
+     0.1,
+     -0.31
+    ],
+    "r": 0.035,
+    "color": "#e2b86e",
+    "gloss": true,
+    "tag": "tail"
+   }
+  ]
+ },
+ "uturn": {
+  "height": 1.8,
+  "outline": "#0a0705",
+  "joints": {
+   "hips": [
+    0,
+    0.92,
+    0
+   ],
+   "spine": [
+    0,
+    1.02,
+    0
+   ],
+   "chest": [
+    0,
+    1.21,
+    0
+   ],
+   "neck": [
+    0,
+    1.48,
+    0
+   ],
+   "head": [
+    0,
+    1.55,
+    0
+   ],
+   "armL": [
+    0.25,
+    1.41,
+    0
+   ],
+   "foreL": [
+    0.25,
+    1.1199999999999999,
+    0
+   ],
+   "handL": [
+    0.25,
+    0.8699999999999999,
+    0
+   ],
+   "armR": [
+    -0.25,
+    1.41,
+    0
+   ],
+   "foreR": [
+    -0.25,
+    1.1199999999999999,
+    0
+   ],
+   "handR": [
+    -0.25,
+    0.8699999999999999,
+    0
+   ],
+   "thighL": [
+    0.12,
+    0.87,
+    0
+   ],
+   "shinL": [
+    0.12,
+    0.43,
+    0
+   ],
+   "footL": [
+    0.12,
+    0,
+    0
+   ],
+   "thighR": [
+    -0.12,
+    0.87,
+    0
+   ],
+   "shinR": [
+    -0.12,
+    0.43,
+    0
+   ],
+   "footR": [
+    -0.12,
+    0,
+    0
+   ],
+   "tail": [
+    0,
+    1.42,
+    -0.24
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.12,
+     0
+    ],
+    "r": 0.16000000000000003,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.14,
+     0
+    ],
+    "r": 0.17,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0.02,
+     0
+    ],
+    "b": [
+     0,
+     0.24,
+     0
+    ],
+    "r": 0.2,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0,
+     0.12,
+     0.02
+    ],
+    "r": 0.124,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "armL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.2668,
+     0
+    ],
+    "r": 0.07,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "foreL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.225,
+     0
+    ],
+    "r": 0.059500000000000004,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "handL",
+    "group": "armL",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.04,
+     0
+    ],
+    "r": 0.0665,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "thighL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4048,
+     0
+    ],
+    "r": 0.085,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "shinL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.3956,
+     0
+    ],
+    "r": 0.06630000000000001,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "footL",
+    "group": "legL",
+    "shape": "box",
+    "a": [
+     0,
+     0.04,
+     0.078
+    ],
+    "size": [
+     0.12,
+     0.08,
+     0.26
+    ],
+    "color": "#3a2418"
+   },
+   {
+    "joint": "armR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.2668,
+     0
+    ],
+    "r": 0.07,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "foreR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.225,
+     0
+    ],
+    "r": 0.059500000000000004,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "handR",
+    "group": "armR",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.04,
+     0
+    ],
+    "r": 0.0665,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "thighR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4048,
+     0
+    ],
+    "r": 0.085,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "shinR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.3956,
+     0
+    ],
+    "r": 0.06630000000000001,
+    "color": "#3a2418"
+   },
+   {
+    "joint": "footR",
+    "group": "legR",
+    "shape": "box",
+    "a": [
+     0,
+     0.04,
+     0.078
+    ],
+    "size": [
+     0.12,
+     0.08,
+     0.26
+    ],
+    "color": "#3a2418"
+   }
+  ]
+ },
+ "hangtime": {
+  "height": 2.05,
+  "outline": "#07040a",
+  "joints": {
+   "hips": [
+    0,
+    1,
+    0
+   ],
+   "spine": [
+    0,
+    1.12,
+    0
+   ],
+   "chest": [
+    0,
+    1.34,
+    0
+   ],
+   "neck": [
+    0,
+    1.6400000000000001,
+    0
+   ],
+   "head": [
+    0,
+    1.7200000000000002,
+    0
+   ],
+   "armL": [
+    0.21,
+    1.56,
+    0
+   ],
+   "foreL": [
+    0.21,
+    1.2000000000000002,
+    0
+   ],
+   "handL": [
+    0.21,
+    0.8900000000000001,
+    0
+   ],
+   "armR": [
+    -0.21,
+    1.56,
+    0
+   ],
+   "foreR": [
+    -0.21,
+    1.2000000000000002,
+    0
+   ],
+   "handR": [
+    -0.21,
+    0.8900000000000001,
+    0
+   ],
+   "thighL": [
+    0.1,
+    0.96,
+    0
+   ],
+   "shinL": [
+    0.1,
+    0.48,
+    0
+   ],
+   "footL": [
+    0.1,
+    0,
+    0
+   ],
+   "thighR": [
+    -0.1,
+    0.96,
+    0
+   ],
+   "shinR": [
+    -0.1,
+    0.48,
+    0
+   ],
+   "footR": [
+    -0.1,
+    0,
+    0
+   ],
+   "tail": [
+    0,
+    0.98,
+    -0.14
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.12,
+     0
+    ],
+    "r": 0.136,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.14,
+     0
+    ],
+    "r": 0.14450000000000002,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0.02,
+     0
+    ],
+    "b": [
+     0,
+     0.24,
+     0
+    ],
+    "r": 0.17,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0,
+     0.12,
+     0.02
+    ],
+    "r": 0.10540000000000001,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "armL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.3312,
+     0
+    ],
+    "r": 0.055,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "foreL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.279,
+     0
+    ],
+    "r": 0.04675,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "handL",
+    "group": "armL",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.04,
+     0
+    ],
+    "r": 0.05225,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "thighL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4416,
+     0
+    ],
+    "r": 0.07,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "shinL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4416,
+     0
+    ],
+    "r": 0.05460000000000001,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "footL",
+    "group": "legL",
+    "shape": "box",
+    "a": [
+     0,
+     0.035,
+     0.078
+    ],
+    "size": [
+     0.1,
+     0.07,
+     0.26
+    ],
+    "color": "#1c1420"
+   },
+   {
+    "joint": "armR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.3312,
+     0
+    ],
+    "r": 0.055,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "foreR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.279,
+     0
+    ],
+    "r": 0.04675,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "handR",
+    "group": "armR",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.04,
+     0
+    ],
+    "r": 0.05225,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "thighR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4416,
+     0
+    ],
+    "r": 0.07,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "shinR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4416,
+     0
+    ],
+    "r": 0.05460000000000001,
+    "color": "#1c1420"
+   },
+   {
+    "joint": "footR",
+    "group": "legR",
+    "shape": "box",
+    "a": [
+     0,
+     0.035,
+     0.078
+    ],
+    "size": [
+     0.1,
+     0.07,
+     0.26
+    ],
+    "color": "#1c1420"
+   }
+  ]
+ },
+ "airmail": {
+  "height": 2.3,
+  "outline": "#04070c",
+  "joints": {
+   "hips": [
+    0,
+    1.02,
+    0
+   ],
+   "spine": [
+    0,
+    1.1300000000000001,
+    0
+   ],
+   "chest": [
+    0,
+    1.34,
+    0
+   ],
+   "neck": [
+    0,
+    1.6300000000000001,
+    0
+   ],
+   "head": [
+    0,
+    1.7000000000000002,
+    0
+   ],
+   "armL": [
+    0.2,
+    1.56,
+    0
+   ],
+   "foreL": [
+    0.2,
+    1.23,
+    0
+   ],
+   "handL": [
+    0.2,
+    0.96,
+    0
+   ],
+   "armR": [
+    -0.2,
+    1.56,
+    0
+   ],
+   "foreR": [
+    -0.2,
+    1.23,
+    0
+   ],
+   "handR": [
+    -0.2,
+    0.96,
+    0
+   ],
+   "thighL": [
+    0.095,
+    0.98,
+    0
+   ],
+   "shinL": [
+    0.095,
+    0.48,
+    0
+   ],
+   "footL": [
+    0.095,
+    0.010000000000000009,
+    0
+   ],
+   "thighR": [
+    -0.095,
+    0.98,
+    0
+   ],
+   "shinR": [
+    -0.095,
+    0.48,
+    0
+   ],
+   "footR": [
+    -0.095,
+    0.010000000000000009,
+    0
+   ],
+   "tail": [
+    0,
+    1.46,
+    -0.16
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.12,
+     0
+    ],
+    "r": 0.128,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.14,
+     0
+    ],
+    "r": 0.136,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0.02,
+     0
+    ],
+    "b": [
+     0,
+     0.24,
+     0
+    ],
+    "r": 0.16,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0,
+     0.12,
+     0.02
+    ],
+    "r": 0.0992,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "armL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.30360000000000004,
+     0
+    ],
+    "r": 0.055,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "foreL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.24300000000000002,
+     0
+    ],
+    "r": 0.04675,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "handL",
+    "group": "armL",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.04,
+     0
+    ],
+    "r": 0.05225,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "thighL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.46,
+     0
+    ],
+    "r": 0.068,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "shinL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4324,
+     0
+    ],
+    "r": 0.053040000000000004,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "footL",
+    "group": "legL",
+    "shape": "box",
+    "a": [
+     0,
+     0.035,
+     0.075
+    ],
+    "size": [
+     0.1,
+     0.07,
+     0.25
+    ],
+    "color": "#0e1626"
+   },
+   {
+    "joint": "armR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.30360000000000004,
+     0
+    ],
+    "r": 0.055,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "foreR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.24300000000000002,
+     0
+    ],
+    "r": 0.04675,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "handR",
+    "group": "armR",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.04,
+     0
+    ],
+    "r": 0.05225,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "thighR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.46,
+     0
+    ],
+    "r": 0.068,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "shinR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4324,
+     0
+    ],
+    "r": 0.053040000000000004,
+    "color": "#0e1626"
+   },
+   {
+    "joint": "footR",
+    "group": "legR",
+    "shape": "box",
+    "a": [
+     0,
+     0.035,
+     0.075
+    ],
+    "size": [
+     0.1,
+     0.07,
+     0.25
+    ],
+    "color": "#0e1626"
+   }
+  ]
+ },
+ "pintsize": {
+  "height": 1.5999999999999999,
+  "outline": "#04090c",
+  "joints": {
+   "hips": [
+    0,
+    0.74,
+    0
+   ],
+   "spine": [
+    0,
+    0.84,
+    0
+   ],
+   "chest": [
+    0,
+    1.01,
+    0
+   ],
+   "neck": [
+    0,
+    1.26,
+    0
+   ],
+   "head": [
+    0,
+    1.33,
+    0
+   ],
+   "armL": [
+    0.26,
+    1.2,
+    0
+   ],
+   "foreL": [
+    0.26,
+    0.95,
+    0
+   ],
+   "handL": [
+    0.26,
+    0.73,
+    0
+   ],
+   "armR": [
+    -0.26,
+    1.2,
+    0
+   ],
+   "foreR": [
+    -0.26,
+    0.95,
+    0
+   ],
+   "handR": [
+    -0.26,
+    0.73,
+    0
+   ],
+   "thighL": [
+    0.11,
+    0.7,
+    0
+   ],
+   "shinL": [
+    0.11,
+    0.33999999999999997,
+    0
+   ],
+   "footL": [
+    0.11,
+    -5.551115123125783e-17,
+    0
+   ],
+   "thighR": [
+    -0.11,
+    0.7,
+    0
+   ],
+   "shinR": [
+    -0.11,
+    0.33999999999999997,
+    0
+   ],
+   "footR": [
+    -0.11,
+    -5.551115123125783e-17,
+    0
+   ],
+   "tail": [
+    0,
+    1.3599999999999999,
+    -0.36
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.12,
+     0
+    ],
+    "r": 0.15200000000000002,
+    "color": "#16303a"
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.14,
+     0
+    ],
+    "r": 0.1615,
+    "color": "#16303a"
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0.02,
+     0
+    ],
+    "b": [
+     0,
+     0.24,
+     0
+    ],
+    "r": 0.19,
+    "color": "#16303a"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0,
+     0.12,
+     0.02
+    ],
+    "r": 0.1178,
+    "color": "#16303a"
+   },
+   {
+    "joint": "armL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.23,
+     0
+    ],
+    "r": 0.065,
+    "color": "#16303a"
+   },
+   {
+    "joint": "foreL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.198,
+     0
+    ],
+    "r": 0.05525,
+    "color": "#16303a"
+   },
+   {
+    "joint": "handL",
+    "group": "armL",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.04,
+     0
+    ],
+    "r": 0.06175,
+    "color": "#16303a"
+   },
+   {
+    "joint": "thighL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.3312,
+     0
+    ],
+    "r": 0.08,
+    "color": "#16303a"
+   },
+   {
+    "joint": "shinL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.3128,
+     0
+    ],
+    "r": 0.062400000000000004,
+    "color": "#16303a"
+   },
+   {
+    "joint": "footL",
+    "group": "legL",
+    "shape": "box",
+    "a": [
+     0,
+     0.04,
+     0.072
+    ],
+    "size": [
+     0.12,
+     0.08,
+     0.24
+    ],
+    "color": "#16303a"
+   },
+   {
+    "joint": "armR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.23,
+     0
+    ],
+    "r": 0.065,
+    "color": "#16303a"
+   },
+   {
+    "joint": "foreR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.198,
+     0
+    ],
+    "r": 0.05525,
+    "color": "#16303a"
+   },
+   {
+    "joint": "handR",
+    "group": "armR",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.04,
+     0
+    ],
+    "r": 0.06175,
+    "color": "#16303a"
+   },
+   {
+    "joint": "thighR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.3312,
+     0
+    ],
+    "r": 0.08,
+    "color": "#16303a"
+   },
+   {
+    "joint": "shinR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.3128,
+     0
+    ],
+    "r": 0.062400000000000004,
+    "color": "#16303a"
+   },
+   {
+    "joint": "footR",
+    "group": "legR",
+    "shape": "box",
+    "a": [
+     0,
+     0.04,
+     0.072
+    ],
+    "size": [
+     0.12,
+     0.08,
+     0.24
+    ],
+    "color": "#16303a"
+   },
+   {
+    "joint": "tail",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0,
+     0.1,
+     0
+    ],
+    "r": 0.4,
+    "color": "#7fe8d8",
+    "tag": "orb"
+   }
+  ]
+ },
+ "hound": {
+  "height": 1.1,
+  "outline": "#000000",
+  "joints": {
+   "hips": [
+    0,
+    0.62,
+    -0.32
+   ],
+   "spine": [
+    0,
+    0.62,
+    -0.12
+   ],
+   "chest": [
+    0,
+    0.66,
+    0.18
+   ],
+   "neck": [
+    0,
+    0.78,
+    0.4
+   ],
+   "head": [
+    0,
+    0.8400000000000001,
+    0.52
+   ],
+   "armL": [
+    0.16,
+    0.56,
+    0.26
+   ],
+   "foreL": [
+    0.16,
+    0.28,
+    0.26
+   ],
+   "handL": [
+    0.16,
+    0.020000000000000018,
+    0.26
+   ],
+   "armR": [
+    -0.16,
+    0.56,
+    0.26
+   ],
+   "foreR": [
+    -0.16,
+    0.28,
+    0.26
+   ],
+   "handR": [
+    -0.16,
+    0.020000000000000018,
+    0.26
+   ],
+   "thighL": [
+    0.16,
+    0.6,
+    -0.36
+   ],
+   "shinL": [
+    0.16,
+    0.3,
+    -0.36
+   ],
+   "footL": [
+    0.16,
+    0,
+    -0.36
+   ],
+   "thighR": [
+    -0.16,
+    0.6,
+    -0.36
+   ],
+   "shinR": [
+    -0.16,
+    0.3,
+    -0.36
+   ],
+   "footR": [
+    -0.16,
+    0,
+    -0.36
+   ],
+   "tail": [
+    0,
+    0.6799999999999999,
+    -0.48
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     -0.08
+    ],
+    "b": [
+     0,
+     0.02,
+     0.18
+    ],
+    "r": 0.2,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     -0.08
+    ],
+    "b": [
+     0,
+     0.04,
+     0.16
+    ],
+    "r": 0.24,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.24,
+     0
+    ],
+    "size": [
+     0.04,
+     0.04,
+     0.42
+    ],
+    "color": "#c9a14a",
+    "emissive": "#c9a14a",
+    "glow": 0.3,
+    "tag": "edge"
+   },
+   {
+    "joint": "neck",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.08,
+     0.1
+    ],
+    "r": 0.1,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.02,
+     0.12
+    ],
+    "size": [
+     0.22,
+     0.18,
+     0.34
+    ],
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     -0.04,
+     0.3
+    ],
+    "size": [
+     0.16,
+     0.08,
+     0.06
+    ],
+    "color": "#2a1517"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0.075,
+     0.07,
+     0.17
+    ],
+    "size": [
+     0.04,
+     0.03,
+     0.1
+    ],
+    "color": "#c9a14a",
+    "emissive": "#ffd27a",
+    "glow": 1,
+    "tag": "eye"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     -0.075,
+     0.07,
+     0.17
+    ],
+    "size": [
+     0.04,
+     0.03,
+     0.1
+    ],
+    "color": "#c9a14a",
+    "emissive": "#ffd27a",
+    "glow": 1,
+    "tag": "eye"
+   },
+   {
+    "joint": "armL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.26,
+     0
+    ],
+    "r": 0.07,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "foreL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.24,
+     0
+    ],
+    "r": 0.055,
+    "color": "#2a1517"
+   },
+   {
+    "joint": "handL",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.02,
+     0.04
+    ],
+    "size": [
+     0.1,
+     0.05,
+     0.14
+    ],
+    "color": "#c9a14a"
+   },
+   {
+    "joint": "thighL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.28,
+     0
+    ],
+    "r": 0.08,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "shinL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.28,
+     0
+    ],
+    "r": 0.055,
+    "color": "#2a1517"
+   },
+   {
+    "joint": "footL",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.02,
+     0.04
+    ],
+    "size": [
+     0.1,
+     0.05,
+     0.14
+    ],
+    "color": "#c9a14a"
+   },
+   {
+    "joint": "armR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.26,
+     0
+    ],
+    "r": 0.07,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "foreR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.24,
+     0
+    ],
+    "r": 0.055,
+    "color": "#2a1517"
+   },
+   {
+    "joint": "handR",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.02,
+     0.04
+    ],
+    "size": [
+     0.1,
+     0.05,
+     0.14
+    ],
+    "color": "#c9a14a"
+   },
+   {
+    "joint": "thighR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.28,
+     0
+    ],
+    "r": 0.08,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "shinR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.28,
+     0
+    ],
+    "r": 0.055,
+    "color": "#2a1517"
+   },
+   {
+    "joint": "footR",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.02,
+     0.04
+    ],
+    "size": [
+     0.1,
+     0.05,
+     0.14
+    ],
+    "color": "#c9a14a"
+   },
+   {
+    "joint": "tail",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.12,
+     -0.3
+    ],
+    "r": 0.04,
+    "color": "#1a0f10",
+    "gloss": true
+   }
+  ]
+ },
+ "varnisher": {
+  "height": 1.7,
+  "outline": "#000000",
+  "joints": {
+   "hips": [
+    0,
+    0.9,
+    0
+   ],
+   "spine": [
+    0,
+    1,
+    0
+   ],
+   "chest": [
+    0,
+    1.2,
+    0
+   ],
+   "neck": [
+    0,
+    1.5,
+    0
+   ],
+   "head": [
+    0,
+    1.56,
+    0
+   ],
+   "armL": [
+    0.2,
+    1.46,
+    0
+   ],
+   "foreL": [
+    0.2,
+    1.18,
+    0
+   ],
+   "handL": [
+    0.2,
+    0.9199999999999999,
+    0
+   ],
+   "armR": [
+    -0.2,
+    1.46,
+    0
+   ],
+   "foreR": [
+    -0.2,
+    1.18,
+    0
+   ],
+   "handR": [
+    -0.2,
+    0.9199999999999999,
+    0
+   ],
+   "thighL": [
+    0.09,
+    0.86,
+    0
+   ],
+   "shinL": [
+    0.09,
+    0.43,
+    0
+   ],
+   "footL": [
+    0.09,
+    0,
+    0
+   ],
+   "thighR": [
+    -0.09,
+    0.86,
+    0
+   ],
+   "shinR": [
+    -0.09,
+    0.43,
+    0
+   ],
+   "footR": [
+    -0.09,
+    0,
+    0
+   ],
+   "tail": [
+    0,
+    0.9,
+    0
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     0.26,
+     0.16,
+     0.18
+    ],
+    "color": "#2a1517"
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.14,
+     0
+    ],
+    "r": 0.09,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.14,
+     0
+    ],
+    "size": [
+     0.32,
+     0.3,
+     0.2
+    ],
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.14,
+     0.105
+    ],
+    "size": [
+     0.04,
+     0.26,
+     0.01
+    ],
+    "color": "#c9a14a",
+    "emissive": "#c9a14a",
+    "glow": 0.3,
+    "tag": "edge"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "cyl",
+    "a": [
+     0,
+     0.14,
+     -0.2
+    ],
+    "r": 0.12,
+    "size": [
+     0,
+     0.4,
+     0
+    ],
+    "color": "#5a1d22",
+    "emissive": "#c0303a",
+    "glow": 0.3,
+    "tag": "tank"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0,
+     0.1,
+     0.02
+    ],
+    "r": 0.12,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.11,
+     0.12
+    ],
+    "size": [
+     0.16,
+     0.025,
+     0.02
+    ],
+    "color": "#c9a14a",
+    "emissive": "#ffd27a",
+    "glow": 1,
+    "tag": "eye"
+   },
+   {
+    "joint": "armL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.26,
+     0
+    ],
+    "r": 0.05,
+    "color": "#2a1517"
+   },
+   {
+    "joint": "foreL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.24,
+     0
+    ],
+    "r": 0.045,
+    "color": "#1a0f10"
+   },
+   {
+    "joint": "handL",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.03,
+     0
+    ],
+    "r": 0.05,
+    "color": "#c9a14a"
+   },
+   {
+    "joint": "armR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.26,
+     0
+    ],
+    "r": 0.06,
+    "color": "#2a1517"
+   },
+   {
+    "joint": "foreR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.22,
+     0
+    ],
+    "r": 0.07,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "handR",
+    "group": "body",
+    "shape": "cyl",
+    "a": [
+     0,
+     -0.1,
+     0
+    ],
+    "r": 0.05,
+    "size": [
+     0,
+     0.3,
+     0
+    ],
+    "color": "#c9a14a",
+    "emissive": "#c0303a",
+    "glow": 0.2,
+    "tag": "nozzle"
+   },
+   {
+    "joint": "thighL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4,
+     0
+    ],
+    "r": 0.06,
+    "color": "#2a1517"
+   },
+   {
+    "joint": "shinL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4,
+     0
+    ],
+    "r": 0.05,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "footL",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.03,
+     0.05
+    ],
+    "size": [
+     0.09,
+     0.06,
+     0.2
+    ],
+    "color": "#c9a14a"
+   },
+   {
+    "joint": "thighR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4,
+     0
+    ],
+    "r": 0.06,
+    "color": "#2a1517"
+   },
+   {
+    "joint": "shinR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4,
+     0
+    ],
+    "r": 0.05,
+    "color": "#1a0f10",
+    "gloss": true
+   },
+   {
+    "joint": "footR",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.03,
+     0.05
+    ],
+    "size": [
+     0.09,
+     0.06,
+     0.2
+    ],
+    "color": "#c9a14a"
+   }
+  ]
+ },
+ "shell": {
+  "height": 1.9,
+  "outline": "#151820",
+  "joints": {
+   "hips": [
+    0,
+    0.9,
+    0
+   ],
+   "spine": [
+    0,
+    1.02,
+    0
+   ],
+   "chest": [
+    0,
+    1.24,
+    0
+   ],
+   "neck": [
+    0,
+    1.6400000000000001,
+    0
+   ],
+   "head": [
+    0,
+    1.6800000000000002,
+    0
+   ],
+   "armL": [
+    0.36,
+    1.56,
+    0
+   ],
+   "foreL": [
+    0.36,
+    1.26,
+    0
+   ],
+   "handL": [
+    0.36,
+    0.98,
+    0
+   ],
+   "armR": [
+    -0.36,
+    1.56,
+    0
+   ],
+   "foreR": [
+    -0.36,
+    1.26,
+    0
+   ],
+   "handR": [
+    -0.36,
+    0.98,
+    0
+   ],
+   "thighL": [
+    0.15,
+    0.85,
+    0
+   ],
+   "shinL": [
+    0.15,
+    0.43,
+    0
+   ],
+   "footL": [
+    0.15,
+    0,
+    0
+   ],
+   "thighR": [
+    -0.15,
+    0.85,
+    0
+   ],
+   "shinR": [
+    -0.15,
+    0.43,
+    0
+   ],
+   "footR": [
+    -0.15,
+    0,
+    0
+   ],
+   "tail": [
+    0,
+    0.9,
+    0
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     0.42,
+     0.22,
+     0.3
+    ],
+    "color": "#2c313a"
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.1,
+     0
+    ],
+    "size": [
+     0.5,
+     0.24,
+     0.36
+    ],
+    "color": "#7f8c9a"
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.22,
+     -0.02
+    ],
+    "size": [
+     0.66,
+     0.42,
+     0.46
+    ],
+    "color": "#7f8c9a"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.1,
+     0.02
+    ],
+    "size": [
+     0.3,
+     0.22,
+     0.28
+    ],
+    "color": "#7f8c9a"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.11,
+     0.155
+    ],
+    "size": [
+     0.24,
+     0.06,
+     0.02
+    ],
+    "color": "#2fb8b0",
+    "emissive": "#2fb8b0",
+    "glow": 0.8,
+    "tag": "eye"
+   },
+   {
+    "joint": "armL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.28,
+     0
+    ],
+    "r": 0.09,
+    "color": "#2c313a"
+   },
+   {
+    "joint": "foreL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.26,
+     0
+    ],
+    "r": 0.1,
+    "color": "#7f8c9a"
+   },
+   {
+    "joint": "handL",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     -0.06,
+     0
+    ],
+    "size": [
+     0.16,
+     0.16,
+     0.16
+    ],
+    "color": "#2c313a"
+   },
+   {
+    "joint": "foreL",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     -0.02,
+     -0.16,
+     0.16
+    ],
+    "size": [
+     0.12,
+     0.95,
+     0.62
+    ],
+    "rot": [
+     0,
+     0,
+     0
+    ],
+    "color": "#cfc4b0",
+    "emissive": "#2fb8b0",
+    "glow": 0,
+    "tag": "shield"
+   },
+   {
+    "joint": "armR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.28,
+     0
+    ],
+    "r": 0.09,
+    "color": "#2c313a"
+   },
+   {
+    "joint": "foreR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.26,
+     0
+    ],
+    "r": 0.1,
+    "color": "#7f8c9a"
+   },
+   {
+    "joint": "handR",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     -0.06,
+     0
+    ],
+    "size": [
+     0.18,
+     0.18,
+     0.18
+    ],
+    "color": "#2c313a"
+   },
+   {
+    "joint": "thighL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4,
+     0
+    ],
+    "r": 0.1,
+    "color": "#2c313a"
+   },
+   {
+    "joint": "shinL",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4,
+     0
+    ],
+    "r": 0.11,
+    "color": "#7f8c9a"
+   },
+   {
+    "joint": "footL",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.05,
+     0.06
+    ],
+    "size": [
+     0.2,
+     0.1,
+     0.3
+    ],
+    "color": "#2c313a"
+   },
+   {
+    "joint": "thighR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4,
+     0
+    ],
+    "r": 0.1,
+    "color": "#2c313a"
+   },
+   {
+    "joint": "shinR",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.4,
+     0
+    ],
+    "r": 0.11,
+    "color": "#7f8c9a"
+   },
+   {
+    "joint": "footR",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.05,
+     0.06
+    ],
+    "size": [
+     0.2,
+     0.1,
+     0.3
+    ],
+    "color": "#2c313a"
+   }
+  ]
+ },
+ "statue": {
+  "height": 1.46,
+  "outline": "#141826",
+  "joints": {
+   "hips": [
+    0,
+    0.74,
+    0
+   ],
+   "spine": [
+    0,
+    0.81,
+    0
+   ],
+   "chest": [
+    0,
+    0.9700000000000001,
+    0
+   ],
+   "neck": [
+    0,
+    1.2000000000000002,
+    0
+   ],
+   "head": [
+    0,
+    1.2600000000000002,
+    0
+   ],
+   "armL": [
+    0.175,
+    1.1600000000000001,
+    0
+   ],
+   "foreL": [
+    0.175,
+    0.9400000000000002,
+    0
+   ],
+   "handL": [
+    0.175,
+    0.7400000000000002,
+    0
+   ],
+   "armR": [
+    -0.175,
+    1.1600000000000001,
+    0
+   ],
+   "foreR": [
+    -0.175,
+    0.9400000000000002,
+    0
+   ],
+   "handR": [
+    -0.175,
+    0.7400000000000002,
+    0
+   ],
+   "thighL": [
+    0.085,
+    0.71,
+    0
+   ],
+   "shinL": [
+    0.085,
+    0.35,
+    0
+   ],
+   "footL": [
+    0.085,
+    0,
+    0
+   ],
+   "thighR": [
+    -0.085,
+    0.71,
+    0
+   ],
+   "shinR": [
+    -0.085,
+    0.35,
+    0
+   ],
+   "footR": [
+    -0.085,
+    0,
+    0
+   ],
+   "tail": [
+    0,
+    0.74,
+    -0.1
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     -0.01,
+     0
+    ],
+    "size": [
+     0.27,
+     0.17,
+     0.17
+    ],
+    "color": "#3b4048"
+   },
+   {
+    "joint": "spine",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.12,
+     0
+    ],
+    "r": 0.115,
+    "color": "#2e3a87"
+   },
+   {
+    "joint": "chest",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0,
+     0.1,
+     0
+    ],
+    "size": [
+     0.31,
+     0.25,
+     0.19
+    ],
+    "color": "#2e3a87"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.1,
+     0.098
+    ],
+    "size": [
+     0.04,
+     0.22,
+     0.01
+    ],
+    "color": "#f2b134"
+   },
+   {
+    "joint": "neck",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0.06,
+     0
+    ],
+    "r": 0.05,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0,
+     0.11,
+     0.012
+    ],
+    "r": 0.118,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0,
+     0.16,
+     -0.005
+    ],
+    "r": 0.112,
+    "color": "#22160f"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "cap",
+    "a": [
+     -0.1,
+     0.235,
+     -0.07
+    ],
+    "b": [
+     0.1,
+     0.235,
+     -0.07
+    ],
+    "r": 0.045,
+    "color": "#f2b134"
+   },
+   {
+    "joint": "chest",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.16,
+     -0.112
+    ],
+    "size": [
+     0.2,
+     0.13,
+     0.035
+    ],
+    "color": "#f2b134",
+    "rot": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0.042,
+     0.125,
+     0.112
+    ],
+    "r": 0.016,
+    "color": "#f1e9da"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     -0.042,
+     0.125,
+     0.112
+    ],
+    "r": 0.016,
+    "color": "#f1e9da"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     0.042,
+     0.125,
+     0.124
+    ],
+    "r": 0.009,
+    "color": "#141826"
+   },
+   {
+    "joint": "head",
+    "group": "deco",
+    "shape": "sph",
+    "a": [
+     -0.042,
+     0.125,
+     0.124
+    ],
+    "r": 0.009,
+    "color": "#141826"
+   },
+   {
+    "joint": "armL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.2,
+     0
+    ],
+    "r": 0.052,
+    "color": "#2e3a87"
+   },
+   {
+    "joint": "armR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.2,
+     0
+    ],
+    "r": 0.052,
+    "color": "#2e3a87"
+   },
+   {
+    "joint": "foreL",
+    "group": "armL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.18,
+     0
+    ],
+    "r": 0.044,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "foreR",
+    "group": "armR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.18,
+     0
+    ],
+    "r": 0.044,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "handL",
+    "group": "armL",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.035,
+     0
+    ],
+    "r": 0.048,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "handR",
+    "group": "armR",
+    "shape": "sph",
+    "a": [
+     0,
+     -0.035,
+     0
+    ],
+    "r": 0.048,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "thighL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.32,
+     0
+    ],
+    "r": 0.068,
+    "color": "#3b4048"
+   },
+   {
+    "joint": "thighR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.32,
+     0
+    ],
+    "r": 0.068,
+    "color": "#3b4048"
+   },
+   {
+    "joint": "shinL",
+    "group": "legL",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.32,
+     0
+    ],
+    "r": 0.05,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "shinR",
+    "group": "legR",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     -0.32,
+     0
+    ],
+    "r": 0.05,
+    "color": "#8a5a3c"
+   },
+   {
+    "joint": "footL",
+    "group": "legL",
+    "shape": "box",
+    "a": [
+     0,
+     0.045,
+     0.05
+    ],
+    "size": [
+     0.1,
+     0.09,
+     0.23
+    ],
+    "color": "#f1e9da"
+   },
+   {
+    "joint": "footR",
+    "group": "legR",
+    "shape": "box",
+    "a": [
+     0,
+     0.045,
+     0.05
+    ],
+    "size": [
+     0.1,
+     0.09,
+     0.23
+    ],
+    "color": "#f1e9da"
+   },
+   {
+    "joint": "footL",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.012,
+     0.05
+    ],
+    "size": [
+     0.104,
+     0.026,
+     0.234
+    ],
+    "color": "#f2b134"
+   },
+   {
+    "joint": "footR",
+    "group": "deco",
+    "shape": "box",
+    "a": [
+     0,
+     0.012,
+     0.05
+    ],
+    "size": [
+     0.104,
+     0.026,
+     0.234
+    ],
+    "color": "#f2b134"
+   },
+   {
+    "joint": "foreL",
+    "group": "deco",
+    "shape": "cyl",
+    "a": [
+     0,
+     -0.16,
+     0
+    ],
+    "r": 0.055,
+    "size": [
+     0,
+     0.022,
+     0
+    ],
+    "rot": [
+     0,
+     0,
+     90
+    ],
+    "color": "#c8643b",
+    "emissive": "#f2b134",
+    "glow": 0.25,
+    "tag": "spindle"
+   }
+  ]
+ },
+ "kite": {
+  "height": 0.6,
+  "outline": "#151820",
+  "joints": {
+   "hips": [
+    0,
+    0,
+    0
+   ],
+   "spine": [
+    0,
+    0,
+    0.1
+   ],
+   "chest": [
+    0,
+    0,
+    0.22
+   ],
+   "neck": [
+    0,
+    0,
+    0.32
+   ],
+   "head": [
+    0,
+    -0.08,
+    0.38
+   ],
+   "armL": [
+    0.12,
+    0.05,
+    0.2
+   ],
+   "foreL": [
+    0.54,
+    0.05,
+    0.14
+   ],
+   "handL": [
+    0.9400000000000001,
+    0.05,
+    0.1
+   ],
+   "armR": [
+    -0.12,
+    0.05,
+    0.2
+   ],
+   "foreR": [
+    -0.54,
+    0.05,
+    0.14
+   ],
+   "handR": [
+    -0.9400000000000001,
+    0.05,
+    0.1
+   ],
+   "thighL": [
+    0.05,
+    -0.05,
+    -0.1
+   ],
+   "shinL": [
+    0.05,
+    -0.1,
+    -0.1
+   ],
+   "footL": [
+    0.05,
+    -0.15000000000000002,
+    -0.1
+   ],
+   "thighR": [
+    -0.05,
+    -0.05,
+    -0.1
+   ],
+   "shinR": [
+    -0.05,
+    -0.1,
+    -0.1
+   ],
+   "footR": [
+    -0.05,
+    -0.15000000000000002,
+    -0.1
+   ],
+   "tail": [
+    0,
+    0.02,
+    -0.32
+   ]
+  },
+  "parent": {
+   "hips": null,
+   "spine": "hips",
+   "chest": "spine",
+   "neck": "chest",
+   "head": "neck",
+   "armL": "chest",
+   "foreL": "armL",
+   "handL": "foreL",
+   "armR": "chest",
+   "foreR": "armR",
+   "handR": "foreR",
+   "thighL": "hips",
+   "shinL": "thighL",
+   "footL": "shinL",
+   "thighR": "hips",
+   "shinR": "thighR",
+   "footR": "shinR",
+   "tail": "hips"
+  },
+  "parts": [
+   {
+    "joint": "hips",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     -0.25
+    ],
+    "b": [
+     0,
+     0,
+     0.32
+    ],
+    "r": 0.11,
+    "color": "#7f8c9a"
+   },
+   {
+    "joint": "head",
+    "group": "body",
+    "shape": "sph",
+    "a": [
+     0,
+     0,
+     0.02
+    ],
+    "r": 0.05,
+    "color": "#2fb8b0",
+    "emissive": "#2fb8b0",
+    "glow": 1,
+    "tag": "eye"
+   },
+   {
+    "joint": "armL",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0.22,
+     0,
+     -0.02
+    ],
+    "size": [
+     0.44,
+     0.02,
+     0.3
+    ],
+    "color": "#cfc4b0"
+   },
+   {
+    "joint": "foreL",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     0.2,
+     0,
+     -0.02
+    ],
+    "size": [
+     0.4,
+     0.02,
+     0.24
+    ],
+    "color": "#cfc4b0"
+   },
+   {
+    "joint": "armR",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     -0.22,
+     0,
+     -0.02
+    ],
+    "size": [
+     0.44,
+     0.02,
+     0.3
+    ],
+    "color": "#cfc4b0"
+   },
+   {
+    "joint": "foreR",
+    "group": "body",
+    "shape": "box",
+    "a": [
+     -0.2,
+     0,
+     -0.02
+    ],
+    "size": [
+     0.4,
+     0.02,
+     0.24
+    ],
+    "color": "#cfc4b0"
+   },
+   {
+    "joint": "tail",
+    "group": "body",
+    "shape": "cap",
+    "a": [
+     0,
+     0,
+     0
+    ],
+    "b": [
+     0,
+     0,
+     -0.1
+    ],
+    "r": 0.09,
+    "color": "#2c313a"
+   }
+  ]
+ }
+}

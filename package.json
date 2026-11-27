@@ -1,0 +1,30 @@
+{
+  "name": "juno-destroyer-of-the-universe",
+  "private": true,
+  "version": "0.0.1",
+  "description": "JUNO: Destroyer of the Universe. A free, original transforming-hero action game (Phase 0 grey-box combat prototype).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview",
+    "test:feel": "node --experimental-strip-types tools/feel_test.ts && node --experimental-strip-types tools/powers_test.ts && node --experimental-strip-types tools/gen_powers_md.ts --check && node --experimental-strip-types tools/vfx_test.ts",
+    "test:pose": "node --experimental-strip-types tools/pose_test.ts",
+    "test:smoke": "playwright test",
+    "test": "npm run typecheck && npm run test:feel && npm run test:pose && npm run test:body",
+    "test:body": "node --experimental-strip-types tools/gen_reach.ts --check && node --experimental-strip-types tools/body_test.ts",
+    "test:campaign": "node --experimental-strip-types tools/campaign_test.ts && node --experimental-strip-types tools/puzzle_test.ts"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.3.0",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.7",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  }
+}

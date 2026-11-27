@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.log
+cap/
+cap/
+*.mp4
+*.webm
+__pycache__/

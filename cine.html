@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JUNO: transformations</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #020403; font-family: system-ui, "Segoe UI", sans-serif; color: #eafff2; }
+  #c { width: 100vw; height: 100vh; display: block; }
+  #menu { position: fixed; left: 0; right: 0; bottom: 0; padding: 2vh 3vw 3vh; display: flex; flex-wrap: wrap; gap: 1vh 1vw; align-items: center; background: linear-gradient(0deg, rgba(2,4,3,.92), rgba(2,4,3,0)); z-index: 40; }
+  #menu h1 { width: 100%; margin: 0 0 .6vh; font: 800 2.2vh system-ui; letter-spacing: .32em; color: #39ff88; }
+  #menu button { font: 800 italic 2vh system-ui; letter-spacing: .08em; color: #f2fff6; background: rgba(4,9,6,.9); border: none; border-top: 2px solid #39ff88; border-bottom: 2px solid #39ff88; padding: 1vh 2.2vw; clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%); cursor: pointer; }
+  #menu button.seen::after { content: ' \2713'; color: #39ff88; }
+  #menu small { width: 100%; opacity: .55; font-size: 1.3vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="menu"><h1>TRANSFORMATIONS</h1></div>
+<script type="module" src="/src/cine_page.ts"></script>
+</body>
+</html>
