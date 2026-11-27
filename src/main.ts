@@ -61,7 +61,8 @@ scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnviron
 scene.environmentIntensity = 0.5;
 const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 400);
 const post = new Post(renderer, scene, camera, quality);
-if (Q.get('impact') === 'cine') post.style = 'cine';
+// finishers and supers: the cinematic impact by default, the two-tone ink frame as an option (?impact=ink)
+post.style = Q.get('impact') === 'ink' ? 'ink' : 'cine';
 
 const sim = new Sim(Number(Q.get('seed') || 2026));
 // (campaign) story mode: ?story=1-1 (or 1-2, 1-3); &bot=1 lets the autopilot play it (recordings)
@@ -393,7 +394,7 @@ async function storyHold() {
   hold.style.opacity = '0'; setTimeout(() => hold.remove(), 1600);
   await new Promise((r) => setTimeout(r, 1500)); // (the whole 1.4 s fade: at 1.1 s the title still showed faintly over the opening transformation of 1-2)
   // (review of the 1-2 clip) no level title over a transformation or a cutscene that comes in the first beats: the card has just shown it
-  started = true; if (!story.lv.beats.slice(1, 4).some((b) => b.k === 'cut')) storyView?.showTitle();
+  started = true; if (!(cheat.at && cheat.at !== 'start') && !story.lv.beats.slice(1, 4).some((b) => b.k === 'cut')) storyView?.showTitle(); // (a test jump starts mid-level: no level title over it)
 }
 if (Q.get('autostart') === '1') { if (story) storyHold(); else begin(); }
 const touchOn = Q.get('touch') === '1' || matchMedia('(pointer: coarse)').matches;
@@ -740,6 +741,8 @@ function cheatJump(at: string) {
   try { f = jumpTo(story, at, () => { hear(last, false); ffStep(sim, story, bot); last = story.out; story.out = []; }); } catch (e) { console.warn('[cheat] jump failed', e); }
   hear(last, true); hear(story.out, true); story.out = [];
   if (f < 0) console.warn('[cheat] checkpoint not reached:', at);
+  // the banners of the frames skipped over (a page picked up, a phase name) do not linger over the checkpoint
+  const sv = storyView as unknown as { titleT: number; title: HTMLElement }; sv.titleT = 0; sv.title.style.opacity = '0';
   syncEnemies(); pview.rebuild(sim);
   prev.x = cur.x = sim.p.b.x; prev.y = cur.y = sim.p.b.y; prev.z = cur.z = sim.p.b.z;
   for (const e of sim.enemies) eprev.set(e.id, { x: e.b.x, y: e.b.y, z: e.b.z });

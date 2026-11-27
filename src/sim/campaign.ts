@@ -140,9 +140,11 @@ export const CUTS: Record<string, Cut> = {
     { f: 120, from: P(1.0, 0.8, 2.7), to: P(0.8, 0.72, 2.4), look: 'wrist', letter: true, fov: 26,
       cast: [{ who: 'juno', g: 'kneel_wrist', look: 'wrist' }] },
     // (review of the g1 clip: from 0.4 m up this showed the crown of his bowed head. The lens is on the deck now and his eyes are on where Ennis's face was)
+    // (p1 on the GPU: with his eyes on a point on the deck the head still bowed until only the crown showed. His eye line is now
+    // on the deck two metres off at knee height, so the head stays near level, and the lens is in front of him, a little below his eyes)
     // (seen on the GPU twice more: still the crown from any side. It was the pose, not the lens: bent over him, spine, chest, head and the eye line add up to more than a right angle. For this line he kneels upright and looks at where the face was, and the lens is low on that side)
-    { f: 150, from: P(1.75, 0.3, 1.12), to: P(1.58, 0.34, 1.28), look: 'face:juno', letter: true, fov: 30, act: (s, r) => { r.ennis(s, false); }, line: L('c5', 'juno', 'Hey. Hey, stay with me. Please.'),
-      cast: [{ who: 'juno', g: 'kneel', look: [1.9, 0.45, 1.3] }, { who: 'juno', g: 'kneel_hurt', look: [2.4, 0.5, 1.5], at: 110 }] },
+    { f: 150, from: P(1.55, 0.5, 1.3), to: P(1.4, 0.55, 1.42), look: 'face:juno', letter: true, fov: 30, act: (s, r) => { r.ennis(s, false); }, line: L('c5', 'juno', 'Hey. Hey, stay with me. Please.'),
+      cast: [{ who: 'juno', g: 'kneel', look: [2.6, 0.85, 1.45] }, { who: 'juno', g: 'kneel_hurt', look: [3.0, 0.8, 1.6], at: 110 }] },
   ] },
   first_transform: { id: 'first_transform', music: 'transform', shots: [
     { f: 130, from: P(0.7, 0.2, 2.2), to: P(0.55, 0.15, 1.8), mode: 'ots', who: 'juno', look: 'face:boss', letter: true, fov: 46, line: L('t1', 'juno', 'It turned him into glass. It is coming for the next one.'),
