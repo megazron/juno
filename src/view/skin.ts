@@ -14,6 +14,14 @@ import { FACES } from './faces.gen.ts';
 let faceSeed = 0.61;
 /** (review of the face stills) a child's jaw is short: at the adult swing Juno's open mouth reached his collar */
 const JAW_GAIN: Record<string, number> = { human: 0.62 };
+/** (eyes) what is painted on each model's eyeballs: iris colour, the white, and how much the iris still glows in the dark
+ *  (a person's eye barely does, a form's eye keeps a little of its light). Models not listed: a pale green iris. */
+/** models whose eyeballs are not on a glow channel: found by the ball's sphere instead */
+const GEO_EYES = new Set(['sevh']);
+const EYES: Record<string, [iris: string, white: string, glow: number]> = {
+  human: ['#5c7a3a', '#e6dfd6', 0.05], ennis: ['#5fa8dc', '#dfe6ea', 0.3], airmail: ['#6fd8b0', '#dfe6ea', 0.3], oreth: ['#b8a040', '#d8d4dc', 0.25], uturn: ['#58c890', '#d8d4dc', 0.3],
+  ixa: ['#e0a84a', '#e8dcc8', 0.35], onetwo: ['#48d8a0', '#e0e4dc', 0.35], rush: ['#a8d83a', '#e4e8d8', 0.4], hangtime: ['#48c880', '#dce4dc', 0.3], sevh: ['#b8924a', '#e2d8cc', 0.06],
+};
 
 export const NCH = 8;
 let loader: GLTFLoader | null = null;
@@ -45,8 +53,18 @@ export function loadModel(name: string): Promise<GLTF> {
 const VERT_HEAD = /* glsl */`
 attribute vec2 aGlow; attribute vec2 aPat;
 uniform float uVis[${NCH}]; uniform float uTime; uniform float uWave; uniform float uBillow; uniform float uMelt;
-uniform vec4 uFaceM; uniform vec4 uFaceR; uniform vec3 uFaceA; uniform vec2 uFaceV;
+uniform vec4 uFaceM; uniform vec4 uFaceR; uniform vec3 uFaceA; uniform vec2 uFaceV; uniform vec4 uEye;
 varying float vCh; varying float vGs; varying float vPat; varying float vPv; varying vec3 vObjP; varying vec3 vObjN;
+` + /* glsl */`
+// (eyes) where the eyes point, as tangents right and up of straight ahead: the look the game sets (uEye.xy) plus the small
+// darts a living eye makes between fixations (a new one every 0.7 s or so from the clock; half of them go back to the look)
+vec2 junoGaze() {
+  float tb = uTime * 1.35 + uFaceR.z * 3.7, cyc = floor(tb), ph = fract(tb);
+  vec3 h0 = fract(sin(vec3(cyc - 1.0) * vec3(12.9898, 78.233, 37.719) + uFaceR.z) * 43758.5453);
+  vec3 h1 = fract(sin(vec3(cyc) * vec3(12.9898, 78.233, 37.719) + uFaceR.z) * 43758.5453);
+  vec2 a = step(0.5, h0.z) * (h0.xy - 0.5) * vec2(0.34, 0.14), b = step(0.5, h1.z) * (h1.xy - 0.5) * vec2(0.34, 0.14);
+  return uEye.xy + mix(a, b, smoothstep(0.0, 0.07, ph));
+}
 `;
 const VERT_BODY = /* glsl */`
   vCh = floor(aGlow.x * 16.0); vGs = aGlow.y; vPat = floor(aPat.x * 32.0); vPv = aPat.y;
@@ -68,6 +86,8 @@ const VERT_BODY = /* glsl */`
       float bl = smoothstep(0.0, 0.055, d) * (1.0 - smoothstep(0.075, 0.2, d));
       if (hb > 0.72) { float d2 = d - 0.32; bl = max(bl, smoothstep(0.0, 0.055, d2) * (1.0 - smoothstep(0.075, 0.2, d2))); }
       bl = max(bl, uFaceA.y);
+      // (eyes) the upper lid rides the eye: it comes down with a downward look
+      bl = max(bl, clamp(-junoGaze().y * 1.1, 0.0, 0.45));
       float front = step(-0.3 * R, dz) * ball;
       float wx = 1.0 - smoothstep(1.2 * R, 1.8 * R, abs(sx));
       float wU = smoothstep(1.75 * R, 0.95 * R, dy) * step(-0.2 * R, dy) * wx * front;
@@ -239,7 +259,7 @@ const FRAG_LIGHT = /* glsl */`
 `;
 
 function common(u: Record<string, THREE.IUniform>) {
-  return { uVis: { value: new Array(NCH).fill(1) }, uTime: u.uTime, uWave: u.uWave, uBillow: u.uBillow, uMelt: u.uMelt, uFaceM: u.uFaceM, uFaceR: u.uFaceR, uFaceA: u.uFaceA, uFaceV: u.uFaceV };
+  return { uVis: { value: new Array(NCH).fill(1) }, uTime: u.uTime, uWave: u.uWave, uBillow: u.uBillow, uMelt: u.uMelt, uFaceM: u.uFaceM, uFaceR: u.uFaceR, uFaceA: u.uFaceA, uFaceV: u.uFaceV, uEye: u.uEye };
 }
 
 export interface SkinOpts { outline: string; outlineW: number; rim?: string; rimK?: number; mark?: boolean; xray?: string; channels: Record<string, number>; colors?: Record<number, string>; spec?: number; ps?: number; inner?: string; /** (step 6) PBR base colour multiplier */ albedo?: number }
@@ -292,10 +312,13 @@ export class SkinModel {
       uRimCol: { value: new THREE.Color(o.rim ?? '#ffffff') }, uRimK: { value: o.rimK ?? 0.25 }, uPS: { value: o.ps ?? 1 }, uInner: { value: new THREE.Color(o.inner ?? '#39ff88') }, uFace: { value: 1 },
       uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color('#ffffff') }, uRun: { value: -1 }, uSil: { value: 0 },
       uFaceM: { value: new THREE.Vector4() }, uFaceR: { value: new THREE.Vector4() }, uFaceA: { value: new THREE.Vector3() }, uFaceV: { value: new THREE.Vector2() },
+      uEye: { value: new THREE.Vector4(0, 0, 1, 0.3) }, uIris: { value: new THREE.Color('#58c890') }, uWhite: { value: new THREE.Color('#e0e0dc') }, uEyeM: { value: new THREE.Vector4() },
     };
     // (face rig) the eyes of this model (tools/art/face_marks.py): lids, brows and jaw are placed from them
     const fm = FACES[String(gltf.userData.file ?? '')];
-    if (fm) { (u.uFaceM.value as THREE.Vector4).set(fm[0], fm[1], fm[2], fm[3]); (u.uFaceR.value as THREE.Vector4).set(fm[4], fm[5], (faceSeed = (faceSeed * 1.618 + 0.37) % 7.0), 1); this.hasFace = fm[5]; this.jawGain = JAW_GAIN[String(gltf.userData.file ?? '')] ?? 1; }
+    if (fm) { (u.uFaceM.value as THREE.Vector4).set(fm[0], fm[1], fm[2], fm[3]); (u.uFaceR.value as THREE.Vector4).set(fm[4], fm[5], (faceSeed = (faceSeed * 1.618 + 0.37) % 7.0), 1); this.hasFace = fm[5]; this.jawGain = JAW_GAIN[String(gltf.userData.file ?? '')] ?? 1;
+      const ey = EYES[String(gltf.userData.file ?? '')]; if (ey) { (u.uIris.value as THREE.Color).set(ey[0]); (u.uWhite.value as THREE.Color).set(ey[1]); (u.uEye.value as THREE.Vector4).w = ey[2]; }
+      const ec = o.channels.eye; if (ec >= 1 && ec <= 4 && !GEO_EYES.has(String(gltf.userData.file ?? ''))) (u.uEyeM.value as THREE.Vector4).setComponent(ec - 1, 1); }
     const vis = common(u); this.u.uVis = vis.uVis;
     const tex = gltf.userData.tex as PbrTex | undefined;
     this.pbr = !!tex;
@@ -384,6 +407,8 @@ export class SkinModel {
   hasFace = 0;
   /** jaw 0..1 (open), brow -1..1 (knit .. raised), lids 0..1 (held shut on top of the automatic blink) */
   /** wide -1..1 (lips rounded .. corners spread), lip 0..1 (lips parted over the teeth, no jaw) */
+  /** (eyes) where the eyes point past where the head points: right and up, radians (about 0.6 is as far as an eye turns); pupil 0.6 (bright light) .. 1.5 (dark, fear) */
+  setGaze(x: number, y: number, pupil = 1) { const e = this.u.uEye.value as THREE.Vector4; e.x = Math.tan(Math.max(-0.6, Math.min(0.6, x))); e.y = Math.tan(Math.max(-0.45, Math.min(0.45, y))); e.z = pupil; }
   setFace(jaw: number, brow = 0, lids = 0, wide = 0, lip = 0) { (this.u.uFaceA.value as THREE.Vector3).set(jaw * this.jawGain, lids, brow); (this.u.uFaceV.value as THREE.Vector2).set(wide, lip); }
   jawGain = 1;
   /** a lacquered statue has no living face */
@@ -549,19 +574,59 @@ function pbrMat(t: PbrTex, u: Record<string, THREE.IUniform>) {
   const m = new THREE.MeshStandardMaterial({ map: t.col, normalMap: t.nrm, aoMap: t.orm, aoMapIntensity: 1.0, roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1, alphaTest: 0.5, envMapIntensity: 1.0 });
   m.normalScale.set(1, 1);
   const gu = { uGlowMap: { value: t.glow } };
+  m.userData.glow = t.glow; // (so the warm-up finds it: it is not one of the material's own maps)
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u, gu);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = `uniform sampler2D uGlowMap; uniform vec3 uGlowCol[${NCH}]; uniform float uGlowK[${NCH}];
 uniform vec3 uRimCol; uniform float uRimK; uniform float uFlash; uniform vec3 uFlashCol; uniform float uSil; uniform float uFace;
+uniform vec4 uFaceM; uniform vec4 uFaceR; uniform vec4 uEye; uniform vec3 uIris; uniform vec3 uWhite; uniform float uTime; uniform vec4 uEyeM;
 varying float vCh; varying float vGs; varying float vPat; varying float vPv; varying vec3 vObjP; varying vec3 vObjN;
-` + sh.fragmentShader
+` + VERT_HEAD.slice(VERT_HEAD.indexOf('// (eyes)')) + sh.fragmentShader
+      // (eyes) the eyeballs were one glowing disc each: blank, so every face read dead whatever the lids did. The ball is
+      // painted here instead, from where the fragment sits on it in the bind pose: a white that darkens under the lids, an
+      // iris with fibres and a dark rim, a pupil, and the lamp's reflection riding the cornea. The disc follows the gaze.
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  float eyeK = 0.0, eyeIris = 0.0, eyeSpot = 0.0;
+  if (uFaceR.w > 0.5 && uFaceR.y < 1.5 && vPv > 0.5) {
+    vec3 es = vObjP - uFaceM.xyz; es.x = es.x - sign(es.x) * uFaceM.w;
+    float er = length(es) / uFaceR.x;
+    es.z += 0.2 * uFaceR.x; // (the eye meshes are the front of a ball: the centre measured from them sits a fifth of a radius ahead of the ball's)
+    // which fragments are eyeball: the texels that glow on the model's eye channel (uEyeM picks it; exact, the lids and the
+    // skin round the eye are never painted), or, for a model whose eyes do not glow, the ball's own sphere
+    float em = dot(uEyeM, vec4(1.0)) > 0.5 ? step(0.25, dot(texture2D(uGlowMap, vMapUv), uEyeM)) * step(er, 1.5) : step(er, 1.08);
+    if (em > 0.5 && es.z > -0.25 * uFaceR.x) {
+      vec3 en = es / max(1e-5, length(es));
+      vec3 eg = normalize(vec3(junoGaze(), 1.0));
+      float ea = acos(clamp(dot(en, eg), -1.0, 1.0));
+      float pup = 0.21 * uEye.z, iri = 0.6;
+      float fib = 0.5 + 0.5 * sin(atan(en.y - eg.y, en.x - eg.x) * 23.0 + sin(ea * 40.0) * 1.5);
+      vec3 ic = uIris * (0.55 + 0.5 * fib) * mix(1.25, 0.6, smoothstep(pup, iri, ea));
+      ic = mix(ic, uIris * 0.12, smoothstep(iri - 0.07, iri, ea));          // the dark ring round the iris
+      vec3 wc = uWhite * (0.5 + 0.5 * smoothstep(1.35, 0.5, ea)) * (0.72 + 0.28 * smoothstep(-0.9, 0.2, en.y)); // shaded by the lids
+      vec3 ec = mix(ic, wc, smoothstep(iri - 0.015, iri + 0.03, ea));
+      ec = mix(vec3(0.012), ec, smoothstep(pup - 0.02, pup + 0.025, ea));
+      eyeK = 1.0; eyeIris = (1.0 - smoothstep(iri - 0.05, iri, ea)) * smoothstep(pup, pup + 0.04, ea);
+      eyeSpot = smoothstep(0.9935, 0.9975, dot(en, normalize(eg + vec3(0.2, 0.3, 0.0)))) + 0.4 * smoothstep(0.9975, 0.9992, dot(en, normalize(eg + vec3(-0.17, -0.2, 0.0))));
+      diffuseColor.rgb = ec; diffuseColor.a = 1.0; // (an eyeball that was never baked has alpha 0: the cut-out test threw it away and left a hole into the head)
+    }
+  }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = mix(roughnessFactor, 0.24, eyeK);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  metalnessFactor *= 1.0 - eyeK;`)
+      // (GPU look: Sevh's eyes stayed black holes under the paint. Her eyeballs were never baked: no colour, no alpha, and a
+      // normal map texel of zero, which is a normal pointing into the head.) An eye takes the ball's own
+      // normal, and keeps a floor of its own colour so it is never a hole in a dark shot.
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  normal = normalize(mix(normal, nonPerturbedNormal, eyeK));`)
       // (step 6) a roughness floor: under the brighter step-6 light, near-mirror spots (lacquer, hair, glass) made pinpoint
       // highlights far above the bloom threshold, so they bloomed into white stars. Still glossy, just broader and dimmer.
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   roughnessFactor = max(roughnessFactor, 0.3);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  { vec4 gm = texture2D(uGlowMap, vMapUv);
+  { vec4 gm = texture2D(uGlowMap, vMapUv) * (1.0 - eyeK);
+    totalEmissiveRadiance += uIris * eyeIris * uEye.w + vec3(0.9, 0.95, 1.0) * eyeSpot * (0.35 + 0.65 * uFace) + diffuseColor.rgb * 0.07 * eyeK;
     totalEmissiveRadiance += (gm.r * uGlowCol[1] * uGlowK[1] + gm.g * uGlowCol[2] * uGlowK[2] + gm.b * uGlowCol[3] * uGlowK[3] + gm.a * uGlowCol[4] * uGlowK[4]) * 1.5;
     // (review of the 1-3 clip) a hit used to turn the whole body into a flat white shape that the bloom spread over the frame,
     // once per hit: the flash is now a light on the body's edges (strong at grazing angles), the middle keeps its surface

@@ -36,6 +36,7 @@ async function speak(id?: string) {
     spoken = visemes(buf.getChannelData(0), buf.sampleRate); spokenT0 = actx.currentTime + 0.6;
   } catch { spoken = null; }
 }
+let gz: [number, number, number] | null = null;
 let view: CharView | null = null, name = '', auto = true, yawDeg = 18; const face = { jaw: 0, brow: 0, lids: 0, wide: 0, lip: 0 };
 async function show(n: string) {
   if (view) { scene.remove(view.root); view = null; }
@@ -61,6 +62,8 @@ function render(t: number) {
     else if (voList.length) { k.u.uTime.value = t / 1000; k.setFace(0, 0, 0); }
     else if (auto) { const s = t / 1000; k.u.uTime.value = s; const w = Math.max(0, Math.sin(s * 9.1) * 0.5 + 0.5) * (Math.sin(s * 1.3) > -0.3 ? 1 : 0); k.setFace(w * 0.5, Math.sin(s * 0.7), 0); }
     else { k.u.uTime.value = 0; (k.u.uFaceR.value as THREE.Vector4).z = 0; k.setFace(face.jaw, face.brow, face.lids, face.wide, face.lip); }
+    // (eyes) set by the sheets; in a recording the eyes travel slowly so the iris, the lids and the catchlight can be judged
+    if (gz) k.setGaze(gz[0], gz[1], gz[2]); else if (Q.get('cycle')) { const s = t / 1000; k.setGaze(0.5 * Math.sin(s * 0.9) * (Math.sin(s * 0.31) > 0 ? 1 : 0), 0.4 * Math.sin(s * 0.63) * (Math.sin(s * 0.31) > 0 ? 0 : 1)); }
     for (const ch of Object.keys(k.channels)) k.glow(ch, 1);
   }
   frame(); renderer.render(scene, camera);
@@ -71,6 +74,7 @@ renderer.setAnimationLoop(render);
   show: async (n: string) => { const r = await show(n); render(0); return r; },
   set: (jaw: number, brow: number, lids: number, wide = 0, lip = 0) => { auto = false; face.jaw = jaw; face.brow = brow; face.lids = lids; face.wide = wide; face.lip = lip; render(0); },
   yaw: (d: number) => { yawDeg = d; render(0); },
+  gaze: (x: number, y: number, pupil = 1) => { gz = [x, y, pupil]; render(0); },
 };
 // (recordings) `?cycle=human,ennis,oreth` shows each head for 6 s; tools/gpu_capture.py wants a __juno with ready and audioTap
 const cyc = (Q.get('cycle') || '').split(',').filter((n) => MODELS[n]);

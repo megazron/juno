@@ -54,7 +54,7 @@ export const FORM_DEFS = {
     gait: { idle: 'idle_calm', keys: [{ clip: 'walk', v: 1.4 }, { clip: 'jog', v: 3.6 }, { clip: 'sprint', v: 6.8 }], walkX: 0.11, idleX: 0.12, cadence: 1, idleOut: 0.6 } },
   // 8 cm: it scurries at a third of Juno's pace and hops 45 cm (five times its height); fragile when something does land
   // 8 cm: its 2.6 m/s is a flat-out scurry, legs a blur (the cadence is what sells the size)
-  pintsize: { name: 'PINTSIZE', colour: '#7fe8d8', cam: [0.62, 0.09], stanceH: 0.5, runAnim: 2.6, lie: 0.14, key: 7, moves: 'p',
+  pintsize: { name: 'PINTSIZE', colour: '#7fe8d8', cam: [0.44, 0.07], stanceH: 0.5, runAnim: 2.6, lie: 0.14, key: 7, moves: 'p',
     stats: { run: 2.6, sprint: 3.8, jump: 0.45, radius: 0.05, height: 0.08, armor: 1.3, drain: 0.7, airControl: 1.2 },
     gait: { idle: 'idle_calm', keys: [{ clip: 'walk', v: 0.5 }, { clip: 'jog', v: 1.3 }, { clip: 'sprint', v: 2.6 }], walkX: 0.11, idleX: 0.13, cadence: 2.6, idleOut: 0.6 } },
 } satisfies Record<string, FormDef>;

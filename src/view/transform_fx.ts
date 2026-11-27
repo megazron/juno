@@ -15,7 +15,11 @@ function helix(phase: number, turns: number): THREE.TubeGeometry {
 const shellVert = /* glsl */`varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
 const shellFrag = /* glsl */`uniform vec3 uCol; uniform float uK; uniform float uFill; uniform float uTime; varying vec3 vN; varying vec3 vV;
 void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float band = 0.75 + 0.25 * sin(vN.y * 30.0 + uTime * 25.0);
-  vec3 c = mix(uCol, vec3(1.0, 0.97, 0.88), uFill * 0.7); gl_FragColor = vec4(c * (pow(f, 1.6) * band * uK + uFill * 0.55) * 1.3, 1.0); }`;
+  // (review of the 1-2 clip) the fill was the same white over the whole shell: from a camera a few metres off, with the bloom,
+  // BRAWNSTONE's cocoon whited out half the frame. The light is in the middle of the cocoon now and the rim stays a line;
+  // (seen on the GPU after that: still a white ball at the frame edge) it keeps the form's colour and is capped below white.
+  float core = pow(1.0 - f, 2.2);
+  vec3 c = mix(uCol, vec3(1.0, 0.97, 0.88), uFill * 0.25); gl_FragColor = vec4(min(c * (pow(f, 1.6) * band * uK * 0.5 + uFill * 0.2 * (0.15 + 0.85 * core)), vec3(0.6)), 1.0); }`;
 
 export class TransformFX {
   group = new THREE.Group();
@@ -41,7 +45,7 @@ export class TransformFX {
     this.t = 0; this.burstT = -1; this.ctrl = ctrl; this.total = total; this.col.set(color); this.fromH = fromH; this.toH = toH; this.short = short;
     this.group.visible = true; this.group.position.copy(at);
     // (step 3 style) the thread is Juno's signature green wound into the form's colour, over-bright so it blooms through the cocoon
-    for (const [i, s] of this.strands.entries()) (s.material as THREE.MeshBasicMaterial).color.copy(this.col).lerp(new THREE.Color(i % 2 ? '#39ff88' : '#ffffff'), 0.4).multiplyScalar(1.8);
+    for (const [i, s] of this.strands.entries()) (s.material as THREE.MeshBasicMaterial).color.copy(this.col).lerp(new THREE.Color(i % 2 ? '#39ff88' : '#ffffff'), 0.4).multiplyScalar(1.15);
     (this.shellU.uCol.value as THREE.Color).copy(this.col);
     if (this.pull) { this.group.remove(this.pull); this.pull.geometry.dispose(); this.pull = null; }
     if (spindle && !short) {

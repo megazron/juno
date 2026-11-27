@@ -140,8 +140,9 @@ export const CUTS: Record<string, Cut> = {
     { f: 120, from: P(1.0, 0.8, 2.7), to: P(0.8, 0.72, 2.4), look: 'wrist', letter: true, fov: 26,
       cast: [{ who: 'juno', g: 'kneel_wrist', look: 'wrist' }] },
     // (review of the g1 clip: from 0.4 m up this showed the crown of his bowed head. The lens is on the deck now and his eyes are on where Ennis's face was)
-    { f: 150, from: P(1.55, 0.12, 1.05), to: P(1.35, 0.14, 1.25), look: 'face:juno', letter: true, fov: 30, act: (s, r) => { r.ennis(s, false); }, line: L('c5', 'juno', 'Hey. Hey, stay with me. Please.'),
-      cast: [{ who: 'juno', g: 'kneel_over', look: [1.6, 0.25, 1.5] }, { who: 'juno', g: 'kneel_hurt', look: [2.4, 0.5, 1.5], at: 110 }] },
+    // (seen on the GPU twice more: still the crown from any side. It was the pose, not the lens: bent over him, spine, chest, head and the eye line add up to more than a right angle. For this line he kneels upright and looks at where the face was, and the lens is low on that side)
+    { f: 150, from: P(1.75, 0.3, 1.12), to: P(1.58, 0.34, 1.28), look: 'face:juno', letter: true, fov: 30, act: (s, r) => { r.ennis(s, false); }, line: L('c5', 'juno', 'Hey. Hey, stay with me. Please.'),
+      cast: [{ who: 'juno', g: 'kneel', look: [1.9, 0.45, 1.3] }, { who: 'juno', g: 'kneel_hurt', look: [2.4, 0.5, 1.5], at: 110 }] },
   ] },
   first_transform: { id: 'first_transform', music: 'transform', shots: [
     { f: 130, from: P(0.7, 0.2, 2.2), to: P(0.55, 0.15, 1.8), mode: 'ots', who: 'juno', look: 'face:boss', letter: true, fov: 46, line: L('t1', 'juno', 'It turned him into glass. It is coming for the next one.'),
@@ -175,7 +176,7 @@ export const CUTS: Record<string, Cut> = {
   pim: { id: 'pim', music: 'memory', shots: [
     { f: 190, from: P(1.9, 0.75, 10.9), to: P(1.6, 0.6, 10.5), look: 'face:npc', letter: true, fov: 34, act: (s) => { s.p.b.x = 0.6; s.p.b.z = 9.5; s.p.b.yaw = Math.PI; }, line: L('pm1', 'pim', 'Down here. Lower. You are very loud for someone asking to be small.'),
       cast: [{ who: 'juno', g: 'look_up', look: [0.6, 3, 5] }, { who: 'juno', g: 'kneel', look: 'face:npc', at: 60 }, { who: 'npc', g: 'point', look: 'face:juno' }] },
-    { f: 200, from: P(0.98, 0.13, 8.8), to: P(0.92, 0.1, 8.68), look: 'face:npc', letter: true, fov: 18, line: L('pm2', 'pim', 'A Mott does not hit hard. A Mott waits. Three shots, each one where it is weak. Show me you can wait.'),
+    { f: 200, from: P(0.98, 0.13, 8.8), to: P(0.92, 0.1, 8.68), look: P(0.6, 0.035, 8.2), letter: true, fov: 18, line: L('pm2', 'pim', 'A Mott does not hit hard. A Mott waits. Three shots, each one where it is weak. Show me you can wait.'),
       cast: [{ who: 'npc', g: 'lecture', look: 'face:juno' }, { who: 'npc', g: 'cross', look: 'face:juno', at: 110 }, { who: 'juno', g: 'kneel', look: 'face:npc' }] },
   ] },
   pim_done: { id: 'pim_done', music: 'memory', shots: [
@@ -245,7 +246,8 @@ export const CUTS: Record<string, Cut> = {
   ] },
   corr_intro: { id: 'corr_intro', music: 'boss_intro', shots: [
     // (review of the 1-3 clip) he was a small dark figure in a wide yard: closer, lower, looking up at the mask
-    { f: 170, from: P(0.55, -0.22, 2.0), to: P(0.4, -0.25, 1.55), mode: 'cu', who: 'boss', look: 'face:boss', letter: true, slow: 0.6, fov: 36, line: L('v1', 'corr', 'The Conservator sends her regards to the thief who wears the Spindle. I am to keep you, child. Gently, if you allow it.'),
+    // (the lens is on his off-hand side: from the other side the staff he carries stood across his mask)
+    { f: 170, from: P(-0.7, -0.22, 2.0), to: P(-0.55, -0.25, 1.6), mode: 'cu', who: 'boss', look: 'face:boss', letter: true, slow: 0.6, fov: 36, line: L('v1', 'corr', 'The Conservator sends her regards to the thief who wears the Spindle. I am to keep you, child. Gently, if you allow it.'),
       cast: [{ who: 'juno', g: 'stance', look: 'face:boss' }] },
     { f: 130, from: P(0.4, 0.0, 1.5), to: P(0.3, -0.02, 1.2), mode: 'cu', who: 'juno', look: 'face:juno', letter: true, fov: 38, line: L('v2', 'juno', 'I do not allow it.'),
       cast: [{ who: 'juno', g: 'fists', look: 'face:boss' }] },

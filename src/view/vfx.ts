@@ -100,14 +100,14 @@ export class Vfx {
     for (const layer of r.split(' ')) {
       const [name, a, b, c] = layer.split(':'); const n = (v: string | undefined, d: number) => (v === undefined ? d : Number(v));
       switch (name) {
-        case 'spark': this.fx.spark(x, y, z, Math.ceil(n(b, 8) * q * scale), a, n(c, 5), { size: 0.035, life: 0.35, dir: [dir[0], 0.3, dir[1]], spread: 0.9, stretch: 2 } as any); break;
+        case 'spark': this.fx.spark(x, y, z, Math.ceil(n(b, 8) * q * scale), a, n(c, 5) * Math.min(1, scale * 1.5), { size: 0.035 * Math.min(1, scale), life: 0.35, dir: [dir[0], 0.3, dir[1]], spread: 0.9, stretch: 2 } as any); break;
         case 'ember': this.fx.spark(x, y, z, Math.ceil(n(b, 10) * q * scale), a, 1.6, { up: 2.4, size: 0.05, life: 1.2, g: -1.5 }); break;
         case 'chunk': this.fx.chunk(x, y, z, Math.ceil(n(b, 8) * q * scale), a, 5, n(c, 0.08), dir); break;
         case 'dust': this.fx.puff(x, Math.max(0.2, y - 0.5), z, Math.ceil(n(b, 8) * q * scale), a, n(c, 0.5) * scale, 1.4, 0.7, 0.5); break;
         case 'ring': this.fx.ring(x, 0.06, z, 0.2, n(a === undefined ? b : b, 2) * scale, a, 0.35, true); break;
         case 'wave': this.fx.ring(x, y, z, 0.1, n(b, 1) * scale, a, 0.25, false, this.cam ?? undefined); break;
         case 'arc': this.arc(x, y, z, a, Math.ceil(n(b, 3) * q), n(c, 1.5) * scale); break;
-        case 'streak': this.fx.spark(x, y, z, Math.ceil(n(b, 4) * q), a, 14 * n(c, 1), { size: 0.02, life: 0.16, dir: [dir[0], 0.05, dir[1]], spread: 0.15, stretch: 8 } as any); break;
+        case 'streak': this.fx.spark(x, y, z, Math.ceil(n(b, 4) * q), a, 14 * n(c, 1) * Math.min(1, scale * 1.5), { size: 0.02 * Math.min(1, scale), life: 0.16, dir: [dir[0], 0.05, dir[1]], spread: 0.15, stretch: 8 } as any); break;
         // (region-1 review) ground marks at about half their old size: they read as craters on the GPU
         case 'decal': this.decal(a as Kind, x, z, n(b, 1.5) * scale * (a === 'crack' ? 0.5 : 0.7)); break;
         case 'ripple': if (!this.mobile) { const p = this.project(x, y, z); if (p.vis) this.post.ripple(p.x / innerWidth, 1 - p.y / innerHeight, n(a, 0.6)); } break;

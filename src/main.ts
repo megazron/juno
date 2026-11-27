@@ -198,14 +198,18 @@ function addKick(kind: HitKind, hx: number, hy: number, hz: number) {
 // ------------------------------------------------------------------ events: sound, effects, camera
 let rtTo: string | null = null, brawnHeat = 0, oneFan = 0;
 const FORM_SPARK: Record<FormId, string> = perForm((f) => FORM_DEFS[f].colour);
+/** (review of the trial clip) an 8 cm form's sparks and streaks are sized for it: at a person's size, 60 cm from a lens on the
+ *  cobbles, one Dew Lance was three white bars across the whole frame. Its big moves (the super, the flood, the finisher) keep theirs. */
+const PINT_BIG = new Set(['p_SUP', 'p_S2', 'p_FIN', 'p_P3', 'p_E2']);
+const PINT_VFX = (move: string) => (PINT_BIG.has(move) ? 1 : 0.28);
 function onEvent(e: SimEvent) {
   const p = sim.p;
-  if (e.t === 'power' && MOVES[e.move] && MOVES[e.move].hits.length === 0) vfx.play(e.move, p.b.x, p.b.y + STATS[p.form].height * 0.5, p.b.z, [Math.sin(p.b.yaw), Math.cos(p.b.yaw)]);
+  if (e.t === 'power' && MOVES[e.move] && MOVES[e.move].hits.length === 0) vfx.play(e.move, p.b.x, p.b.y + STATS[p.form].height * 0.5, p.b.z, [Math.sin(p.b.yaw), Math.cos(p.b.yaw)], p.form === 'pintsize' ? PINT_VFX(e.move) : 1);
   switch (e.t) {
     case 'swing': sfx.whoosh(e.kind, e.form); break;
     case 'hit': {
       const kind = e.kind as HitKind;
-      if (!e.glance) vfx.play(e.move, e.x, e.y, e.z, [e.dx ?? 0, e.dz ?? 1], e.form === 'pintsize' && (MOVES[e.move]?.hits.length ?? 0) > 0 && MOVES[e.move].kind === 'normal' ? 0.4 : 1);
+      if (!e.glance) vfx.play(e.move, e.x, e.y, e.z, [e.dx ?? 0, e.dz ?? 1], e.form === 'pintsize' ? PINT_VFX(e.move) : 1);
       sfx.hit(kind, sfx.matFor(e.form, e.enemy, e.glance), e.glance);
       if (e.glance) { fx.spark(e.x, e.y, e.z, 8, '#ffd27a', 5, { size: 0.02 }); hud.say('SLIDES OFF', '#ffd27a', 0.4); break; }
       const big = kind === 'finisher' || kind === 'super', heavy = big || kind !== 'light';
@@ -249,7 +253,7 @@ function onEvent(e: SimEvent) {
     }
     case 'rethread': hud.stick(e.name, HERO[e.to as FormId]); sfx.transform(e.to, false); if (e.fin) { cam.orbit = 0; cam.orbitDur = 0.4; tfx.start(24 / 60, 24 / 60, HERO[e.to as FormId], STATS[p.form].height, STATS[e.to as FormId].height, new THREE.Vector3(cur.x, cur.y, cur.z), null, false); } else rtTo = e.to; break;
     case 'cocoon': tfx.start(8 / 60, 8 / 60, HERO[(rtTo || 'human') as FormId], STATS[p.form].height, STATS[(rtTo || p.form) as FormId].height, new THREE.Vector3(cur.x, cur.y, cur.z), null, true); break;
-    case 'formed': popT = 0; tfx.burst(new THREE.Vector3(cur.x, cur.y, cur.z)); if (!e.rethread && !opts.reduceFlash) post.impact(3); fx.puff(p.b.x, 0.1, p.b.z, 10, '#e8cfa8', 0.6, 3, 0.4, 0.4); if (!e.rethread) fx.ring(p.b.x, 0.06, p.b.z, 0.5, 3.0, HERO[e.form as FormId], 0.35, true); break;
+    case 'formed': popT = 0; tfx.burst(new THREE.Vector3(cur.x, cur.y, cur.z)); if (!e.rethread && !opts.reduceFlash) { post.ripple(0.5, 0.45, 0.8, 0.5, 0.5); post.chroma(0.12); } /* (was a three-frame negative of the whole picture on every transformation) */ fx.puff(p.b.x, 0.1, p.b.z, 10, '#e8cfa8', 0.6, 3, 0.4, 0.4); if (!e.rethread) fx.ring(p.b.x, 0.06, p.b.z, 0.5, 3.0, HERO[e.form as FormId], 0.35, true); break;
     case 'ring': sfx.ring(); cam.trauma += 0.1; break;
     case 'skip': break;
     case 'telegraph': sfx.telegraph(e.unblockable); break;
@@ -318,8 +322,33 @@ input.onKey = (code) => {
 };
 const title = document.getElementById('title')!;
 let started = false;
-function begin() { if (started) return; started = true; title.style.display = 'none'; sfx.start(); if (world.storm) sfx.rainBed(); for (const f of FORMS) if (f !== 'human') cine.preload(f); }
+function begin() { if (started) return; started = true; artReady.then(() => warmAll()); title.style.display = 'none'; sfx.start(); if (world.storm) sfx.rainBed(); for (const f of FORMS) if (f !== 'human') cine.preload(f); }
 title.addEventListener('pointerdown', (e) => { e.preventDefault(); if (story) storyHold(); else begin(); });
+/** (glitch sweep) the first time a form, a foe, a cocoon or an effect was drawn, the frame stood still while its shaders were
+ *  built and its textures went to the card (the opening transformation of 1-2 froze for 2.7 s on the capture). renderer.compile
+ *  only sees what is visible, so here everything hidden is shown for the compile, with the lights left exactly as they are (the
+ *  number of lights is part of every shader), then hidden again; the textures of everything in the scene are uploaded too. */
+function warmAll() {
+  const shown: THREE.Object3D[] = [], lightsOff: THREE.Object3D[] = [];
+  const eff = (o: THREE.Object3D) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  scene.traverse((o) => { if ((o as THREE.Light).isLight && o.visible && !eff(o)) lightsOff.push(o); });
+  scene.traverse((o) => { if (!o.visible && !(o as THREE.Light).isLight) { shown.push(o); o.visible = true; } });
+  for (const l of lightsOff) l.visible = false;
+  try {
+    renderer.compile(scene, camera);
+    const seen = new Set<THREE.Texture>();
+    scene.traverse((o) => {
+      const ms = (o as THREE.Mesh).material; if (!ms) return;
+      for (const m of Array.isArray(ms) ? ms : [ms]) {
+        for (const t of [...Object.values(m as unknown as Record<string, unknown>), ...Object.values((m.userData ?? {}) as Record<string, unknown>)]) {
+          if (t && (t as THREE.Texture).isTexture && !(t as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture && (t as THREE.Texture).image && !seen.has(t as THREE.Texture)) { seen.add(t as THREE.Texture); try { renderer.initTexture(t as THREE.Texture); } catch { /* a texture that is not loaded yet uploads when it is drawn */ } }
+        }
+      }
+    });
+  } catch { /* the warm-up is a hint: the game runs without it */ }
+  for (const o of shown) o.visible = false;
+  for (const l of lightsOff) l.visible = true;
+}
 // (campaign) a story level holds on a black title card until the models, every voiced line and the shaders are loaded
 // and a few frames have been drawn, so the cold open is never played to grey primitives or a hitch (step-8 clip note 2)
 let holding = false;
@@ -336,14 +365,14 @@ async function storyHold() {
   await artReady; bar.style.width = '45%';
   if (storyView) await Promise.race([storyView.preloadVoices(storyView.lineIds()), new Promise((r) => setTimeout(r, 9000))]);
   bar.style.width = '75%';
-  renderer.compile(scene, camera);
+  warmAll();
   await new Promise<void>((r) => { let n = 0; const f = () => { if (++n >= 40) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
   bar.style.width = '100%';
   // hold the card at least 2.5 s (a title beat, not a flash)
   await new Promise((r) => setTimeout(r, Math.max(300, 2500 - (performance.now() - t0))));
   // (review of the 1-2 clip) the card fades out BEFORE play begins: the first transformation used to flash under the fading title
   hold.style.opacity = '0'; setTimeout(() => hold.remove(), 1600);
-  await new Promise((r) => setTimeout(r, 1100));
+  await new Promise((r) => setTimeout(r, 1500)); // (the whole 1.4 s fade: at 1.1 s the title still showed faintly over the opening transformation of 1-2)
   // (review of the 1-2 clip) no level title over a transformation or a cutscene that comes in the first beats: the card has just shown it
   started = true; if (!story.lv.beats.slice(1, 4).some((b) => b.k === 'cut')) storyView?.showTitle();
 }
@@ -368,6 +397,8 @@ function stepOnce() {
 
 // (reels) a whole-game time scale for the slow-motion half of a best-attacks reel (window.__juno.timeScale)
 let reelScale = 1;
+/** (pacing checks) once a second: wall seconds : sim frame : story beat : frames per second : form (window.__juno.timeline()) */
+const tline: string[] = [];
 let last = performance.now(), tAcc = 0, frames = 0, fpsT = 0, fps = 60;
 const tmpV = new THREE.Vector3(), tmpCur = new THREE.Vector3();
 function project(x: number, y: number, z: number) { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * 0.5 + 0.5) * innerWidth, y: (-tmpV.y * 0.5 + 0.5) * innerHeight, vis: tmpV.z < 1 && tmpV.z > -1 }; }
@@ -375,7 +406,7 @@ function project(x: number, y: number, z: number) { tmpV.set(x, y, z).project(ca
 function frame(now: number) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now; tAcc += dt;
-  frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
+  frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; if (started && tline.length < 600) tline.push(`${Math.round(tAcc)}:${sim.frame}:${story ? story.i : -1}:${Math.round(fps)}:${sim.p.form}`); }
   // camera look (per real frame, so it stays smooth in slow-mo)
   const lk = input.takeLook(dt);
   cam.yaw -= lk.x; cam.pitch = Math.max(-0.15, Math.min(1.1, cam.pitch + lk.y));
@@ -463,7 +494,7 @@ function render(dt: number, alpha: number) {
   }
   // the transformation: the old body fades into the cocoon's light, the new one bursts out with a flash
   const tfCol = HERO[(p.tf?.to || p.rt?.to || rtTo || shownForm) as FormId];
-  if (sk) v.flash(Math.max(tfx.cover() * 1.6, tfx.bodyFlash() * 1.2), tfCol); else v.flash(p.state === 'transform' || p.state === 'cocoon' ? 0.6 : 0, tfCol);
+  if (sk) v.flash(Math.max(tfx.cover() * 1.0, tfx.bodyFlash() * 0.8), tfCol); else v.flash(p.state === 'transform' || p.state === 'cocoon' ? 0.6 : 0, tfCol);
   if (p.state === 'dodge' && Math.random() < 0.7) fx.puff(cur.x, cur.y + STATS[shownForm].height * 0.5, cur.z, 1, HERO[shownForm], 0.25, 0.2, 0.25, 0);
 
   // enemies
@@ -488,7 +519,7 @@ function render(dt: number, alpha: number) {
     if (e.state === 'dead') { r.fade = Math.max(0, 1 - e.st / 60); r.v.root.scale.set(e.scale ?? 1, r.fade * (e.scale ?? 1), e.scale ?? 1); r.v.root.visible = r.fade > 0.02; }
     // telegraphs: a gold glint as the parry window opens; a red-gold pulse on unblockables
     const unbl = e.state === 'windup' && e.atk?.unblockable;
-    if (e.hitFlash > 0) r.v.flash(e.hitFlash / 6 * 1.6);
+    if (e.hitFlash > 0) r.v.flash(e.hitFlash / 6 * 0.5, '#ffdcae'); // (review of the Brack fight: at 1.6 and white the rim light bloomed into white blotches over a faceted body; a brief warm edge now)
     else if (unbl) r.v.flash(0.6 + 0.4 * Math.sin(tAcc * 30), Math.sin(tAcc * 30) > 0 ? '#ff3020' : '#b6ff3a');
     else r.v.flash(0);
     if (e.state === 'windup' && e.atk && !e.atk.unblockable && e.atk.windup - e.st === 7 && !r.glint) { r.glint = true; fx.spark(x, y + e.b.h * 0.85, z, 10, '#d8ffe6', 4, { size: 0.03, life: 0.2 }); fx.ring(x, y + e.b.h * 0.85, z, 0.05, 0.5, '#b6ff3a', 0.15, false, camera); }
@@ -609,6 +640,10 @@ function render(dt: number, alpha: number) {
     if (x.top + 0.3 <= cam.look.y + 1.6) cam.pos.y = x.top + 0.3;
     else { const k = rayBoxes1(cam.look, cam.pos, x); if (k < 1) cam.pos.lerpVectors(cam.look, cam.pos, Math.max(0.15, k - 0.06)); }
   }
+  // (review of the Brack fight) the camera hangs off the form's root, and a big form's moves throw its body far from its root: in
+  // BRAWNSTONE's finisher the lens ended inside his back. The lens keeps a body's width from his chest, head and hips, and most of one from his fists (seen on the GPU: a Fault Slam swung them through the lens).
+  if (!tiny && !(story?.cut)) { const R0 = Math.max(0.5, STATS[shownForm].height * (shownForm === 'brawn' ? 0.5 : 0.3));
+    for (const j of ['chest', 'head', 'hips', 'handL', 'handR'] as const) { const w = pv[shownForm].joints[j].getWorldPosition(tmpV), d = cam.pos.distanceTo(w), R = j.startsWith('hand') ? R0 * 0.62 : R0; if (d < R && d > 1e-3) cam.pos.addScaledVector(tmpCur.copy(cam.pos).sub(w).divideScalar(d), (R - d) * Math.min(1, dt * 20)); } }
   cam.look.lerp(look, Math.min(1, dt * 14));
   // kicks decay: push over ~6 f, roll over ~10 f, tilt follows the launch then eases back
   cam.kick.multiplyScalar(Math.exp(-dt * 16)); cam.roll *= Math.exp(-dt * 9); cam.tilt *= Math.exp(-dt * 3);
@@ -674,7 +709,7 @@ window.__juno = {
   /** (reels) whole-game time scale, and a lower-third caption over the recording */
   timeScale: (k: number) => { reelScale = k; return k; },
   caption: (a: string, b = '') => { let el = document.getElementById('reelcap'); if (!el) { el = document.createElement('div'); el.id = 'reelcap'; el.style.cssText = 'position:fixed;left:3vw;bottom:5vh;z-index:45;pointer-events:none;color:#d8ffe6;text-shadow:0 2px 8px #000;transition:opacity .4s'; document.body.appendChild(el); } el.innerHTML = a ? `<div style="font:900 4.4vh system-ui;letter-spacing:.06em">${a}</div><div style="font:700 1.8vh system-ui;letter-spacing:.3em;color:#39ff88">${b}</div>` : ''; return true; },
-  fps: () => fps,
+  fps: () => fps, timeline: () => tline.join(' '),
   demo: (name: string) => { const d = DEMOS[name]; if (!d) return false; runDemo(sim, input, d, () => cam.yaw, (y: number) => { cam.yaw = y; }); return true; },
   demoDone: () => input.script === null,
   /** step the game n frames right now (through the same input and event path), then draw once: for slow test browsers */

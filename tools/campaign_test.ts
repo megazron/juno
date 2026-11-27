@@ -23,6 +23,8 @@ function play(id: string, seed = 7) {
 for (const lv of [...LEVELS, ...TRIALS]) {
   if (only && lv.id !== only) continue;
   const a = play(lv.id);
+  // (the game itself starts from seed 2026: with it the autopilot paced in front of the trial's store door for good, and seed 7 never showed it)
+  { const g = play(lv.id, 2026); ok(g.r.done, `${lv.id}: the autopilot finishes it from the game's own seed too`, g.r.done ? `${(g.f / 60).toFixed(0)} s, ${g.r.result!.deaths} deaths` : `stuck at beat ${g.r.i} ${g.r.beat?.k} (${g.r.hint})`); }
   if (verbose || !a.r.done) console.log(a.log.join('\n'));
   ok(a.r.done, `${lv.id} ${lv.name}: the autopilot finishes it`, a.r.done ? `${(a.f / 60).toFixed(0)} s` : `stuck at beat ${a.r.i} ${a.r.beat?.k} (${a.r.hint})`);
   if (a.r.done) {

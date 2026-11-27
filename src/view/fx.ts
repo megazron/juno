@@ -3,18 +3,39 @@ import * as THREE from 'three';
 import { toonGradient } from './character.ts';
 
 interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; g: number; drag: number; spin: number; rx: number; ry: number; stretch: number; floor: boolean }
+/** (review of the trial clip) a puff of dust, steam or mist was a small opaque ball with a toon ramp: faceted lumps. It is a
+ *  soft body now: lit by the scene, thick in the middle and gone at the edge (no outline to see facets on), a lumpy shape
+ *  that differs per puff, growing as it thins. aFade (per puff) takes it in and out. */
+function puffMat() {
+  const m = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.62, depthWrite: false });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute float aFade; varying float vFade;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  { float id = float(gl_InstanceID); vec3 d = normalize(position);
+    transformed += d * 0.11 * (sin(d.x * 5.0 + id * 1.7) + sin(d.y * 6.0 + id * 2.3) * sin(d.z * 4.0 + id)); vFade = aFade; }`);
+    sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `{
+    float f = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+    diffuseColor.a *= smoothstep(0.08, 0.85, f) * smoothstep(0.08, 0.85, f) * vFade;
+    outgoingLight = outgoingLight * 0.8 + diffuseColor.rgb * 0.05;
+  }
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'junopuff';
+  return m;
+}
 class Pool {
+  fade: THREE.InstancedBufferAttribute | null = null;
   mesh: THREE.InstancedMesh; ps: (P | null)[]; n = 0; kind: 'spark' | 'chunk' | 'puff';
   m4 = new THREE.Matrix4(); q = new THREE.Quaternion(); v = new THREE.Vector3(); s = new THREE.Vector3(); e = new THREE.Euler();
   constructor(scene: THREE.Scene, kind: 'spark' | 'chunk' | 'puff', max: number) {
     this.kind = kind;
-    const geo = kind === 'puff' ? new THREE.IcosahedronGeometry(0.5, 1) : new THREE.BoxGeometry(1, 1, 1);
+    const geo = kind === 'puff' ? new THREE.IcosahedronGeometry(0.5, 3) : new THREE.BoxGeometry(1, 1, 1);
     const mat = kind === 'spark' ? new THREE.MeshBasicMaterial({ color: '#ffffff', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false })
-      : kind === 'puff' ? new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: toonGradient(), transparent: true, opacity: 0.85, depthWrite: false })
+      : kind === 'puff' ? puffMat()
       : new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: toonGradient() });
     this.mesh = new THREE.InstancedMesh(geo, mat, max); this.mesh.frustumCulled = false; this.mesh.count = 0;
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     if (kind === 'chunk') this.mesh.castShadow = true;
+    if (kind === 'puff') { this.fade = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); geo.setAttribute('aFade', this.fade); }
     this.ps = new Array(max).fill(null); scene.add(this.mesh);
   }
   add(p: P, color: THREE.Color) {
@@ -38,10 +59,10 @@ class Pool {
         const w = p.size * (0.4 + 0.6 * u); this.s.set(w, w, w + p.stretch * sp * 0.03 * u);
       } else if (this.kind === 'chunk') {
         p.rx += p.spin * dt; p.ry += p.spin * 0.7 * dt; this.q.setFromEuler(this.e.set(p.rx, p.ry, 0)); const w = p.size * Math.min(1, u * 4); this.s.set(w, w * 0.7, w * 1.2);
-      } else { this.q.identity(); const w = p.size * Math.sin(Math.min(1, (1 - u) * 1.6 + 0.15) * Math.PI) * 1.1; this.s.set(w, w, w); }
+      } else { this.q.identity(); const w = p.size * (0.45 + 0.85 * Math.pow(1 - u, 0.6)); this.s.set(w, w * 0.86, w); this.fade!.setX(i, Math.min(1, (1 - u) * 8) * Math.min(1, u * 1.7)); }
       this.m4.compose(this.v.set(p.x, p.y, p.z), this.q, this.s); this.mesh.setMatrixAt(i, this.m4); top = i + 1;
     }
-    this.mesh.count = Math.max(top, 0); this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.count = Math.max(top, 0); this.mesh.instanceMatrix.needsUpdate = true; if (this.fade) this.fade.needsUpdate = true;
   }
 }
 

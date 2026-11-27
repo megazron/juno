@@ -174,7 +174,8 @@ export function campaignBot(r: Runner, o: { skipCuts?: boolean } = {}) {
         const pr = s.props.find((q2) => q2.kind === k)!;
         // the store (the walls round the trough) has one door: in and out go through the point in front of it
         const door = s.props.find((q2) => q2.kind === 'keyhole'), inStore = (x: number, z: number) => !!door && Math.abs(x - door.x) < 3.7 && z < door.z - 0.4 && z > door.z - 6;
-        const via = (x: number, z: number): InputFrame => { if (door && inStore(p.b.x, p.b.z) !== inStore(x, z)) { const side = inStore(p.b.x, p.b.z) ? -1 : 1; if (Math.abs(p.b.x - door.x) > 0.25) return { held: 0, ...pick(dirTo(door.x, p.b.z)) }; return { held: B.D, ...pick(dirTo(door.x, door.z + side * 1.6)) }; } return { held: B.D, ...pick(dirTo(x, z)) }; };
+        // (lined up with the door, it walks THROUGH the keyhole to a point beyond it: aiming at the near side left it pacing in front of the door for good with the game's own seed)
+        const via = (x: number, z: number): InputFrame => { if (door && inStore(p.b.x, p.b.z) !== inStore(x, z)) { const side = inStore(p.b.x, p.b.z) ? 1 : -1; if (Math.abs(p.b.x - door.x) > 0.25) return { held: 0, ...pick(dirTo(door.x, p.b.z)) }; return { held: B.D, ...pick(dirTo(door.x, door.z + side * 1.6)) }; } return { held: B.D, ...pick(dirTo(x, z)) }; };
         if (k === 'keyhole') { if (p.form !== 'pintsize') { want('pintsize'); return NO_INPUT; } const { d } = dirTo(pr.x, pr.z + 1.0); if (Math.abs(p.b.x - pr.x) > 0.2 || p.b.z > pr.z + 1.3 || p.b.z < pr.z) { if (d > 0.25) return { held: B.D, ...pick(dirTo(pr.x, pr.z + 1.0)) }; } return { held: 0, ...pick(dirTo(pr.x, pr.z - 0.3)) }; }
         if (k === 'trough') {
           if (p.form !== 'pintsize') { want('pintsize'); return NO_INPUT; }

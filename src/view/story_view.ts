@@ -124,6 +124,20 @@ export class StoryView {
       }
       this.stageG.add(g);
     }
+    // (review of the 1-2 clip) the P.A. voice came from an empty wall: a mast with three horn loudspeakers stands where each
+    // P.A. shot of this level looks
+    { const seen = new Set<string>();
+      for (const b of this.r.lv.beats) { if (b.k !== 'cut') continue;
+        for (const sh of CUTS[b.id]?.shots ?? []) { if (sh.line?.who !== 'halcyon' || !Array.isArray(sh.look)) continue;
+          const [x, y, z] = sh.look as [number, number, number], key = `${x},${z}`; if (seen.has(key)) continue; seen.add(key);
+          const g = new THREE.Group(); g.position.set(x, 0, z + 0.5);
+          const put = (geo: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number, rx = 0, ry = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.rotation.set(rx, ry, 0); me.castShadow = true; g.add(me); return me; };
+          put(cylGeo(0.07, 0.11, y + 0.5, 10), M.steel, 0, (y + 0.5) / 2, 0); put(boxGeo(1.5, 0.08, 0.08), M.steel, 0, y, 0); put(boxGeo(0.3, 0.4, 0.22), M.dark, 0, y - 0.5, 0.12);
+          const hornM = (M.steel as THREE.Material).clone(); hornM.side = THREE.DoubleSide;
+          for (const i of [-1, 0, 1]) { const h = new THREE.Group(); h.position.set(i * 0.62, y, 0.05); h.rotation.y = i * 0.5; g.add(h);
+            const cone = new THREE.Mesh(cylGeo(0.36, 0.05, 0.7, 18, true), hornM); cone.rotation.x = Math.PI / 2 - 0.12; cone.position.set(0, -0.05, 0.42); cone.castShadow = true; h.add(cone);
+            const drv = new THREE.Mesh(cylGeo(0.09, 0.09, 0.3, 10), M.dark); drv.rotation.x = Math.PI / 2; h.add(drv); }
+          this.stageG.add(g); } } }
     // (puzzles) the rotten hatch over the hold: dark gaps between grey, broken planks; a steel cover drops over it when the lever is pulled
     this.hatch = null; this.cover = null; this.shut = null;
     for (const z of this.r.rot) {
@@ -236,6 +250,8 @@ export class StoryView {
       const v = this.viewOf(w); if (!v?.skin) continue;
       if (w !== 'juno') v.skin.u.uTime.value = t; // (the game drives Juno's and the foes' clocks)
       const a = this.actors[w], talk = this.speaking === w ? this.jaw : 0;
+      // (eyes) the head turns to the look as far as a neck goes (75 degrees round, 35 up or down): the eyes carry the rest
+      if (v.skin.hasFace === 1) { const e = this.eye(w, this.looks[w], this.tv3.copy(this.sim.p.b as any)); v.skin.setGaze(e ? e[0] - Math.max(-1.31, Math.min(1.31, e[0])) : 0, e ? -(e[1] - Math.max(-0.61, Math.min(0.61, e[1]))) : 0, a.g === 'flinch' || a.g === 'kneel_hurt' ? 1.35 : 1); }
       if (v.skin.hasFace) v.skin.setFace(Math.pow(talk, 0.75) * 0.5, (BROW[a.g] ?? 0) + talk * 0.25 * a.talk, a.g === 'kneel_hurt' || a.g === 'flinch' ? 0.25 : 0, this.speaking === w ? this.mWide : 0, this.speaking === w ? this.mLip : 0);
       else if (talk > 0.02 && this.r.cut) { const ch = v.skin.channels.eye !== undefined ? 'eye' : 'window'; v.glow(ch, 0.8 + 2.4 * talk); }
     }
@@ -317,7 +333,7 @@ export class StoryView {
   actors: Record<Who, Actor> = { juno: actor0(1.1), npc: actor0(2.3), ennis: actor0(3.7), boss: actor0(4.1), sevh: actor0(5.9) };
   shotKey = ''; pending: Cast[] = []; speaking: Who | null = null;
   playerView: CharView | null = null; enemyView: (e: Enemy) => CharView | null = () => null;
-  tv = new THREE.Vector3(); tv2 = new THREE.Vector3();
+  tv = new THREE.Vector3(); tv2 = new THREE.Vector3(); tv3 = new THREE.Vector3();
   /** the world position of an actor's face (its head joint, a little up), or null */
   head(who: Who, out = new THREE.Vector3()): THREE.Vector3 | null {
     const foe = this.r.boss ?? this.nearFoe();
@@ -504,7 +520,11 @@ export class StoryView {
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 7, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#39ff88', transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); beam.position.y = 3.5; g.add(beam);
       this.marks.add(g);
     }
-    this.marks.children.forEach((g, i) => { const q = need[i]; g.visible = !!q; if (q) { g.position.set(q.x, q.kind === 'plate' ? 0 : 0, q.z); const k = 1 + 0.12 * Math.sin(t * 4 + i); g.scale.set(k, 1, k); } });
+    this.marks.children.forEach((g, i) => { const q = need[i]; g.visible = !!q; if (q) { g.position.set(q.x, q.kind === 'plate' ? 0 : 0, q.z); const k = 1 + 0.12 * Math.sin(t * 4 + i); g.scale.set(k, 1, k);
+      // (seen on the GPU in the trial) the marker is there to be found from across the yard: with the player standing in it, and
+      // most of all an 8 cm one whose lens is inside the beam, it turned the whole picture green. Arrived: the beam goes, the ring dims
+      const near = Math.hypot(q.x - this.sim.p.b.x, q.z - this.sim.p.b.z), far = Math.max(0, Math.min(1, (near - 1.4) / 1.6));
+      g.children[1].visible = far > 0.02; ((g.children[1] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.07 * far; ((g.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.48 * far; } });
   }
   stepSevh(_dt: number, t: number) {
     const on = !!this.screen && !!this.renderer;

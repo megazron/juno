@@ -76,8 +76,8 @@ export function storm(ctx: Ctx, o: { sun: THREE.DirectionalLight; rim: THREE.Dir
   const wind = [5.5, 2.2], fall = 22;
   // splashes: small rings that pop on the deck where drops land
   const SN = rich ? 160 : 40;
-  const spG = new THREE.RingGeometry(0.02, 0.06, 10); spG.rotateX(-Math.PI / 2);
-  const spM = new THREE.MeshBasicMaterial({ color: '#c8d4e4', transparent: true, opacity: 0.5, depthWrite: false });
+  const spG = new THREE.RingGeometry(0.047, 0.06, 22); spG.rotateX(-Math.PI / 2); // (a thin ripple: the fat ten-sided ring read as white washers lying all over the ground)
+  const spM = new THREE.MeshBasicMaterial({ color: '#aab8c8', transparent: true, opacity: 0.3, depthWrite: false });
   const sp = new THREE.InstancedMesh(spG, spM, SN); sp.frustumCulled = false; ctx.add(sp);
   const spT = new Float32Array(SN).map(() => Math.random()), spX = new Float32Array(SN), spZ = new Float32Array(SN);
   const mt = new THREE.Matrix4(), qd = new THREE.Quaternion(), vs = new THREE.Vector3(), vp = new THREE.Vector3();
@@ -139,7 +139,7 @@ export function storm(ctx: Ctx, o: { sun: THREE.DirectionalLight; rim: THREE.Dir
       const k = spT[i], s = 0.4 + k * 2.2;
       vp.set(spX[i], (o.deckY ?? 0) + 0.02, spZ[i]); vs.set(s, 1, s); mt.compose(vp, qd, vs); sp.setMatrixAt(i, mt);
     }
-    sp.instanceMatrix.needsUpdate = true; spM.opacity = 0.45;
+    sp.instanceMatrix.needsUpdate = true; spM.opacity = 0.3;
     for (const [i, m] of sheets.entries()) { const mm = m.material as THREE.MeshBasicMaterial; mm.map!.offset.y = (t * (0.9 + i * 0.07)) % 1; mm.map!.offset.x = (t * 0.05 * (i % 2 ? 1 : -1)) % 1; }
     // the searchlight sweeps slowly over the deck, out to sea and back
     const sw = Math.sin(t * 0.23) * 0.9 + Math.sin(t * 0.07) * 0.3;
