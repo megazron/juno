@@ -780,6 +780,8 @@ declare global { interface Window { __juno: any } }
 window.__juno = {
   ready: true, sim, opts, cam, artReady: false,
   /** (test cheats) the session and the menu; `jumped` is set once a `?at=` jump has landed */
+  /** play has begun (the level card has faded): capture plans wait for this, not for artReady, or the card is in the clip */
+  started: () => started,
   cheat: () => ({ on: cheatOn, opts: cheat, menu: cheatMenu.open, prefix: KnotsScreen.prefix }), jumped: null as null | Record<string, unknown>,
   /** (transform cinematics) play one now, and its state */
   cine: (form: string) => { cinePending = form; return true; }, cineState: () => ({ active: cine.active, t: cine.t, form: cine.active ? cine.spec.form : null }), cineSettings,
