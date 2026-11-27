@@ -30,7 +30,7 @@ export class Hud {
   // (powers) the power bar, the form's own gauge, prop hints, the trial count
   powers = el('div', 'powers'); pslots: HTMLElement[] = []; pstat = el('div', 'pstat'); hint = el('div', 'phint'); trial = el('div', 'trial');
   padKeys = false;
-  bannerT = 0; stickerT = 0; flashT = 0; vigT = 0; linesT = 0;
+  bannerT = 0; bannerS = 0; stickerT = 0; flashT = 0; vigT = 0; linesT = 0;
   showFrame = false;
   constructor() {
     document.body.appendChild(this.root);
@@ -60,7 +60,9 @@ export class Hud {
     document.head.appendChild(css);
     this.frame.style.display = 'none'; this.panel.style.display = 'none';
   }
-  say(text: string, color = '#f1e9da', secs = 0.8) { this.banner.textContent = text; this.banner.style.color = color; this.bannerT = secs; this.banner.style.opacity = '1'; this.banner.style.transform = 'translate(-50%,0) scale(1.25)'; }
+  /** one callout at a time: a shorter (less important) one does not cut off a longer one still showing (boss fights flickered
+   *  between four callouts a second) */
+  say(text: string, color = '#f1e9da', secs = 0.8) { if (text !== this.banner.textContent && this.bannerT > 0.3 && secs < this.bannerS) return; this.bannerS = secs; this.banner.textContent = text; this.banner.style.color = color; this.bannerT = secs; this.banner.style.opacity = '1'; this.banner.style.transform = 'translate(-50%,0) scale(1.25)'; }
   stick(name: string, color: string) { this.sticker.textContent = name + '!'; this.sticker.style.setProperty('--c', color); this.stickerT = 1.1; this.sticker.style.opacity = '1'; this.sticker.style.transform = `translate(-50%,0) rotate(${(Math.random() * 8 - 4).toFixed(1)}deg) scale(1.3)`; }
   /** the impact frame: a warm burst centred on the hit (not a full-screen white), held `frames`, then faded over 6 f.
    *  Peak strength is kept low (the Phase 0 flash was too strong); "Reduce flashing" turns it off. */

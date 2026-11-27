@@ -81,7 +81,7 @@ function dispose(o: THREE.Object3D, mats = false) {
 export class PowersView {
   scene: THREE.Scene; fx: FX; sfx: Sfx; hud: Hud; makeGhost: () => CharView | null; shake: (k: number) => void;
   root = new THREE.Group();
-  stoneMat: THREE.MeshStandardMaterial; brickMat: THREE.MeshStandardMaterial; foamMat: THREE.MeshStandardMaterial; ironMat: THREE.MeshStandardMaterial;
+  stoneMat: THREE.MeshStandardMaterial; stoneFade: THREE.MeshStandardMaterial; brickMat: THREE.MeshStandardMaterial; foamMat: THREE.MeshStandardMaterial; ironMat: THREE.MeshStandardMaterial;
   glowMat = new THREE.MeshBasicMaterial({ color: '#39ff88', toneMapped: false });
   boxMeshes = new Map<Box, THREE.Object3D>();
   // pools
@@ -99,7 +99,10 @@ export class PowersView {
     this.brickMat = new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95 });
     this.foamMat = new THREE.MeshStandardMaterial({ color: '#eef2e8', roughness: 0.55, emissive: '#cfe8d8', emissiveIntensity: 0.12 });
     this.ironMat = new THREE.MeshStandardMaterial({ color: '#2b2d2f', roughness: 0.55, metalness: 0.75 });
-    for (const m of [this.stoneMat, this.brickMat, this.foamMat, this.ironMat]) SHARED.add(m);
+    // (GPU look: a Fault Slam wall rose right at the lens, its glowing seams a green flare, then a black slab over the fight)
+    // a wall or ramp between the camera and Juno, or within reach of the lens, is drawn as faint glass with its seams dimmed
+    this.stoneFade = this.stoneMat.clone(); this.stoneFade.transparent = true; this.stoneFade.opacity = 0.18; this.stoneFade.depthWrite = false; this.stoneFade.emissiveIntensity = 0.08;
+    for (const m of [this.stoneMat, this.brickMat, this.foamMat, this.ironMat, this.stoneFade]) SHARED.add(m);
     this.webTex = canvasTex(256, 256, (c) => {
       c.clearRect(0, 0, 256, 256); c.strokeStyle = 'rgba(180,255,150,0.95)'; c.lineWidth = 2.2; c.shadowColor = '#7dff4a'; c.shadowBlur = 4;
       for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + Math.cos(a) * 126, 128 + Math.sin(a) * 126); c.stroke(); }
@@ -220,8 +223,9 @@ export class PowersView {
       }
       case 'weak': {
         this.hud.say(e.k ? 'TOO SMALL' : e.back ? 'WEAK POINT: FROM BEHIND x3' : 'WEAK POINT x3', '#f2fffb', 0.7);
-        fx.ring(e.x, e.y, e.z, 0.05, 0.9, '#f2fffb', 0.22, false, this.cam); fx.ring(e.x, e.y, e.z, 0.3, 0.02, '#7fe8d8', 0.3, false, this.cam);
-        fx.spark(e.x, e.y, e.z, 22, '#f2fffb', 6, { size: 0.02, life: 0.45, g: 7 }); this.shake(0.25);
+        // (GPU look) sized for an 8 cm form at its own 0.44 m camera: the 0.9 m ring and the soft cloud filled the lower frame
+        fx.ring(e.x, e.y, e.z, 0.02, 0.28, '#f2fffb', 0.2, false, this.cam); fx.ring(e.x, e.y, e.z, 0.12, 0.01, '#7fe8d8', 0.28, false, this.cam);
+        fx.spark(e.x, e.y, e.z, 18, '#f2fffb', 3, { size: 0.012, life: 0.4, g: 7 }); this.shake(0.25);
         break;
       }
       case 'harvest': {
@@ -235,13 +239,14 @@ export class PowersView {
       case 'downpour': {
         this.hud.say(`DOWNPOUR x${e.n}`, HERO.pintsize, 0.8);
         for (let i = 0; i < 10 + e.n * 5; i++) fx.spark(e.x + rnd(-0.5, 0.5), rnd(0.5, 5.5), e.z + rnd(-0.5, 0.5), 1, '#e4fffa', 14, { dir: [0, -1, 0], spread: 0.04, size: 0.03, life: 0.4, g: 20, stretch: 6 });
-        fx.ring(e.x, 0.05, e.z, 0.2, 1.6, '#bff7ee', 0.4, true); fx.puff(e.x, 0.2, e.z, 10, '#d4ebe7', 0.6, 3, 0.7, 0.5); this.shake(0.35);
+        fx.ring(e.x, 0.05, e.z, 0.2, 1.6, '#bff7ee', 0.4, true); fx.puff(e.x, 0.2, e.z, 10, '#d4ebe7', 0.25, 3, 0.7, 0.5); this.shake(0.35);
         break;
       }
       case 'cloudburst': {
         this.hud.say('CLOUDBURST', '#f2fffb', 1.2);
-        for (let i = 0; i < 40; i++) fx.spark(e.x + rnd(-0.1, 0.1), e.y + rnd(0, 0.4), e.z + rnd(-0.1, 0.1), 1, '#e4fffa', rnd(10, 18), { dir: [rnd(-0.1, 0.1), 1, rnd(-0.1, 0.1)], spread: 0.05, size: 0.03, life: 0.9, g: 4, stretch: 5 });
-        fx.ring(e.x, e.y + 0.05, e.z, 0.1, 3.5, '#bff7ee', 0.6, true); for (let i = 0; i < 10; i++) fx.puff(e.x + rnd(-6, 6), rnd(7, 9), e.z + rnd(-6, 6), 3, '#9fb6b6', 2.4, 1, 2.2, 0); this.shake(0.4);
+        // (GPU look: the spout started at the 8 cm body, 0.4 m from its lens, and filled the frame white) thin drops from a hand's height up
+        for (let i = 0; i < 40; i++) fx.spark(e.x + rnd(-0.1, 0.1), e.y + rnd(0.5, 0.9), e.z + rnd(-0.1, 0.1), 1, '#e4fffa', rnd(10, 18), { dir: [rnd(-0.1, 0.1), 1, rnd(-0.1, 0.1)], spread: 0.05, size: 0.012, life: 0.9, g: 4, stretch: 5 });
+        fx.ring(e.x, e.y + 0.02, e.z, 0.1, 3.5, '#bff7ee', 0.45, true); for (let i = 0; i < 10; i++) fx.puff(e.x + rnd(-6, 6), rnd(7, 9), e.z + rnd(-6, 6), 3, '#9fb6b6', 2.4, 1, 2.2, 0); this.shake(0.4);
         break;
       }
       // ---- PINTSIZE, the rest of its book: each its own picture
@@ -376,7 +381,7 @@ export class PowersView {
     else if (e.kind === 'lance' || e.kind === 'drop') {
       const k = e.weak ? 3 : e.big ? 2.2 : 1;
       fx.spark(e.x, e.y, e.z, Math.round(7 * k), '#e4fffa', 2.2 + k, { up: 2.2 + k * 0.6, size: 0.016 + 0.006 * k, life: 0.5, g: 9, spread: 1 });
-      fx.puff(e.x, e.y, e.z, Math.round(2 * k), '#d4ebe7', 0.14 * k, 0.8, 0.35, 0.3);
+      fx.puff(e.x, e.y, e.z, Math.round(2 * k), '#d4ebe7', 0.14 * Math.min(k, 1.3), 0.8, 0.35, 0.3); // (a weak-point hit throws more drops, not a bigger cloud)
       if (e.floor || e.kind === 'drop') fx.ring(e.x, 0.04, e.z, 0.05, (e.boom || 0.35) * (e.kind === 'drop' ? 1.6 : 1), '#bff7ee', 0.3, true);
     }
     else if (e.kind === 'glue') fx.spark(e.x, e.y, e.z, 6, GLUE, 3, { size: 0.02 });
@@ -440,6 +445,14 @@ export class PowersView {
     }
     void pv;
   }
+  /** a box (centre cx, cz, half size r) at the lens (2), near it or across the line from the lens to the player (1) */
+  blocksView(cx: number, cz: number, r: number, p: Sim['p']): 0 | 1 | 2 {
+    if (!this.cam) return 0;
+    const c = this.cam.position, ax = p.b.x - c.x, az = p.b.z - c.z, L2 = ax * ax + az * az || 1;
+    const u = Math.max(0, Math.min(1, ((cx - c.x) * ax + (cz - c.z) * az) / L2)), dx = c.x + ax * u - cx, dz = c.z + az * u - cz;
+    const dc = Math.hypot(cx - c.x, cz - c.z);
+    return dc < r + 1.2 ? 2 : dc < r + 2.6 || (u < 0.92 && Math.hypot(dx, dz) < r + 0.35) ? 1 : 0; // 2: at the lens, not drawn
+  }
   update(sim: Sim, dt: number, cam: THREE.Camera, pv: CharView, enemyView: (e: Enemy) => CharView | null) {
     this.t += dt; this.cam = cam; this.stepPint(sim, dt, pv); const t = this.t, p = sim.p;
     this.funnelMat.uniforms.uT.value = t; this.draftMat.uniforms.uT.value = t;
@@ -458,7 +471,8 @@ export class PowersView {
       const age = b.born !== undefined ? sim.frame - b.born : 99, k = Math.max(0, Math.min(1, age / 10)), e = 1 - (1 - k) * (1 - k);
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
       if (b.kind === 'foam') { m.position.set(cx, 0.06 + Math.sin(t * 2 + cx) * 0.03, cz); m.rotation.z = Math.sin(t * 1.3 + cz) * 0.02; }
-      else { m.position.set(cx + (k < 1 ? Math.sin(age * 9) * 0.03 : 0), (b.bottom ?? 0) + h / 2 - h * (1 - e), cz); m.visible = age >= 0; }
+      else { m.position.set(cx + (k < 1 ? Math.sin(age * 9) * 0.03 : 0), (b.bottom ?? 0) + h / 2 - h * (1 - e), cz); m.visible = age >= 0;
+        if (b.kind !== 'rubble' && (m as THREE.Mesh).isMesh) { const bv = this.blocksView(cx, cz, Math.max(w, d) / 2, p); (m as THREE.Mesh).material = bv ? this.stoneFade : this.stoneMat; if (bv === 2) m.visible = false; } }
       if (b.life !== undefined && b.life < 40 && b.kind !== 'foam') m.position.y -= (1 - b.life / 40) * h * 0.25;
     }
     for (const [b, m] of this.boxMeshes) if (!live.has(b)) { this.root.remove(m); this.boxMeshes.delete(b); dispose(m); }
@@ -570,7 +584,7 @@ export class PowersView {
       if (u < 1) { const y = 16 * (1 - u * u); this.tower.position.set(this.towerAt.x, y, this.towerAt.z); this.tower.rotation.set(0.05 * (1 - u), 0.4, 0); this.tower.scale.setScalar(1); }
       else { const k = this.towerT - this.towerLand; this.tower.position.y = -k * 2.4; this.tower.rotation.z = Math.min(0.25, k * 0.3); if (k > 1.8) { this.tower.visible = false; this.towerT = -1; } }
     }
-    for (const d of this.decals) { if (d.life <= 0) continue; d.life -= dt; (d.m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, d.life / 0.8); if (d.life <= 0) d.m.visible = false; }
+    for (const d of this.decals) { if (d.life <= 0) continue; d.life -= dt; (d.m.material as THREE.MeshBasicMaterial).opacity = Math.min(1, d.life / 0.8) * (this.cam ? Math.max(0, Math.min(1, (this.cam.position.distanceTo(d.m.position) - 1.6) / 2.4)) : 1); if (d.life <= 0) d.m.visible = false; } // (a crack's glowing seam under the lens bloomed into a green flare: it fades near the camera)
     void cam;
   }
   line(i: number, a: THREE.Vector3, b: THREE.Vector3, color: string, w: number) {

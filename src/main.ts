@@ -166,7 +166,7 @@ function nearestFoe(r: number): Enemy | null { let best: Enemy | null = null, bd
 /** first hit (0..1) of the segment a->b against the yard's boxes and its fence */
 function rayBoxes(a: THREE.Vector3, b: THREE.Vector3, skipLow = false): number {
   let best = 1;
-  const boxes: [number, number, number, number, number, number][] = sim.boxes.filter((x) => !skipLow || x.top > 3.2 || x.bottom !== undefined).map((x) => [x.x0 - 0.15, (x.bottom ?? 0) - 0.15, x.z0 - 0.15, x.x1 + 0.15, x.top + 0.15, x.z1 + 0.15]);
+  const boxes: [number, number, number, number, number, number][] = sim.boxes.filter((x) => x.kind !== 'stone' && (!skipLow || x.top > 3.2 || x.bottom !== undefined)).map((x) => [x.x0 - 0.15, (x.bottom ?? 0) - 0.15, x.z0 - 0.15, x.x1 + 0.15, x.top + 0.15, x.z1 + 0.15]);
   const W = ARENA + 0.6; boxes.push([-W - 1, 0, W - 0.6, W + 1, 2.7, W + 1], [-W - 1, 0, -W - 1, W + 1, 2.7, -W + 0.6], [W - 0.6, 0, -W - 1, W + 1, 2.7, W + 1], [-W - 1, 0, -W - 1, -W + 0.6, 2.7, W + 1]);
   const d = [b.x - a.x, b.y - a.y, b.z - a.z], o = [a.x, a.y, a.z];
   for (const bx of boxes) {
@@ -211,9 +211,9 @@ function addKick(kind: HitKind, hx: number, hy: number, hz: number) {
 let rtTo: string | null = null, brawnHeat = 0, oneFan = 0;
 const FORM_SPARK: Record<FormId, string> = perForm((f) => FORM_DEFS[f].colour);
 /** (review of the trial clip) an 8 cm form's sparks and streaks are sized for it: at a person's size, 60 cm from a lens on the
- *  cobbles, one Dew Lance was three white bars across the whole frame. Its big moves (the super, the flood, the finisher) keep theirs. */
+ *  cobbles, one Dew Lance was three white bars across the whole frame. Its big moves (the super, the flood, the finisher) are half size. */
 const PINT_BIG = new Set(['p_SUP', 'p_S2', 'p_FIN', 'p_P3', 'p_E2']);
-const PINT_VFX = (move: string) => (PINT_BIG.has(move) ? 1 : 0.28);
+const PINT_VFX = (move: string) => (PINT_BIG.has(move) ? 0.5 : 0.28); // (big moves at full size: the finisher's rings swept the 0.44 m lens as full-frame bands, seen on the GPU)
 function onEvent(e: SimEvent) {
   const p = sim.p;
   if (e.t === 'power' && MOVES[e.move] && MOVES[e.move].hits.length === 0) vfx.play(e.move, p.b.x, p.b.y + STATS[p.form].height * 0.5, p.b.z, [Math.sin(p.b.yaw), Math.cos(p.b.yaw)], p.form === 'pintsize' ? PINT_VFX(e.move) : 1);
@@ -226,17 +226,20 @@ function onEvent(e: SimEvent) {
       if (e.glance) { fx.spark(e.x, e.y, e.z, 8, '#ffd27a', 5, { size: 0.02 }); hud.say('SLIDES OFF', '#ffd27a', 0.4); break; }
       const big = kind === 'finisher' || kind === 'super', heavy = big || kind !== 'light';
       const dir: [number, number, number] = [e.dx, 0.25, e.dz];
-      fx.spark(e.x, e.y, e.z, heavy ? 26 : 12, FORM_SPARK[e.form as FormId], heavy ? 11 : 7, { dir, spread: 0.9, size: heavy ? 0.05 : 0.035, stretch: 1.5 });
-      fx.spark(e.x, e.y, e.z, heavy ? 10 : 5, '#fff3d6', heavy ? 14 : 9, { dir, spread: 0.5, size: 0.025, life: 0.18 });
-      fx.ring(e.x, e.y, e.z, 0.15, heavy ? 1.4 : 0.7, '#d8ffe6', heavy ? 0.22 : 0.14, false, camera);
+      // (GPU look) the generic hit burst is sized for people: on PINTSIZE's hits, seen from its 0.44 m camera, the pale ring
+      // and the sparks covered the lower frame. Its own hits get the same scale as its moves' effects
+      const vs = e.form === 'pintsize' ? PINT_VFX(e.move) : 1;
+      fx.spark(e.x, e.y, e.z, Math.ceil((heavy ? 26 : 12) * Math.max(0.4, vs)), FORM_SPARK[e.form as FormId], (heavy ? 11 : 7) * Math.max(0.4, vs), { dir, spread: 0.9, size: (heavy ? 0.05 : 0.035) * Math.max(0.4, vs), stretch: 1.5 });
+      fx.spark(e.x, e.y, e.z, heavy ? 10 : 5, '#fff3d6', (heavy ? 14 : 9) * Math.max(0.4, vs), { dir, spread: 0.5, size: 0.025 * Math.max(0.5, vs), life: 0.18 });
+      fx.ring(e.x, e.y, e.z, 0.15 * vs, (heavy ? 1.4 : 0.7) * vs, '#d8ffe6', heavy ? 0.22 : 0.14, false, camera);
       if (e.form === 'brawn' && heavy) brawnHeat = 1;
       if (e.form === 'onetwo' && big) oneFan = 1;
       if (e.form === 'brawn') fx.chunk(e.x, e.y, e.z, heavy ? 9 : 4, '#3a3835', heavy ? 5 : 3, 0.14, [e.dx, e.dz]);
       if (e.form === 'rush') fx.chunk(e.x, e.y, e.z, heavy ? 8 : 4, '#3b2c16', 4, 0.06, [-e.dx, -e.dz]);
       if (e.enemy === 'hound' || e.enemy === 'varnisher') fx.chunk(e.x, e.y, e.z, heavy ? 4 : 2, '#1a0f10', 3, 0.07);
       addKick(kind, e.x, e.y, e.z);
-      if (big) { if (!opts.reduceFlash) { const sp = project(e.x, e.y, e.z); if (post.style === 'ink') hud.impact(kind === 'super' ? 'invert' : 'white', 2, sp.x, sp.y); post.impact(2, sp.x / innerWidth, 1 - sp.y / innerHeight); } if (post.style === 'ink') hud.speedLines(0.3); fx.ring(e.x, 0.05, e.z, 0.5, 6, '#b6ff3a', 0.45, true); fx.puff(e.x, 0.1, e.z, 14, '#e8cfa8', 0.8, 5, 0.7, 0.4); }
-      else if (kind === 'launcher') { fx.puff(e.x, 0.1, e.z, 8, '#e8cfa8', 0.5, 2.5, 0.5, 1.2); }
+      if (big) { if (!opts.reduceFlash) { const sp = project(e.x, e.y, e.z); if (post.style === 'ink') hud.impact(kind === 'super' ? 'invert' : 'white', 2, sp.x, sp.y); post.impact(2, sp.x / innerWidth, 1 - sp.y / innerHeight); } if (post.style === 'ink') hud.speedLines(0.3); fx.ring(e.x, 0.05, e.z, 0.5 * vs, 6 * vs, '#b6ff3a', 0.45, true); fx.puff(e.x, 0.1, e.z, 14, '#e8cfa8', 0.8 * vs, 5 * vs, 0.7, 0.4); }
+      else if (kind === 'launcher') { fx.puff(e.x, 0.1, e.z, 8, '#e8cfa8', 0.5 * vs, 2.5 * vs, 0.5, 1.2); }
       if (e.rtFin) hud.say('RETHREAD FINISHER', '#b6ff3a', 1.0);
       else if (kind === 'finisher') hud.say('FINISHER', '#b6ff3a', 0.9);
       break;
@@ -480,7 +483,7 @@ function render(dt: number, alpha: number) {
   if (shownForm === 'brawn') { v.glow('window', 0.25 + 1.0 * (p.spark / p.sparkMax)); v.glow('door', 0.6 + 0.8 * (p.spark / p.sparkMax)); v.glow('chimney', 0.2 + 2.2 * brawnHeat); v.glow('seam', p.state === 'down' ? 1.6 : (v.skin?.pbr ? 0.2 + 0.45 * (p.spark / p.sparkMax) : 0));
     if (brawnHeat > 0.5 && Math.random() < 0.5) for (const sx of [1, -1]) { const c = v.joints.chest.localToWorld(new THREE.Vector3(sx * 0.7, 1.7, -0.2)); fx.spark(c.x, c.y, c.z, 1, '#ff8a3a', 2, { up: 2, size: 0.04, life: 0.5, g: -2 }); fx.puff(c.x, c.y, c.z, 1, '#c9b6a0', 0.35, 0.5, 0.8, 1.5); } }
   // (PINTSIZE) the orb's glow is the ammo count; the dew beads pulse while it harvests; the lance tip lights while a shot winds up
-  if (shownForm === 'pintsize') { const hv = p.move?.id === 'p_P2', aim = !!p.move && (p.move.id === 'p_S' || p.move.id === 'p_SC' || p.move.id === 'p_H'); v.glow('orb', 0.2 + 0.09 * p.pw.orb + (hv ? 0.5 * Math.sin(tAcc * 18) ** 2 : 0)); v.glow('bead', hv ? 1.6 + Math.sin(tAcc * 22) : 0.5); v.glow('eye', 1.0); v.glow('tip', aim ? 2.6 : 0.3); }
+  if (shownForm === 'pintsize') { const hv = p.move?.id === 'p_P2', aim = !!p.move && (p.move.id === 'p_S' || p.move.id === 'p_SC' || p.move.id === 'p_H'); v.glow('orb', 0.1 + 0.05 * p.pw.orb + (hv ? 0.35 * Math.sin(tAcc * 18) ** 2 : 0)); v.glow('bead', hv ? 1.6 + Math.sin(tAcc * 22) : 0.5); v.glow('eye', 1.0); v.glow('tip', aim ? 2.6 : 0.3); }
   if (shownForm === 'onetwo' && sk) { const mood = p.combo > 6 ? '#d8ffe6' : p.combo > 2 ? '#b6ff3a' : '#2dffb0'; v.glow('mood', 0.6 + Math.min(1.2, p.combo * 0.1), mood); v.glow('eye', 1.0); v.glow('fan', 0.4 + oneFan * 2); for (let i = 0; i < 5; i++) sk.pose('fan' + i, -0.25 * oneFan, 0, (i - 2) * 0.2 * oneFan); }
   if (shownForm === 'onetwo') { const hot = p.move && p.mf >= p.move.startup - 3 && p.mf < p.move.startup + p.move.active + 4; v.glow('knuckle', p.overheat > 0 ? 1.2 : hot ? 2.2 : 0.5, p.overheat > 0 ? '#ff3a1a' : '#d8ffe6'); if (p.overheat > 0 && Math.random() < 0.3) fx.puff(cur.x, cur.y + 1.1, cur.z, 1, '#f1e9da', 0.18, 0.5, 0.6, 1.2); }
   if (shownForm === 'rush' && sk) { sk.u.uSpeed.value = p.speed; sk.u.uMelt.value = Math.max(0, 1 - p.speed * 2.5) * (hs < 0.5 ? 1 : 0.4); v.glow('eye', 0.8 + p.speed); v.glow('stripe', 0.3 + 2.4 * p.speed); const sw = Math.sin(tAcc * 7) * (0.2 + 0.3 * Math.min(1, hs / 8)); sk.pose('tail2', -0.3 * Math.min(1, hs / 8), sw, 0); sk.pose('tail3', -0.4 * Math.min(1, hs / 8), sw * 1.3, 0); }
@@ -532,7 +535,11 @@ function render(dt: number, alpha: number) {
       x += (Math.random() * 2 - 1) * px; z += (Math.random() * 2 - 1) * px; y += (Math.random() * 2 - 1) * px;
     }
     r.phase += Math.hypot(e.b.vx, e.b.vz) * dt * 2.2 * (e.freeze > 0 ? 0 : 1);
-    r.v.apply(enemyPose(e, r.phase, tAcc, e.st));
+    { const pose = enemyPose(e, r.phase, tAcc, e.st);
+      // (GPU look: a thrown boss turned over very fast between frames when a new hit restarted its air pose) in the air the body
+      // turns at most 4 rad/s towards its pose; on the ground it takes the pose as it is
+      const rr = r as any; if (e.state === 'air' && rr.pit !== undefined) { const d = pose.p - rr.pit, mx = 4 * dt; rr.pit += Math.max(-mx, Math.min(mx, d)); pose.p = rr.pit; } else rr.pit = pose.p;
+      r.v.apply(pose); }
     r.v.root.position.set(x, y, z); r.v.root.rotation.y = e.b.yaw;
     { const ring = (r.v as any).ring as THREE.Mesh, tgt = e.id === p.target && p.locked || e.id === p.comboTarget && p.comboT > 0; // (review of the 1-1 clip) the ring under a boss was a thick gold hoop 1.7 times too big (the body's scale on top of its
       // radius) and always on: now a thin line, faint unless the foe is the target, and a boss only wears it while targeted
@@ -616,7 +623,9 @@ function render(dt: number, alpha: number) {
   // and a pull-in never comes closer than the form's own bulk (it used to end up inside BRAWNSTONE)
   // (review of the 1-2 and 1-3 clips) only a wall the view can still look across from near eye level lifts it (a 3 m crate
   // stack used to put the camera at 4 m, looking down on the fight); a taller one pulls the camera in below
-  for (const x of sim.boxes) { if (x.top > 3.2 || x.bottom !== undefined || x.top + 0.6 > look.y + 1.0) continue; if (rayBoxes1(look, want3, x) < 1) want3.y = Math.max(want3.y, x.top + 0.6); }
+  // (a power's stone walls are drawn see-through when they stand in the way: the camera ignores them. Lifting over a Fault Slam
+  // wall put the lens on top of BRAWNSTONE, looking down into his fists, seen on the GPU)
+  for (const x of sim.boxes) { if (x.kind === 'stone' || x.top > 3.2 || x.bottom !== undefined || x.top + 0.6 > look.y + 1.0) continue; if (rayBoxes1(look, want3, x) < 1) want3.y = Math.max(want3.y, x.top + 0.6); }
   const hitT = rayBoxes(look, want3, true);
   // (the bulk is the form that is coming: the camera used to settle close to Juno and BRAWNSTONE then grew round it)
   const bulk = STATS[STATS[comingForm].radius > STATS[shownForm].radius ? comingForm : shownForm];
@@ -659,7 +668,7 @@ function render(dt: number, alpha: number) {
   // (powers) never leave the smoothed camera inside a box (a wall it is swinging past): lift it out over the top
   // (review of the 1-1 clip) only over a box it can still look across from (a top-down frame as play started: the camera
   // had been lifted onto a 5 m wall beside Juno); out of a taller one it comes forward along its line of sight instead
-  for (const x of sim.boxes) if (cam.pos.x > x.x0 - 0.2 && cam.pos.x < x.x1 + 0.2 && cam.pos.z > x.z0 - 0.2 && cam.pos.z < x.z1 + 0.2 && cam.pos.y < x.top + 0.3 && cam.pos.y > (x.bottom ?? 0) - 0.3 && x.top < 6) {
+  for (const x of sim.boxes) if (x.kind !== 'stone' && cam.pos.x > x.x0 - 0.2 && cam.pos.x < x.x1 + 0.2 && cam.pos.z > x.z0 - 0.2 && cam.pos.z < x.z1 + 0.2 && cam.pos.y < x.top + 0.3 && cam.pos.y > (x.bottom ?? 0) - 0.3 && x.top < 6) {
     if (x.top + 0.3 <= cam.look.y + 1.6) cam.pos.y = x.top + 0.3;
     else { const k = rayBoxes1(cam.look, cam.pos, x); if (k < 1) cam.pos.lerpVectors(cam.look, cam.pos, Math.max(0.15, k - 0.06)); }
   }

@@ -36,7 +36,8 @@ const GRADE = {
         vec2 q = vUv - uPunchC; q.x *= uAsp; float r = length(q);
         vec3 k = c * mix(0.2, 1.0, smoothstep(0.2, 1.3, l));
         k *= 1.0 - 0.6 * smoothstep(0.12, 0.8, r);
-        k += vec3(1.0, 0.8, 0.55) * 0.5 * exp(-r * r * 22.0);
+        // (GPU look, Corr's fight: with the hit's own bloom the warm spot grew into a white sun over a black frame) small and dim
+        k += vec3(1.0, 0.8, 0.55) * 0.2 * exp(-r * r * 70.0);
         c = mix(c, k, uPunch);
       }
       c += uFlash;

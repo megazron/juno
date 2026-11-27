@@ -18,6 +18,8 @@ const JAW_GAIN: Record<string, number> = { human: 0.62 };
  *  (a person's eye barely does, a form's eye keeps a little of its light). Models not listed: a pale green iris. */
 /** models whose eyeballs are not on a glow channel: found by the ball's sphere instead */
 const GEO_EYES = new Set(['sevh']);
+/** ?eyedbg=1 draws the eye test in flat colour near each eye: red = the eyeball test (em), green = the front test, blue = painted */
+const EYE_DBG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('eyedbg');
 const EYES: Record<string, [iris: string, white: string, glow: number]> = {
   human: ['#5c7a3a', '#e6dfd6', 0.05], ennis: ['#5fa8dc', '#dfe6ea', 0.3], airmail: ['#6fd8b0', '#dfe6ea', 0.3], oreth: ['#b8a040', '#d8d4dc', 0.25], uturn: ['#58c890', '#d8d4dc', 0.3],
   ixa: ['#e0a84a', '#e8dcc8', 0.35], onetwo: ['#48d8a0', '#e0e4dc', 0.35], rush: ['#a8d83a', '#e4e8d8', 0.4], hangtime: ['#48c880', '#dce4dc', 0.3], sevh: ['#b8924a', '#e2d8cc', 0.06],
@@ -312,7 +314,7 @@ export class SkinModel {
       uRimCol: { value: new THREE.Color(o.rim ?? '#ffffff') }, uRimK: { value: o.rimK ?? 0.25 }, uPS: { value: o.ps ?? 1 }, uInner: { value: new THREE.Color(o.inner ?? '#39ff88') }, uFace: { value: 1 },
       uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color('#ffffff') }, uRun: { value: -1 }, uSil: { value: 0 },
       uFaceM: { value: new THREE.Vector4() }, uFaceR: { value: new THREE.Vector4() }, uFaceA: { value: new THREE.Vector3() }, uFaceV: { value: new THREE.Vector2() },
-      uEye: { value: new THREE.Vector4(0, 0, 1, 0.3) }, uIris: { value: new THREE.Color('#58c890') }, uWhite: { value: new THREE.Color('#e0e0dc') }, uEyeM: { value: new THREE.Vector4() },
+      uEye: { value: new THREE.Vector4(0, 0, 1, 0.3) }, uIris: { value: new THREE.Color('#58c890') }, uWhite: { value: new THREE.Color('#e0e0dc') }, uEyeM: { value: new THREE.Vector4(0, 0, 0, 0) }, // (w defaults to 1: Sevh's eyes took the glow test on channel 4 and were never painted)
     };
     // (face rig) the eyes of this model (tools/art/face_marks.py): lids, brows and jaw are placed from them
     const fm = FACES[String(gltf.userData.file ?? '')];
@@ -578,7 +580,8 @@ function pbrMat(t: PbrTex, u: Record<string, THREE.IUniform>) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u, gu);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
-    sh.fragmentShader = `uniform sampler2D uGlowMap; uniform vec3 uGlowCol[${NCH}]; uniform float uGlowK[${NCH}];
+    sh.fragmentShader = `#define EYE_DBG ${EYE_DBG ? 'true' : 'false'}
+uniform sampler2D uGlowMap; uniform vec3 uGlowCol[${NCH}]; uniform float uGlowK[${NCH}];
 uniform vec3 uRimCol; uniform float uRimK; uniform float uFlash; uniform vec3 uFlashCol; uniform float uSil; uniform float uFace;
 uniform vec4 uFaceM; uniform vec4 uFaceR; uniform vec4 uEye; uniform vec3 uIris; uniform vec3 uWhite; uniform float uTime; uniform vec4 uEyeM;
 varying float vCh; varying float vGs; varying float vPat; varying float vPv; varying vec3 vObjP; varying vec3 vObjN;
@@ -587,14 +590,15 @@ varying float vCh; varying float vGs; varying float vPat; varying float vPv; var
       // painted here instead, from where the fragment sits on it in the bind pose: a white that darkens under the lids, an
       // iris with fibres and a dark rim, a pupil, and the lamp's reflection riding the cornea. The disc follows the gaze.
       .replace('#include <map_fragment>', `#include <map_fragment>
-  float eyeK = 0.0, eyeIris = 0.0, eyeSpot = 0.0;
+  float eyeK = 0.0, eyeIris = 0.0, eyeSpot = 0.0; vec3 eyeDbg = vec3(-1.0);
   if (uFaceR.w > 0.5 && uFaceR.y < 1.5 && vPv > 0.5) {
     vec3 es = vObjP - uFaceM.xyz; es.x = es.x - sign(es.x) * uFaceM.w;
     float er = length(es) / uFaceR.x;
     es.z += 0.2 * uFaceR.x; // (the eye meshes are the front of a ball: the centre measured from them sits a fifth of a radius ahead of the ball's)
     // which fragments are eyeball: the texels that glow on the model's eye channel (uEyeM picks it; exact, the lids and the
     // skin round the eye are never painted), or, for a model whose eyes do not glow, the ball's own sphere
-    float em = dot(uEyeM, vec4(1.0)) > 0.5 ? step(0.25, dot(texture2D(uGlowMap, vMapUv), uEyeM)) * step(er, 1.5) : step(er, 1.08);
+    float em = dot(uEyeM, vec4(1.0)) > 0.5 ? step(0.25, dot(texture2D(uGlowMap, vMapUv), uEyeM)) * step(er, 1.5) : step(er, 0.99); // (from 1.08: the lid skin round her eyes sits between 1.0 and 1.1 radii and was painted white)
+    if (EYE_DBG && er < 3.0) eyeDbg = vec3(em, step(-0.25 * uFaceR.x, es.z), 0.0);
     if (em > 0.5 && es.z > -0.25 * uFaceR.x) {
       vec3 en = es / max(1e-5, length(es));
       vec3 eg = normalize(vec3(junoGaze(), 1.0));
@@ -608,6 +612,7 @@ varying float vCh; varying float vGs; varying float vPat; varying float vPv; var
       ec = mix(vec3(0.012), ec, smoothstep(pup - 0.02, pup + 0.025, ea));
       eyeK = 1.0; eyeIris = (1.0 - smoothstep(iri - 0.05, iri, ea)) * smoothstep(pup, pup + 0.04, ea);
       eyeSpot = smoothstep(0.9935, 0.9975, dot(en, normalize(eg + vec3(0.2, 0.3, 0.0)))) + 0.4 * smoothstep(0.9975, 0.9992, dot(en, normalize(eg + vec3(-0.17, -0.2, 0.0))));
+      if (EYE_DBG) eyeDbg.z = 1.0;
       diffuseColor.rgb = ec; diffuseColor.a = 1.0; // (an eyeball that was never baked has alpha 0: the cut-out test threw it away and left a hole into the head)
     }
   }`)
@@ -648,6 +653,7 @@ varying float vCh; varying float vGs; varying float vPat; varying float vPv; var
     float facing = max(dot(nv, vv), 0.0);
     outgoingLight += diffuseColor.rgb * uFace * (0.08 + 0.22 * vPv) * facing * facing;
     outgoingLight = mix(outgoingLight, vec3(0.012, 0.012, 0.016), uSil);
+    if (EYE_DBG && eyeDbg.x >= 0.0) outgoingLight = eyeDbg;
   }
 #include <opaque_fragment>`);
   };

@@ -438,7 +438,8 @@ export class StoryView {
       this.pending = [...(sh?.cast ?? [])].sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
       if (!r.cut) { for (const w of Object.keys(this.actors) as Who[]) { if (w !== 'ennis') setGesture(this.actors[w], 'none'); this.looks[w] = null; } }
     }
-    while (this.pending.length && (this.pending[0].at ?? 0) <= r.shotF) { const c = this.pending.shift()!; if (c.g) setGesture(this.actors[c.who], c.g); if (c.look !== undefined) this.looks[c.who] = c.look; }
+    // (a big form's raised fists filled its own close-up: it squares up in 'stance' instead)
+    while (this.pending.length && (this.pending[0].at ?? 0) <= r.shotF) { const c = this.pending.shift()!; if (c.g) setGesture(this.actors[c.who], c.who === 'juno' && c.g === 'fists' && this.heightOf('juno') > 2.4 ? 'stance' : c.g); if (c.look !== undefined) this.looks[c.who] = c.look; }
     for (const w of Object.keys(this.actors) as Who[]) { const a = this.actors[w]; a.t += dt; a.talk += ((this.capT > 0.15 && this.speaking === w ? 1 : 0) - a.talk) * Math.min(1, dt * 6); }
     // the trial person: its own model, lit softly (the memory), facing Juno unless the shot turns it; posed by the acting
     if (this.npc && this.npcForm) {
@@ -491,7 +492,10 @@ export class StoryView {
         look = hd.clone().lerp(look, 0.75);
       } else {
         const yaw = this.yawOf(who), ux = Math.sin(yaw), uz = Math.cos(yaw);
-        pos = new THREE.Vector3(hd.x + ux * a.z * s - uz * a.x * s, hd.y + a.y * s, hd.z + uz * a.z * s + ux * a.x * s);
+        // (GPU look) a close-up of BRAWNSTONE at a person's distance was filled by its own raised fists: a big, wide form is
+        // framed from further back and a little higher (its fists cast 'stance' too, see the cast loop)
+        const back = who === 'juno' && this.sim.p.form === 'brawn' ? 1.7 : 1, up = back > 1 ? 0.25 * s : 0;
+        pos = new THREE.Vector3(hd.x + ux * a.z * s * back - uz * a.x * s, hd.y + a.y * s + up, hd.z + uz * a.z * s * back + ux * a.x * s);
       }
     } else if (sh.rel) {
       const yaw = this.sim.p.b.yaw, s = STATS[this.sim.p.form].height / 1.45;

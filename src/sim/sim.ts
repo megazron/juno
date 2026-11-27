@@ -921,7 +921,8 @@ export class Sim {
     const neutral = () => { e.combo = { w: 0, gb: false, wb: false, otg: false, hits: 0, dropped: false }; };
     switch (e.state) {
       case 'air': {
-        this.integrateBody(b, e.combo.dropped ? G : gAir, true, DT * ts);
+        // (a boss juggled on the GPU hung about 2 s in the air, light as a doll: a boss falls at full weight)
+        this.integrateBody(b, e.combo.dropped || e.boss ? G : gAir, true, DT * ts);
         if (e.wallArmed > 0) this.wallBounce(e);
         if (b.ground) {
           if (b.vyLanded! < -9 && e.lastHitKind === 'spike' && !e.combo.gb && !e.combo.dropped) { // ground bounce after a spike (a dropped juggle just lands)

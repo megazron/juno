@@ -143,7 +143,8 @@ export const CUTS: Record<string, Cut> = {
     // (p1 on the GPU: with his eyes on a point on the deck the head still bowed until only the crown showed. His eye line is now
     // on the deck two metres off at knee height, so the head stays near level, and the lens is in front of him, a little below his eyes)
     // (seen on the GPU twice more: still the crown from any side. It was the pose, not the lens: bent over him, spine, chest, head and the eye line add up to more than a right angle. For this line he kneels upright and looks at where the face was, and the lens is low on that side)
-    { f: 150, from: P(1.55, 0.5, 1.3), to: P(1.4, 0.55, 1.42), look: 'face:juno', letter: true, fov: 30, act: (s, r) => { r.ennis(s, false); }, line: L('c5', 'juno', 'Hey. Hey, stay with me. Please.'),
+    // (p2 on the GPU: his face read, but from below the frame was half storm sky. The lens is at his eye height now, so the ship is behind him)
+    { f: 150, from: P(1.55, 0.78, 1.3), to: P(1.4, 0.8, 1.42), look: 'face:juno', letter: true, fov: 27, act: (s, r) => { r.ennis(s, false); }, line: L('c5', 'juno', 'Hey. Hey, stay with me. Please.'),
       cast: [{ who: 'juno', g: 'kneel', look: [2.6, 0.85, 1.45] }, { who: 'juno', g: 'kneel_hurt', look: [3.0, 0.8, 1.6], at: 110 }] },
   ] },
   first_transform: { id: 'first_transform', music: 'transform', shots: [

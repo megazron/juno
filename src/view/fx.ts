@@ -128,11 +128,16 @@ export class FX {
 
   update(dt: number, at: THREE.Vector3) {
     this.sparks.update(dt); this.chunks.update(dt); this.puffs.update(dt);
+    // (boss fights read as clutter: rings everywhere at once) a ring far from the action fades, and when many are alive at
+    // once each is fainter, so the newest and nearest carry the picture
+    let live = 0; for (const r of this.rings) if (r.life > 0) live++;
+    const crowd = live > 4 ? 4 / live : 1;
     for (const r of this.rings) {
       if (r.life <= 0) continue;
       r.life -= dt; const u = 1 - r.life / r.max, e = 1 - (1 - u) * (1 - u);
       const s = r.r0 + (r.r1 - r.r0) * e; r.m.scale.set(s, s, s);
-      (r.m.material as THREE.MeshBasicMaterial).opacity = (1 - u) * (this.reduceFlash ? 0.5 : 1);
+      const far = Math.max(0.3, Math.min(1, 1 - (r.m.position.distanceTo(at) - 7) / 9));
+      (r.m.material as THREE.MeshBasicMaterial).opacity = (1 - u) * (this.reduceFlash ? 0.5 : 1) * far * Math.max(0.45, crowd);
       if (r.life <= 0) r.m.visible = false;
     }
     if (this.cocoonT >= 0) {
