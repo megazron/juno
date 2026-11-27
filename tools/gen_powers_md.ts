@@ -9,9 +9,9 @@ const cell = (s: string) => s.replace(/\|/g, '/');
 
 w('# POWERS: the 15 playable forms (21 powers each)');
 w();
-w('Generated from `src/sim/powerbook.ts` by `tools/gen_powers_md.ts`. Edit the power book, not this file. Nothing here is final until the owner says so.');
+w('Generated from `src/sim/powerbook.ts` by `tools/gen_powers_md.ts`. Edit the power book, not this file. Nothing here is final until I say so.');
 w();
-w('Owner, 2026-11-26: "The powers are nice. I want at least 20 different types of powers for each alien." Every form below has 21, built the same way so a player who learns one form can read the next:');
+w('I want at least 20 different kinds of power for each form. Every form below has 21, built the same way so a player who learns one form can read the next:');
 w();
 w('| Group | Slots | What it is | How you get it |');
 w('|---|---|---|---|');

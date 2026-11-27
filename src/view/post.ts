@@ -1,4 +1,4 @@
-// (step 3, neutral grade since step 6) The look's post chain, after the owner asked for a darker, high-contrast manhwa style:
+// (step 3, neutral grade since step 6) The look's post chain, for a darker, high-contrast manhwa style:
 // HDR render -> bloom on what glows (emissives, auras, energy) -> a grade (deep blacks, cool desaturated shadows,
 // a slight warm lift in the highlights, vignette) -> ACES tone mapping and sRGB in the output pass.
 // Quality: 'mobile' blooms at half resolution with fewer mips and no MSAA; 'low' skips bloom.
@@ -11,14 +11,14 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.18 }, uSat: { value: 0.95 }, uFlash: { value: 0 }, uInvert: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.18 }, uSat: { value: 0.95 }, uFlash: { value: 0 }, uInvert: { value: 0 }, uPunch: { value: 0 }, uPunchC: { value: new THREE.Vector2(0.5, 0.5) }, uAsp: { value: 1.78 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uVig; uniform float uSat; uniform float uFlash; uniform float uInvert; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uVig; uniform float uSat; uniform float uFlash; uniform float uInvert; uniform float uPunch; uniform vec2 uPunchC; uniform float uAsp; varying vec2 vUv;
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb; if (!(c.r == c.r && c.g == c.g && c.b == c.b)) c = vec3(0.0);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      // (step 6) a neutral grade: the owner said the step-5 look was far too dark and green over everything. No green
+      // (step 6) a neutral grade: the step-5 look was far too dark and green over everything. No green
       // tint in the shadows and no black crush any more; only a gentle saturation trim in deep shadow (glows keep their
       // colour) and a lift so dark materials keep their mid-tones. Green lives in the glows, the device and the UI.
       float sh = 1.0 - smoothstep(0.0, 0.35, l);
@@ -30,6 +30,15 @@ const GRADE = {
       // (step 5) white on black, not a negative: the bright burst and lit edges go white, everything else black
       // (the negative turned the burst into a dark disc on white)
       if (uInvert > 0.0) { float k = step(0.3, l); c = mix(c, mix(vec3(0.004, 0.006, 0.005), vec3(1.7, 1.75, 1.7), k), uInvert); }
+      // the cinematic impact (impactStyle 'cine'): the exposure drops round the hit for a few frames, what glows keeps its
+      // light, a warm bloom sits on the point of contact, the frame's edges fall away. No two-tone frame, no drawn lines
+      if (uPunch > 0.0) {
+        vec2 q = vUv - uPunchC; q.x *= uAsp; float r = length(q);
+        vec3 k = c * mix(0.2, 1.0, smoothstep(0.2, 1.3, l));
+        k *= 1.0 - 0.6 * smoothstep(0.12, 0.8, r);
+        k += vec3(1.0, 0.8, 0.55) * 0.5 * exp(-r * r * 22.0);
+        c = mix(c, k, uPunch);
+      }
       c += uFlash;
       gl_FragColor = vec4(c, 1.0);
     }`,
@@ -78,6 +87,10 @@ export class Post {
   grade: ShaderPass | null = null; fxaa: ShaderPass | null = null;
   private renderer: THREE.WebGLRenderer; private scene: THREE.Scene; private camera: THREE.Camera;
   private invertT = 0;
+  /** how a finisher or a super lands: 'ink' = the two-tone frame with speed lines, 'cine' = an exposure drop round the hit,
+   *  a zoom blur and a colour split (`?impact=cine`) */
+  style: 'ink' | 'cine' = 'ink';
+  private punchT = 0; private punchK = 0;
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, quality: string) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
     if (quality === 'low') return;
@@ -101,10 +114,18 @@ export class Post {
   }
   setSize(w: number, h: number) { this.composer?.setSize(w, h); const pr = this.renderer.getPixelRatio(); this.fxaa?.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); }
   /** frames of the hard negative impact frame (2-3 is the anime beat) */
-  impact(frames: number) { this.invertT = Math.max(this.invertT, frames); }
+  impact(frames: number, x = 0.5, y = 0.5) {
+    if (this.style === 'ink') { this.invertT = Math.max(this.invertT, frames); return; }
+    this.punchT = Math.max(this.punchT, frames + 3); this.grade?.uniforms.uPunchC.value.set(x, y); this.zoom(0.3, 0.9, x, y); this.chroma(0.16);
+  }
   render(dt: number) {
     if (!this.composer) { this.renderer.render(this.scene, this.camera); return; }
-    if (this.grade) this.grade.uniforms.uInvert.value = this.invertT > 0 ? 1 : 0;
+    if (this.grade) {
+      this.grade.uniforms.uInvert.value = this.invertT > 0 ? 1 : 0;
+      this.punchT = Math.max(0, this.punchT - dt * 60); this.punchK = this.punchT > 0 ? 1 : this.punchK * Math.exp(-dt * 9);
+      this.grade.uniforms.uPunch.value = this.punchK < 0.01 ? 0 : this.punchK;
+      const sz = this.renderer.getSize(new THREE.Vector2()); this.grade.uniforms.uAsp.value = sz.x / Math.max(1, sz.y);
+    }
     if (this.distort) {
       const u = this.distort.uniforms; const sz = this.renderer.getSize(new THREE.Vector2()); u.uAsp.value = sz.x / Math.max(1, sz.y);
       this.ripples = this.ripples.filter((r) => (r.t += dt) < r.life);

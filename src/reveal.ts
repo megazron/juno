@@ -36,7 +36,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 200);
 const post = new Post(renderer, scene, camera, Q.get('quality') || 'web');
 // (step 5) the realistic models are physically based: a dim studio environment gives their metal and leather something to reflect
-// (step 6) brighter: the owner said step 5 was far too dark; a studio environment at full strength plus a three-point rig below
+// (step 6) brighter: step 5 was far too dark; a studio environment at full strength plus a three-point rig below
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.6;
 {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d')!;

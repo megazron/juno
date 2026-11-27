@@ -2,7 +2,7 @@
 """Compare the TTS options on the machine on the same region-1 lines: the OLD Kokoro pass (~/juno-vo/old), Chatterbox
 (the takes make_vo.py picked) and Chatterbox-Turbo (rendered here with the same reference clips). Measures are the same
 as make_vo.py: Whisper character error, pitch movement (F0 spread in semitones), speaking rate, plus GPU speed for Turbo.
-None of these is naturalness; the owner's ears are. Writes tools/vo/bench.json.
+None of these is naturalness; my ears are. Writes tools/vo/bench.json.
   ~/bin/heavy ~/bs-voice/.venv-tts2/bin/python tools/vo/bench.py
 """
 import json, sys, time

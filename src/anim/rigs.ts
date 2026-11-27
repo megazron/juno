@@ -50,7 +50,7 @@ function limbs(o: { arm: V3; fore: number; hand: number; thigh: V3; shin: number
   };
 }
 
-// ------------------------------------------------------------- human Juno: a 15-year-old boy (owner: Juno is 15)
+// ------------------------------------------------------------- human Juno: a 15-year-old boy (Juno is 15)
 const SKIN = '#8a5a3c', HOOD = '#f2b134', JACKET = '#2e3a87', SHORTS = '#3b4048', SHOE = '#f1e9da', HAIR = '#22160f';
 export const HUMAN: Rig = {
   form: 'human', height: 1.46, outline: '#141826',

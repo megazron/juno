@@ -8,6 +8,8 @@
 import { CLIPS, CHANNELS } from './mocap.gen.ts';
 import type { ClipData } from './mocap.gen.ts';
 import type { FormId } from '../sim/moves.ts';
+import { FORM_DEFS, perForm } from '../sim/formdefs.ts';
+import type { Gait } from '../sim/formdefs.ts';
 import type { V3 } from './rigs.ts';
 import { RIGS, legGeom } from './rigs.ts';
 
@@ -41,31 +43,9 @@ function sampleInto(c: Clip, u: number, w: number, out: Float64Array) {
   for (let ch = 0; ch < NC; ch++) out[ch] += w * (k0 * a[i0 * NC + ch] + k1 * a[i1 * NC + ch] + k2 * a[i2 * NC + ch] + k3 * a[i3 * NC + ch]);
 }
 
-// ------------------------------------------------------------------ per-form gait tables
-/** a key of the speed blend: the clip and the game speed (m/s) where it plays alone */
-interface Key { clip: string; v: number }
-export interface Gait {
-  idle: string; keys: Key[];
-  /** foot width from the centre line (m) when walking and when idle */
-  walkX: number; idleX: number;
-  /** period multiplier against Froude scaling (> 1: slower, heavier cadence) */
-  cadence: number;
-  /** below this speed the idle blends in */
-  idleOut: number;
-}
-// Speeds: the sim's run / sprint per form are human 6.5 / 9, BRAWNSTONE 5 / 6.5, 1-2 6.2 / 8.5, RUSH HOUR 8.5 / 13
-// (moves.ts STATS). Analogue sticks give everything in between.
-const TABLE: Record<FormId, Gait> = {
-  human: { idle: 'idle_teen', keys: [{ clip: 'walk_teen', v: 1.0 }, { clip: 'jog', v: 3.2 }, { clip: 'sprint', v: 6.5 }], walkX: 0.085, idleX: 0.11, cadence: 1, idleOut: 0.6 },
-  brawn: { idle: 'idle_strong', keys: [{ clip: 'walk_strong', v: 1.0 }, { clip: 'run', v: 5.0 }], walkX: 0.4, idleX: 0.42, cadence: 1.18, idleOut: 0.6 },
-  onetwo: { idle: 'idle_calm', keys: [{ clip: 'walk', v: 1.4 }, { clip: 'jog', v: 3.4 }, { clip: 'sprint', v: 6.2 }], walkX: 0.13, idleX: 0.15, cadence: 1, idleOut: 0.6 },
-  rush: { idle: 'idle_calm', keys: [{ clip: 'walk', v: 1.5 }, { clip: 'jog', v: 3.6 }, { clip: 'sprint', v: 8.5 }], walkX: 0.11, idleX: 0.12, cadence: 0.95, idleOut: 0.6 },
-  uturn: { idle: 'idle_strong', keys: [{ clip: 'walk_strong', v: 1.2 }, { clip: 'jog', v: 3.2 }, { clip: 'run', v: 5.6 }], walkX: 0.14, idleX: 0.16, cadence: 1.08, idleOut: 0.6 },
-  hangtime: { idle: 'idle_calm', keys: [{ clip: 'walk', v: 1.4 }, { clip: 'jog', v: 3.6 }, { clip: 'sprint', v: 7.0 }], walkX: 0.11, idleX: 0.13, cadence: 1, idleOut: 0.6 },
-  airmail: { idle: 'idle_calm', keys: [{ clip: 'walk', v: 1.4 }, { clip: 'jog', v: 3.6 }, { clip: 'sprint', v: 6.8 }], walkX: 0.11, idleX: 0.12, cadence: 1, idleOut: 0.6 },
-  // 8 cm: its 2.6 m/s is a flat-out scurry, legs a blur (the cadence is what sells the size)
-  pintsize: { idle: 'idle_calm', keys: [{ clip: 'walk', v: 0.5 }, { clip: 'jog', v: 1.3 }, { clip: 'sprint', v: 2.6 }], walkX: 0.11, idleX: 0.13, cadence: 2.6, idleOut: 0.6 },
-};
+// ------------------------------------------------------------------ per-form gait tables (the data: sim/formdefs.ts)
+export type { Gait } from '../sim/formdefs.ts';
+const TABLE: Record<FormId, Gait> = perForm((f) => FORM_DEFS[f].gait);
 /** the tables with each rig's leg (thigh + shin, m) from rigs.ts */
 export const GAITS = Object.fromEntries((Object.keys(TABLE) as FormId[]).map((f) => { const { T, S } = legGeom(RIGS[f]); return [f, { ...TABLE[f], leg: T + S }]; })) as Record<FormId, Gait & { leg: number }>;
 

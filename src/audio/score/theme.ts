@@ -1,4 +1,4 @@
-// JUNO's leitmotif and harmony, taken from the owner's own website music (portfolio hud-music.js: E minor, 156 BPM).
+// JUNO's leitmotif and harmony, taken from my own website music (portfolio hud-music.js: E minor, 156 BPM).
 // The hook, its answer and the high line are the website's notes; every JUNO piece is built from them.
 // A phrase is a list of bars; a bar is a list of [step, note, length] on a 16-step grid, notes as MIDI (E5 = 76).
 

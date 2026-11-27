@@ -11,6 +11,7 @@ const KEY: Partial<Record<FormId, number>> = Object.fromEntries(FORM_KEY.map(([b
 
 export function campaignBot(r: Runner, o: { skipCuts?: boolean } = {}) {
   let q: { bit: number; f: number }[] = [];
+  const ridden = new Map<number, number>(); let lastMist = -999, lastSuper = -999;
   let tick = 0, lastPower = -999, lastForm = -999, holdBit = 0, holdF = 0, keep = false;
   const s = r.sim;
   const press = (bit: number, f = 10) => { if (q.length < 3) q.push({ bit, f }); };
@@ -27,9 +28,17 @@ export function campaignBot(r: Runner, o: { skipCuts?: boolean } = {}) {
     for (const e of s.enemies) { if (e.state === 'dead' || (e.kind === 'statue') !== statues) continue; const d = Math.hypot(e.b.x - s.p.b.x, e.b.z - s.p.b.z); if (d < bd) { bd = d; best = e; } }
     return best;
   };
-  function fight(e: Enemy, style: 'any' | 'counter' | 'steam' | 'walls' | 'pull'): InputFrame {
+  function fight(e: Enemy, style: 'any' | 'counter' | 'steam' | 'walls' | 'pull' | 'mott'): InputFrame {
     const p = s.p, { mx, mz, d } = dirTo(e.b.x, e.b.z);
-    const reach = e.b.r + p.b.r + (style === 'steam' ? 5 : style === 'walls' ? 4.5 : 1.3);
+    const reach = e.b.r + p.b.r + (style === 'steam' ? 5 : style === 'walls' ? 4.5 : style === 'mott' ? (e.kind === 'kite' ? 8 : 2.6) : 1.3); // (a Kite Drone circles 6.5 m out: it is shot from where PINTSIZE stands)
+    // PINTSIZE on board a foe (Ride Along): steer it into the nearest other foe; a machine is seized from inside (hold V)
+    if (style === 'mott' && p.pw.ride >= 0) {
+      const host = s.enemyById(p.pw.ride);
+      if (host && (host.kind === 'shell' || host.kind === 'kite')) return { held: B.P4, mx: 0, mz: 0 };
+      let o: Enemy | null = null, od = 1e9; for (const x of s.enemies) { if (x.state === 'dead' || x.kind === 'statue' || x.id === p.pw.ride) continue; const q2 = Math.hypot(x.b.x - p.b.x, x.b.z - p.b.z); if (q2 < od) { od = q2; o = x; } }
+      if (o) { const t = dirTo(o.b.x, o.b.z); return { held: 0, mx: t.mx, mz: t.mz }; }
+      return NO_INPUT;
+    }
     // dodge a close windup (not in a counter trial: there the stance takes the hit)
     if (e.state === 'windup' && d < 3.5 && style !== 'counter' && e.atk && e.atk.windup - e.st < 8 && free() && tick % 3 === 0) { press(B.D, 2); return { held: 0, mx: -mx, mz: -mz }; }
     // an unblockable (a boss's slam, a charge, a pounce) is never taken in a stance: dodge out of it
@@ -46,6 +55,28 @@ export function campaignBot(r: Runner, o: { skipCuts?: boolean } = {}) {
       const rem = e.atk ? e.atk.windup - e.st : 99;
       if (e.state === 'windup' && e.atk && !e.atk.unblockable && !e.atk.proj && d < reach + 0.8 + e.atk.dash && rem <= 26 && (p.spark >= 1 || s.settings.infiniteSpark) && p.pw.cd[0] <= 0) { holdBit = B.S; holdF = rem + 10; keep = true; return { held: B.S, mx: 0, mz: 0 }; } // the stance lasts while the button is held
       if (e.state !== 'windup' && tick % 90 < 30) press(B.L, 11);
+      return NO_INPUT;
+    }
+    // the Mott's way: wait at the edge of its reach, and put the lance in when it commits (winding up, with time to spare
+    // before the hit), reels or is stuck; a parry answers by itself (Too Small). A Shellback is ridden instead
+    if (style === 'mott') {
+      const rem = e.atk ? e.atk.windup - e.st : 0;
+      const open = e.state === 'windup' ? rem > 13 : e.state === 'stun' || e.state === 'stuck' || e.state === 'broken' || e.dizzy > 0;
+      const lesson = r.beat?.k === 'trial';
+      // a Shellback is ridden (then it lies seized: every lance into it is a weak-point hit), not twice in ten seconds
+      if (e.kind === 'shell' && e.state !== 'broken' && tick - (ridden.get(e.id) ?? -999) > 600 && p.pw.cd[3] <= 0 && !lesson && d < 4.5 && free() && !open) { ridden.set(e.id, tick); press(B.P4, 6); return NO_INPUT; }
+      if (open && free() && tick - lastPower > 26) { lastPower = tick; press(B.S, 14); return NO_INPUT; }
+      // hurt: a Mist Screen to break off (inside it they lose track of PINTSIZE)
+      if (!lesson && p.hp < 45 && d < 4 && p.pw.cd[2] <= 0 && p.pw.orb >= 2 && p.pw.hidden <= 0 && free() && tick - lastMist > 420) { lastMist = tick; press(B.P3, 22); return NO_INPUT; }
+      // dry: Harvest (hold) when nothing is about to hit
+      if (!lesson && p.pw.orb < 1 && e.state !== 'windup' && d > 2.2 && free()) { holdBit = B.P2; holdF = 50; keep = true; return { held: B.P2, mx: 0, mz: 0 }; }
+      if (!lesson && p.spark >= p.sparkMax && tick - lastSuper > 300) { lastSuper = tick; press(B.SUP, 40); return NO_INPUT; }
+      // a shield it cannot shoot through: a Mist Decoy (back + C). The Shellback walks to the puff and swings at it: that wind-up is the opening
+      const shielded = e.kind === 'shell' && e.shield && e.state !== 'broken';
+      if (!lesson && shielded && !s.zones.some((z) => z.kind === 'decoy') && p.pw.cd[2] <= 0 && p.pw.orb >= 1 && free() && !(lastHeld & B.P3)) return { held: B.P3, mx: -Math.sin(p.b.yaw), mz: -Math.cos(p.b.yaw) };
+      // between openings: the hip shot (no orb charge) keeps the pressure on and builds Spark
+      if (!lesson && !shielded && e.state !== 'windup' && free() && tick - lastPower > 34) { lastPower = tick; press(B.H, 26); return NO_INPUT; }
+      if (d < reach - 1.2) return { held: 0, mx: -mx, mz: -mz };
       return NO_INPUT;
     }
     if (style === 'steam') { if (tick - lastPower > 50) { lastPower = tick; press(B.S, 16); } return NO_INPUT; }
@@ -107,16 +138,19 @@ export function campaignBot(r: Runner, o: { skipCuts?: boolean } = {}) {
       case 'form': want(b.form); return NO_INPUT;
       case 'wave': case 'free': {
         if (b.k === 'wave' && b.all === false) { const e = nearest(false); if (e) { const { mx, mz } = dirTo(e.b.x, e.b.z); if (e.state === 'windup' && free() && tick % 2 === 0) press(B.D, 2); return { held: 0, mx: -mx, mz: -mz }; } return NO_INPUT; }
-        if (p.form === 'human' && s.allowed?.has('brawn')) want('brawn');
+        // (the Mott's trial) where PINTSIZE is allowed the fight is PINTSIZE's
+        const mott = !!s.allowed?.has('pintsize');
+        if (mott && p.form !== 'pintsize' && p.pw.ride < 0) { want('pintsize'); }
+        else if (p.form === 'human' && s.allowed?.has('brawn')) want('brawn');
         const foe = nearest(false), st = nearest(true);
         const e = b.k === 'free' && st && !foe ? st : foe ?? (b.k === 'free' ? st : null);
-        return e ? fight(e, 'any') : NO_INPUT;
+        return e ? fight(e, mott && p.form === 'pintsize' ? 'mott' : 'any') : NO_INPUT;
       }
       case 'trial': {
         if (p.form !== b.form) { want(b.form); return NO_INPUT; }
         if (b.id === 'hakka') { faceTo(p.b.x + (tick % 400 < 200 ? 1 : -1), p.b.z - 1); if (free() && tick - lastPower > 140) { lastPower = tick; press(B.S, 40); } return NO_INPUT; }
         const e = nearest(false); if (!e) return NO_INPUT;
-        return fight(e, b.id === 'ixa' ? 'counter' : b.id === 'oreth' ? 'steam' : 'any');
+        return fight(e, b.id === 'ixa' ? 'counter' : b.id === 'oreth' ? 'steam' : b.id === 'pim' ? 'mott' : 'any');
       }
       case 'boss': {
         const d = BOSSES[r.boss!.boss!], ph = d.phases[r.bossPhase];
@@ -134,8 +168,22 @@ export function campaignBot(r: Runner, o: { skipCuts?: boolean } = {}) {
         return fight(r.boss!, d.id === 'alpha' && r.bossPhase === 1 ? 'pull' : d.id === 'brack' && r.boss!.shield ? 'counter' : 'any');
       }
       case 'puzzle': {
-        const k = b.props.find((x) => !s.props.some((q2) => q2.kind === x && q2.on))!;
+        const open = b.props.filter((x) => !s.props.some((q2) => q2.kind === x && q2.on));
+        // (the Mott's trial) the trough before the plate: PINTSIZE is already inside the store, BRAWNSTONE would not get out of it
+        const k = open.includes('trough') ? 'trough' : open[0];
         const pr = s.props.find((q2) => q2.kind === k)!;
+        // the store (the walls round the trough) has one door: in and out go through the point in front of it
+        const door = s.props.find((q2) => q2.kind === 'keyhole'), inStore = (x: number, z: number) => !!door && Math.abs(x - door.x) < 3.7 && z < door.z - 0.4 && z > door.z - 6;
+        const via = (x: number, z: number): InputFrame => { if (door && inStore(p.b.x, p.b.z) !== inStore(x, z)) { const side = inStore(p.b.x, p.b.z) ? -1 : 1; if (Math.abs(p.b.x - door.x) > 0.25) return { held: 0, ...pick(dirTo(door.x, p.b.z)) }; return { held: B.D, ...pick(dirTo(door.x, door.z + side * 1.6)) }; } return { held: B.D, ...pick(dirTo(x, z)) }; };
+        if (k === 'keyhole') { if (p.form !== 'pintsize') { want('pintsize'); return NO_INPUT; } const { d } = dirTo(pr.x, pr.z + 1.0); if (Math.abs(p.b.x - pr.x) > 0.2 || p.b.z > pr.z + 1.3 || p.b.z < pr.z) { if (d > 0.25) return { held: B.D, ...pick(dirTo(pr.x, pr.z + 1.0)) }; } return { held: 0, ...pick(dirTo(pr.x, pr.z - 0.3)) }; }
+        if (k === 'trough') {
+          if (p.form !== 'pintsize') { want('pintsize'); return NO_INPUT; }
+          const { d } = dirTo(pr.x, pr.z + 1.2); if (d > 0.5) return via(pr.x, pr.z + 1.2);
+          faceTo(pr.x, pr.z); if (!free()) return NO_INPUT;
+          if (p.pw.orb > 0) { if (tick - lastPower > 50) { lastPower = tick; press(B.P2, 40); } return NO_INPUT; }
+          holdBit = B.P2; holdF = 190; keep = true; return { held: B.P2, mx: 0, mz: 0 }; // Harvest: the orb is dry
+        }
+        if (k === 'plate' && door && (inStore(p.b.x, p.b.z) || (p.form === 'pintsize' && Math.hypot(pr.x - p.b.x, pr.z - p.b.z) > 2.5))) { if (p.form !== 'pintsize') { want('pintsize'); return NO_INPUT; } return via(pr.x, pr.z); }
         // (puzzles) the rotten hatch: Juno strings the winch lever from the near side (BRAWNSTONE would go through the hatch)
         if (k === 'lever') { if (want('human')) return NO_INPUT; const { mx, mz, d } = dirTo(pr.x - 1.5, pr.z + 7); if (d > 0.6) return { held: B.D, mx, mz }; faceTo(pr.x, pr.z); if (free() && tick - lastPower > 60) { lastPower = tick; press(B.S, 30); } return NO_INPUT; }
         if (k === 'gate') { if (want('brawn')) return NO_INPUT; const { mx, mz, d } = dirTo(pr.x, pr.z + 4); if (d > 0.6) return { held: B.D, mx, mz }; faceTo(pr.x, pr.z); if (free() && tick - lastPower > 90) { lastPower = tick; press(B.P4, 40); } return NO_INPUT; }

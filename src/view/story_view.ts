@@ -3,6 +3,9 @@
 // the hint, the boss bar and the level result. It also fires the music and narrator hooks (HANDOFF.md "Story hooks"):
 //   window.__junoMusic?.cue(name, data)   and   window.dispatchEvent(new CustomEvent('juno:cue', { detail }))
 //   window.__junoNarrator?.(hook, data)   hooks: 'level_intro', 'level_outro', 'region_end'
+import { fireTex } from './env/kilnworks.ts';
+import { visemes } from './visemes.ts';
+import type { Visemes } from './visemes.ts';
 import * as THREE from 'three';
 import type { Sim, SimEvent, Enemy } from '../sim/sim.ts';
 import { CUTS, SPEAKERS, BOSSES } from '../sim/campaign.ts';
@@ -57,10 +60,12 @@ export class StoryView {
     const M = this.mats;
     M.container = pbr('rust', { tile: 1.6, color: '#7c5a48' }); M.containerB = pbr('hull_blue', { tile: 2, color: '#3e566e' });
     M.crate = pbr('planks', { tile: 1, color: '#b49c84', roughFixed: 0.8 }); M.steel = plain('#4b5157', 0.45, 0.75);
-    M.white = pbr('paint_white', { tile: 2.5, color: '#cfcbc3', roughFixed: 0.6, noCol: true, normalScale: 0.5 }); M.orange = plain('#d9672a', 0.6);
+    // (review of the 1-1 clip) the ship's white paint was the brightest thing on the night deck: the bulkhead cut a white edge through
+    // the car-deck fights. Weathered grey-white, rougher
+    M.white = pbr('paint_white', { tile: 2.5, color: '#8f9294', roughFixed: 0.72, noCol: true, normalScale: 0.5 }); M.orange = plain('#d9672a', 0.6);
     M.brick = pbr('brick_red', { tile: 1.25, roughFixed: 0.88 }); M.brickD = pbr('brick_red', { tile: 1.25, color: '#7a6560', roughFixed: 0.9 });
     M.clay = pbr('clay', { tile: 3, color: '#9c857a', roughFixed: 0.92 }); M.concrete = pbr('concrete', { tile: 3, color: '#9c9a96', roughFixed: 0.9 });
-    M.dark = plain('#202427', 0.6, 0.3); M.lamp = glow('#ffd9a8', 0.45); M.green = glow('#39ff88', 2.5); M.ember = glow('#ff6a2a', 0.9);
+    M.dark = plain('#202427', 0.6, 0.3); M.lamp = glow('#ffd9a8', 0.45); M.green = glow('#39ff88', 2.5); M.ember = new THREE.MeshBasicMaterial({ map: fireTex(), color: new THREE.Color('#ffffff').multiplyScalar(1.5) }); // (a firebed, not a flat orange tile)
     M.page = new THREE.MeshBasicMaterial({ color: '#f4efe2', side: THREE.DoubleSide }); M.knot = new THREE.MeshBasicMaterial({ color: new THREE.Color('#b6ff3a').multiplyScalar(2), toneMapped: true });
     // DOM: letterbox, captions, goal, hint, boss bar, memory tint, result card, level title
     this.barTop = div('position:fixed;left:0;right:0;top:0;height:0;background:#000;z-index:30;pointer-events:none');
@@ -217,19 +222,21 @@ export class StoryView {
   /** Juno's lines the voice cast also recorded in a form's voice (tools/vo/direction.json "variants": keep in step) */
   voIndex: Record<string, 1> = Object.fromEntries(Object.entries({ a2: ['brawn'], a3: ['brawn'], d2: ['brawn'], k2: ['brawn'], b2: ['brawn', 'onetwo'], ch1: ['brawn', 'onetwo', 'uturn'], v2: ['brawn', 'onetwo', 'uturn'], s3: ['brawn', 'onetwo', 'uturn'] }).flatMap(([id, fs]) => fs.map((f) => [`${id}.${f}`, 1 as const])));
   voiceBufs = new Map<string, Promise<AudioBuffer | null>>(); voiceSrc: AudioBufferSourceNode | null = null;
-  voiceEnvs = new WeakMap<AudioBuffer, Float32Array>(); voiceEnv: Float32Array | null = null; voiceT0 = 0; jaw = 0;
+  voiceEnvs = new WeakMap<AudioBuffer, Visemes>(); voiceEnv: Visemes | null = null; voiceT0 = 0; jaw = 0; mWide = 0; mLip = 0;
   /** how open the speaker's mouth is right now (0..1), from the playing line */
-  voiceLevel(): number { const c = this.sfx.ctx, e = this.voiceEnv; if (!c || !e) return 0; const i = Math.floor((c.currentTime - this.voiceT0) * 60); return i >= 0 && i < e.length ? e[i] : 0; }
+  voiceLevel(): number { const i = this.voiceFrame(); return i >= 0 ? this.voiceEnv!.jaw[i] : 0; }
+  voiceFrame(): number { const c = this.sfx.ctx, e = this.voiceEnv; if (!c || !e) return -1; const i = Math.floor((c.currentTime - this.voiceT0) * 60); return i >= 0 && i < e.n ? i : -1; }
   viewOf(who: Who): CharView | null { const foe = this.r.boss ?? this.nearFoe(); return who === 'juno' ? this.playerView : who === 'npc' ? this.npc : who === 'ennis' ? this.ennis : who === 'boss' ? (foe ? this.enemyView(foe) : null) : this.sevhV; }
   /** (face rig) every frame: the speaker's jaw follows the line, the brows follow the gesture; a body with no face (a visor,
    *  a wall of brick) pulses its lamp with the words instead */
   stepFaces(dt: number, t: number) {
-    const lv = this.voiceLevel(); this.jaw += (lv - this.jaw) * Math.min(1, dt * (lv > this.jaw ? 34 : 16));
+    const vf = this.voiceFrame(), lv = vf >= 0 ? this.voiceEnv!.jaw[vf] : 0; this.jaw += (lv - this.jaw) * Math.min(1, dt * (lv > this.jaw ? 34 : 16));
+    const kk = Math.min(1, dt * 24); this.mWide += ((vf >= 0 ? this.voiceEnv!.wide[vf] : 0) - this.mWide) * kk; this.mLip += ((vf >= 0 ? this.voiceEnv!.lip[vf] : 0) - this.mLip) * kk;
     for (const w of Object.keys(this.actors) as Who[]) {
       const v = this.viewOf(w); if (!v?.skin) continue;
       if (w !== 'juno') v.skin.u.uTime.value = t; // (the game drives Juno's and the foes' clocks)
       const a = this.actors[w], talk = this.speaking === w ? this.jaw : 0;
-      if (v.skin.hasFace) v.skin.setFace(Math.pow(talk, 0.75) * 0.5, (BROW[a.g] ?? 0) + talk * 0.25 * a.talk, a.g === 'kneel_hurt' || a.g === 'flinch' ? 0.25 : 0);
+      if (v.skin.hasFace) v.skin.setFace(Math.pow(talk, 0.75) * 0.5, (BROW[a.g] ?? 0) + talk * 0.25 * a.talk, a.g === 'kneel_hurt' || a.g === 'flinch' ? 0.25 : 0, this.speaking === w ? this.mWide : 0, this.speaking === w ? this.mLip : 0);
       else if (talk > 0.02 && this.r.cut) { const ch = v.skin.channels.eye !== undefined ? 'eye' : 'window'; v.glow(ch, 0.8 + 2.4 * talk); }
     }
   }
@@ -245,14 +252,9 @@ export class StoryView {
       const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; g.gain.value = 1.15; src.connect(g); g.connect(this.sfx.master);
       const mg = this.sfx.musicG?.gain; if (mg) { const t = c.currentTime; mg.cancelScheduledValues(t); mg.setTargetAtTime(0.14, t, 0.08); mg.setTargetAtTime(0.34, t + buf.duration, 0.4); }
       src.start(); this.voiceSrc = src;
-      // (face rig) the line's loudness, 60 times a second, opens the speaker's jaw (lip movement from the recording itself)
+      // (face rig) mouth shapes from the recording itself, 60 times a second (visemes.ts)
       let env = this.voiceEnvs.get(buf);
-      if (!env) {
-        const d = buf.getChannelData(0), n = Math.ceil(buf.duration * 60), w = buf.sampleRate / 60; env = new Float32Array(n);
-        for (let i = 0; i < n; i++) { let q = 0; const a0 = Math.floor(i * w), a1 = Math.min(d.length, Math.floor((i + 1) * w)); for (let k = a0; k < a1; k += 2) q += d[k] * d[k]; env[i] = Math.sqrt(q / Math.max(1, (a1 - a0) / 2)); }
-        const sorted = Float32Array.from(env).sort(), top = sorted[Math.floor(n * 0.92)] || 1e-3; for (let i = 0; i < n; i++) env[i] = Math.min(1, env[i] / top);
-        this.voiceEnvs.set(buf, env);
-      }
+      if (!env) { env = visemes(buf.getChannelData(0), buf.sampleRate); this.voiceEnvs.set(buf, env); }
       this.voiceEnv = env; this.voiceT0 = c.currentTime;
     });
   }
@@ -372,8 +374,13 @@ export class StoryView {
     this.lightCore = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color('#bfe6ff').multiplyScalar(6), toneMapped: true }));
     this.lightL = new THREE.PointLight('#9fd8ff', 0, 60, 1.4);
     const halo = new THREE.Mesh(new THREE.SphereGeometry(4, 40, 28), new THREE.MeshBasicMaterial({ color: '#6fb8ff', transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
-    this.lightHalo = halo; this.light.add(this.lightCore, this.lightL, halo); this.light.visible = false; this.root.add(this.light);
+    this.lightHalo = halo; this.light.add(this.lightCore, this.lightL, halo); this.lightCore.visible = halo.visible = false; this.root.add(this.light); // (the lamp stays in the scene at 0: hiding a light rebuilds every material, a hitch as the shot starts)
+    this.root.add(this.keyL);
   }
+  /** (review of the 1-2 and 1-3 clips: faces in close-ups were dark shapes against lit walls) a film key for the acted
+   *  shots: a soft warm lamp beside the lens on the subject's face, as bright at any distance. Always in the scene at 0
+   *  so no material is rebuilt when a cutscene starts */
+  keyL = new THREE.PointLight('#ffe6cc', 0, 0, 2); keyK = 0;
   stepLight(dt: number) {
     const r = this.r, c = r.cut;
     const on = !!c && c.id === 'cold_open' && r.shot === 1;
@@ -385,11 +392,11 @@ export class StoryView {
       // second. It shrinks to a hard point as it comes in and the lamp stays under what the deck can take; the impact flash is short
       const near = Math.max(0, (k - 0.6) / 0.4);
       this.lightCore.scale.setScalar(1 - 0.8 * near); this.lightHalo.scale.setScalar(1 - 0.7 * near); (this.lightHalo.material as THREE.MeshBasicMaterial).opacity = 0.2 * (1 - 0.75 * near);
-      this.light.visible = true; this.lightL.intensity = 400 + 500 * e;
+      this.lightCore.visible = this.lightHalo.visible = true; this.lightL.intensity = 400 + 500 * e;
       this.fx.spark(this.light.position.x, this.light.position.y, this.light.position.z, 8, '#bfe6ff', 3, { size: 0.25, life: 1.4 });
       this.lightOn = true;
     } else if (this.lightOn) {
-      this.lightOn = false; this.light.visible = false;
+      this.lightOn = false; this.lightCore.visible = this.lightHalo.visible = false; this.lightL.intensity = 0;
       // the impact: a flash ring on the deck, spray and sparks where Ennis lands
       const x = 3, z = 1.6; this.fx.ring(x, 0.05, z, 0.3, 6, '#bfe6ff', 0.6, true); this.fx.spark(x, 0.6, z, 60, '#bfe6ff', 10, { up: 5, size: 0.05, life: 0.9 }); this.fx.spark(x, 0.2, z, 50, '#e8f4ff', 6, { up: 3, size: 0.03, life: 1.2, g: 6 });
       (this.sfx as any).thunder?.(40, 1.2);
@@ -421,7 +428,7 @@ export class StoryView {
       this.npc.root.rotation.y = Math.atan2(player.x - this.npc.root.position.x, player.z - this.npc.root.position.z);
       this.poseNpc(this.npc, 'npc', this.npcForm, t, player);
       this.npc.flash(0.04 + 0.02 * Math.sin(t * 2), '#9dffc8');
-      for (const ch of Object.keys(MODELS[this.npcKey]?.channels ?? {})) this.npc.glow(ch, 0.9 + 0.2 * Math.sin(t * 1.3));
+      for (const ch of Object.keys(MODELS[this.npcKey]?.channels ?? {})) this.npc.glow(ch, (ch === 'orb' ? 0.35 : 0.9) + 0.2 * Math.sin(t * 1.3)); // (f1 clip: Pim was a white ball: her orb at full glow in a close-up)
     }
     if (this.ennis) {
       this.poseNpc(this.ennis, 'ennis', 'airmail', t, player);
@@ -449,7 +456,7 @@ export class StoryView {
     // letterbox
     this.letter += ((r.cut ? 1 : 0) - this.letter) * Math.min(1, dt * 4);
     this.barTop.style.height = this.barBot.style.height = `${this.letter * 11}vh`;
-    if (!r.cut) return false;
+    if (!r.cut) { if (this.keyK > 0) { this.keyK = Math.max(0, this.keyK - dt * 5); this.keyL.intensity *= 0.8; if (this.keyK === 0) this.keyL.intensity = 0; } return false; }
     const sh: Shot = r.cut.shots[Math.max(0, r.shot)]; if (!sh) return false;
     const k = Math.min(1, r.shotF / sh.f), e = k * k * (3 - 2 * k);
     const a = new THREE.Vector3(...sh.from).lerp(new THREE.Vector3(...sh.to), e);
@@ -473,6 +480,12 @@ export class StoryView {
       pos = new THREE.Vector3((a.x * Math.cos(yaw) + a.z * Math.sin(yaw)) * s, a.y * s, (-a.x * Math.sin(yaw) + a.z * Math.cos(yaw)) * s).add(player);
       look = this.lookAt(sh.look, player);
     } else { pos = a; look = this.lookAt(sh.look, player); }
+    // the key stands by the subject like a lamp on a set (1.6 m towards the lens, to one side and above, at the subject's scale):
+    // beside the lens it burned out the shoulder the shot looks over
+    { const staged = !!(sh.mode && sh.who), tgt = sh.mode === 'cu' && sh.who ? (this.head(sh.who) ?? look) : this.lookAt(sh.look, player, new THREE.Vector3()), sc = Math.max(0.06, (sh.who && sh.mode === 'cu' ? this.heightOf(sh.who) : 1.7) / 1.7);
+      this.keyK += ((staged ? 1 : 0) - this.keyK) * Math.min(1, dt * 5);
+      if (staged) { const fw = this.tv.copy(tgt).sub(pos); fw.y = 0; fw.normalize(); this.keyL.position.set(tgt.x - fw.x * 1.6 * sc - fw.z * 1.2 * sc, tgt.y + 0.9 * sc, tgt.z - fw.z * 1.6 * sc + fw.x * 1.2 * sc); }
+      this.keyL.intensity = this.keyK * 1.1 * 5.0 * sc * sc; }
     if (this.camPos.lengthSq() === 0 || r.shotF < 2 || SNAP) { this.camPos.copy(pos); this.camLook.copy(look); }
     this.camPos.lerp(pos, Math.min(1, dt * 6)); this.camLook.lerp(look, Math.min(1, dt * 6));
     camera.position.copy(this.camPos); camera.lookAt(this.camLook);

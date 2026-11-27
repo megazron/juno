@@ -1,5 +1,5 @@
-# Adapted from the owner's capture tool for his other game (same method, this game's hook).
-# Records the game as a player sees and hears it: the owner's Windows Chrome on the real GPU, driven over the DevTools
+# Adapted from my capture tool for my other game (same method, this game's hook).
+# Records the game as a player sees and hears it: my Windows Chrome on the real GPU, driven over the DevTools
 # protocol. Pictures come from the DevTools screencast (the page as composited, subtitles and HUD included), sound from
 # the game's own master bus through a MediaRecorder, both stamped on the same clock; --join lays them together as MP4.
 # Stdlib only, so it runs on the Windows Python.

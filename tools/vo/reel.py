@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Listening files for the owner (not game assets):
+"""Listening files for me (not game assets):
   ab    : OLD (the first Kokoro pass) then NEW (the cast) for region-1 lines, each with a title card -> MP4
   reel  : the voice cast reel: every character and every form saying a line, with a card naming it -> MP4
   ~/bin/heavy ~/bs-voice/.venv-tts2/bin/python tools/vo/reel.py ab|reel OUT.mp4

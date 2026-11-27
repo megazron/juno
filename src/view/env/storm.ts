@@ -20,18 +20,21 @@ export function storm(ctx: Ctx, o: { sun: THREE.DirectionalLight; rim: THREE.Dir
   const fogCol = new THREE.Color().setRGB(0.012, 0.016, 0.024, THREE.LinearSRGBColorSpace);
   sc.background = fogCol.clone(); sc.fog = new THREE.Fog(fogCol.clone(), 18, brk ? 230 : ship ? 150 : 130);
   sc.environmentIntensity = 0.12;
-  const cloud = cloudDome(brk ? [0.34, 0.1, 0.05] : ship ? [0.05, 0.035, 0.02] : [0.09, 0.05, 0.02]); ctx.add(cloud.mesh);
+  const cloud = cloudDome(brk ? [0.1, 0.105, 0.14] : ship ? [0.05, 0.035, 0.02] : [0.09, 0.05, 0.02]); ctx.add(cloud.mesh);
   // the moon behind the cloud: a cold, low key light; the hemisphere is the city's sodium glow under the cloud
   o.sun.color.set('#8fa6c8'); o.sun.intensity = 0.55;
   o.rim.color.set('#6f8fbf'); o.rim.intensity = 0.7;
   o.hemi.color.set('#24324a'); o.hemi.groundColor.set('#1a1512'); o.hemi.intensity = 0.55;
-  if (brk) { o.sun.color.set('#9a8fa8'); o.sun.intensity = 0.7; o.hemi.color.set('#2c2c44'); o.hemi.groundColor.set('#2a1612'); o.hemi.intensity = 0.62; }
+  // (review of the 1-3 clip) the red band under the cloud turned the whole level pink, a sunset more than a storm breaking.
+  // Now the hour before dawn: a cold steel-grey band low under the cloud, a bluer key, no red in the bounce
+  if (brk) { o.sun.color.set('#8fa2c4'); o.sun.intensity = 0.75; o.hemi.color.set('#2a3348'); o.hemi.groundColor.set('#17181b'); o.hemi.intensity = 0.62; }
   const base = { sun: o.sun.intensity, rim: o.rim.intensity, hemi: o.hemi.intensity };
 
   // ---- the ship's lights: deck lamps on the bulwarks (pools of warm light), a searchlight, side and mast lights
-  const lampM = glow(brk ? '#dfe8ff' : '#ffcf8a', 4), redM = glow('#ff3a2a', 5), greenM = glow('#3aff6a', 5), whiteM = glow('#f4f0e6', 6);
+  const lampM = glow(brk ? '#dfe8ff' : '#ffcf8a', ship ? 4 : 2.2), redM = glow('#ff3a2a', 5), greenM = glow('#3aff6a', 5), whiteM = glow('#f4f0e6', 6);
   const bulb = new THREE.SphereGeometry(0.11, 10, 8), cage = new THREE.MeshStandardMaterial({ color: '#202427', roughness: 0.5, metalness: 0.6 });
   const lamps: THREE.PointLight[] = [];
+  const LAMP = 17; // (review of the 1-2 clip: the yard's work lamps burned white patches into the brick at 26)
   const posts: [number, number, number][] = [];
   if (ship) { for (const s of [-1, 1]) for (const z of [-14, -4, 6, 16]) posts.push([s * 18.2, 2.3, z]); for (const x of [-9, 9]) posts.push([x, 2.1, 18.5]); }
   // the yard: work lamps on tall poles round the walls (their poles are drawn here; the ship's hang on its bulwarks)
@@ -43,13 +46,14 @@ export function storm(ctx: Ctx, o: { sun: THREE.DirectionalLight; rim: THREE.Dir
   for (const [x, y, z] of posts) {
     const m = new THREE.Mesh(bulb, lampM); m.position.set(x, y, z); ctx.add(m);
     const c = new THREE.Mesh(cylGeo(0.14, 0.18, 0.28, 10), cage); c.position.set(x, y + 0.18, z); ctx.add(c);
-    if (rich || lamps.length < 4) { const L = new THREE.PointLight(brk ? '#cfdcff' : '#ffc27a', ship ? 9 : 26, ship ? 13 : 22, 1.6); L.position.set(x * 0.97, y - 0.1, z); ctx.add(L); lamps.push(L); }
+    if (rich || lamps.length < 4) { const L = new THREE.PointLight(brk ? '#cfdcff' : '#ffc27a', ship ? 9 : LAMP, ship ? 13 : 22, 1.6); L.position.set(x * 0.97, y - 0.1, z); ctx.add(L); lamps.push(L); }
   }
   // navigation lights: red to port, green to starboard on the bridge wings, a white masthead light
   if (ship) for (const [m, x] of [[redM, -12.8], [greenM, 12.8]] as const) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), m); s.position.set(x, 9.9, -36.2); ctx.add(s); const L = new THREE.PointLight(m === redM ? '#ff3a2a' : '#3aff6a', 6, 10, 1.8); L.position.set(x, 9.6, -35.6); ctx.add(L); }
   if (ship) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), whiteM); s.position.set(0, 18.3, -38); ctx.add(s); }
   // the searchlight on the bridge: a slow sweep across the deck through the rain (a visible cone and a spot light)
-  const search = new THREE.SpotLight('#e8eef8', 260, 70, 0.16, 0.5, 1.4); search.position.set(ship ? 4 : -26, ship ? 11.2 : 19, ship ? -35.4 : -30); const sAim = ship ? [0, -35] : [0, 0]; ctx.add(search); ctx.add(search.target);
+  // (review of the 1-1 clip: the beam burned a hard white patch into the water and the deck at 260)
+  const search = new THREE.SpotLight('#e8eef8', 110, 70, 0.16, 0.6, 1.4); search.position.set(ship ? 4 : -26, ship ? 11.2 : 19, ship ? -35.4 : -30); const sAim = ship ? [0, -35] : [0, 0]; ctx.add(search); ctx.add(search.target);
   search.castShadow = false;
   const beamG = new THREE.ConeGeometry(2.6, 40, 24, 1, true); beamG.translate(0, -20, 0); beamG.rotateX(-Math.PI / 2);
   const beamM = new THREE.ShaderMaterial({
@@ -155,7 +159,7 @@ export function storm(ctx: Ctx, o: { sun: THREE.DirectionalLight; rim: THREE.Dir
     boltT -= dt; boltM.opacity = boltT > 0 ? Math.min(1, boltT * 6) * (0.6 + 0.4 * Math.sin(boltT * 90)) : 0;
     rm.opacity = 0.42 + S.flash * 0.5;
     // the deck lamps flicker in the wet now and then
-    for (const [i, L] of lamps.entries()) L.intensity = (ship ? 9 : 26) * (0.92 + 0.08 * Math.sin(t * 13 + i * 2.1)) * (Math.sin(t * 0.9 + i) > 0.985 ? 0.4 : 1);
+    for (const [i, L] of lamps.entries()) L.intensity = (ship ? 9 : LAMP) * (0.92 + 0.08 * Math.sin(t * 13 + i * 2.1)) * (Math.sin(t * 0.9 + i) > 0.985 ? 0.4 : 1);
     void t0;
   });
   return S;

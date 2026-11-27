@@ -1,7 +1,7 @@
 // Authored animation for U-TURN, HANGTIME and AIRMAIL (modelled, not playable yet). Clips are key-pose tracks in
 // degrees on the shared joints plus the models' extra bones (head braids, tail chain). When these forms get frame
 // data, the strike frames here line up with their startup frames.
-// (step 4) All three are upright people now (owner: only sapient species), so every clip is a biped performance:
+// (step 4) All three are upright people now (my rule: only sapient species), so every clip is a biped performance:
 // X- swings a limb forward, a shin's X+ bends the knee, chest X+ leans forward, armL Z+ lifts the left arm out.
 import type { JointName, V3 } from './rigs.ts';
 import type { Pose } from './poses.ts';

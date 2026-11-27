@@ -1,5 +1,5 @@
 """CMU motion capture: ASF skeleton + AMC motion -> per-bone world rotations and joint positions (metres).
-I ported this from my Beyond Sagittarius tools/chars/amc.py (same owner). Rest pose of a CMU skeleton: Y up, the actor
+I ported this from my Beyond Sagittarius tools/chars/amc.py. Rest pose of a CMU skeleton: Y up, the actor
 faces +Z, its left is +X (the same axes as the JUNO rigs), arms straight out to the sides."""
 import re
 import numpy as np

@@ -8,14 +8,14 @@ def both(fn):
 
 
 # ====================================================================== JUNO: an 11-year-old boy (step 3 redesign)
-# Owner: "the main character looks basic". The step-3 look is a dark, high-contrast manhwa style (my own design):
+# The main character looked basic to me. The step-3 look is a dark, high-contrast manhwa style (my own design):
 # a sharp silhouette from spiky ink hair, a high angular collar and a long split jacket tail; layered dark clothes;
-# one signature colour, the Spindle's acid green (owner: green and black theme), in the jacket piping and his eyes (glow channels 3, 4).
+# one signature colour, the Spindle's acid green (the game's green and black theme), in the jacket piping and his eyes (glow channels 3, 4).
 def human():
     m = Model('human'); J = m.J
     SKIN, SKIN2, HAIR, HAIR2 = '#8a5a3c', '#6e432b', '#0b0d0c', '#17382a'
     COAT, COAT2, INNER, PANTS, SHOE, SOLE, INK, CYAN = '#2d3431', '#1c221f', '#1a4430', '#232826', '#2a2f2d', '#4f5652', '#050706', '#39ff88'
-    # (step 4) owner: the shoes and piping glowed too much (he read as green outlines on a black shape): the piping
+    # (step 4) the shoes and piping glowed too much (he read as green outlines on a black shape): the piping
     # glows at a third of its old strength, the soles are dark, and only a thin side flash on each shoe glows at all
     PIPE = dict(ch=3, gs=0.32)
     hd = J['head'] + V((0, 0.115, 0.012))
@@ -93,7 +93,7 @@ def human():
         m.add(m.sphere(hn + V((sx * -0.01, -0.03, 0.04)), 0.017, 8, 6, scale=(1, 1.4, 1)), SKIN2, 'hand' + s, pat='skin')
     both(arm)
     # the Spindle: a clay whorl threaded on a braided cord round the left wrist, its axis ALONG the forearm like a bead on a
-    # thread (not a flat disc facing out: owner, no dial or watch-face shapes); thread wound in grooves round its waist glows
+    # thread (not a flat disc facing out: I keep dial and watch-face shapes out); thread wound in grooves round its waist glows
     # green (channel 2), the cord's knot glows (channel 1)
     w = J['foreL'] + V((0.05, -0.15, 0.0))
     m.add(m.lathe([(0.0, -0.045), (0.022, -0.045), (0.045, -0.012), (0.05, 0.0), (0.045, 0.012), (0.022, 0.045), (0.0, 0.045)], 16), '#7a3a2a', 'foreL', pat='crackle', pv=1.0)

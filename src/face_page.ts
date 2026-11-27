@@ -1,6 +1,6 @@
 // The face check: one character's head, close, so the face rig (lids, brows, jaw: src/view/skin.ts) can be looked at.
 //   face.html?m=human            the head, blinking and talking by itself
-//   window.__face.show(name) / .set(jaw, brow, lids) / .yaw(deg)   (tools/face_shots.mjs drives these for the sheets)
+//   window.__face.show(name) / .set(jaw, brow, lids, wide, lip) / .yaw(deg)   (tools/face_shots.mjs drives these for the sheets)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RIGS } from './anim/rigs.ts';
@@ -11,6 +11,8 @@ import { loadModel } from './view/skin.ts';
 import { MODELS } from './view/models.ts';
 import { FACES } from './view/faces.gen.ts';
 import type { FormId } from './sim/moves.ts';
+import { visemes } from './view/visemes.ts';
+import type { Visemes } from './view/visemes.ts';
 
 const Q = new URLSearchParams(location.search);
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -22,7 +24,19 @@ const key = new THREE.DirectionalLight('#fff1dc', 2.4); key.position.set(1.5, 2.
 const rim = new THREE.DirectionalLight('#9dffc8', 1.2); rim.position.set(-2, 1.5, -2); scene.add(rim);
 const camera = new THREE.PerspectiveCamera(24, 1, 0.02, 50);
 const PERSON_RIG: Record<string, Rig> = { hakka: RIGS.brawn, ixa: RIGS.onetwo, oreth: RIGS.uturn, ennis: RIGS.airmail, sevh: ENEMY_RIGS.varnisher, corr: ENEMY_RIGS.varnisher, varnisher: ENEMY_RIGS.varnisher, alpha: ENEMY_RIGS.hound, hound: ENEMY_RIGS.hound, brack: ENEMY_RIGS.shell, shell: ENEMY_RIGS.shell };
-let view: CharView | null = null, name = '', auto = true, yawDeg = 18; const face = { jaw: 0, brow: 0, lids: 0 };
+// `&vo=k2,o1` each head of the cycle speaks a recorded line (public/audio/vo/<id>.mp3), its mouth shaped by visemes.ts
+const voList = (Q.get('vo') || '').split(',').filter(Boolean), HOLD = voList.length ? 8000 : 6000;
+let actx: AudioContext | null = null, tap: MediaStreamAudioDestinationNode | null = null, spoken: Visemes | null = null, spokenT0 = 0;
+async function speak(id?: string) {
+  spoken = null; if (!id) return;
+  try {
+    if (!actx) { actx = new AudioContext(); tap = actx.createMediaStreamDestination(); }
+    const buf = await actx.decodeAudioData(await (await fetch(`./audio/vo/${id}.mp3`)).arrayBuffer());
+    const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination); src.connect(tap!); src.start(actx.currentTime + 0.6);
+    spoken = visemes(buf.getChannelData(0), buf.sampleRate); spokenT0 = actx.currentTime + 0.6;
+  } catch { spoken = null; }
+}
+let view: CharView | null = null, name = '', auto = true, yawDeg = 18; const face = { jaw: 0, brow: 0, lids: 0, wide: 0, lip: 0 };
 async function show(n: string) {
   if (view) { scene.remove(view.root); view = null; }
   const d = MODELS[n]; const g = await loadModel(d.file);
@@ -42,8 +56,11 @@ addEventListener('resize', resize); resize();
 function render(t: number) {
   if (view?.skin) {
     const k = view.skin;
-    if (auto) { const s = t / 1000; k.u.uTime.value = s; const w = Math.max(0, Math.sin(s * 9.1) * 0.5 + 0.5) * (Math.sin(s * 1.3) > -0.3 ? 1 : 0); k.setFace(w * 0.5, Math.sin(s * 0.7), 0); }
-    else { k.u.uTime.value = 0; (k.u.uFaceR.value as THREE.Vector4).z = 0; k.setFace(face.jaw, face.brow, face.lids); }
+    const vi = spoken && actx ? Math.floor((actx.currentTime - spokenT0) * 60) : -1;
+    if (spoken && vi >= 0 && vi < spoken.n) { k.u.uTime.value = t / 1000; k.setFace(Math.pow(spoken.jaw[vi], 0.75) * 0.5, 0.15 + spoken.jaw[vi] * 0.2, 0, spoken.wide[vi], spoken.lip[vi]); }
+    else if (voList.length) { k.u.uTime.value = t / 1000; k.setFace(0, 0, 0); }
+    else if (auto) { const s = t / 1000; k.u.uTime.value = s; const w = Math.max(0, Math.sin(s * 9.1) * 0.5 + 0.5) * (Math.sin(s * 1.3) > -0.3 ? 1 : 0); k.setFace(w * 0.5, Math.sin(s * 0.7), 0); }
+    else { k.u.uTime.value = 0; (k.u.uFaceR.value as THREE.Vector4).z = 0; k.setFace(face.jaw, face.brow, face.lids, face.wide, face.lip); }
     for (const ch of Object.keys(k.channels)) k.glow(ch, 1);
   }
   frame(); renderer.render(scene, camera);
@@ -52,14 +69,15 @@ renderer.setAnimationLoop(render);
 (window as any).__face = {
   ready: false, names: Object.keys(MODELS).filter((n) => n !== 'statue' && n !== 'kite'),
   show: async (n: string) => { const r = await show(n); render(0); return r; },
-  set: (jaw: number, brow: number, lids: number) => { auto = false; face.jaw = jaw; face.brow = brow; face.lids = lids; render(0); },
+  set: (jaw: number, brow: number, lids: number, wide = 0, lip = 0) => { auto = false; face.jaw = jaw; face.brow = brow; face.lids = lids; face.wide = wide; face.lip = lip; render(0); },
   yaw: (d: number) => { yawDeg = d; render(0); },
 };
 // (recordings) `?cycle=human,ennis,oreth` shows each head for 6 s; tools/gpu_capture.py wants a __juno with ready and audioTap
 const cyc = (Q.get('cycle') || '').split(',').filter((n) => MODELS[n]);
-(window as any).__juno = { ready: true, artReady: false, audioTap: () => null, faceDone: false };
+(window as any).__juno = { ready: true, artReady: false, audioTap: () => tap?.stream ?? null, faceDone: false };
 show(cyc[0] || Q.get('m') || 'human').then(async () => {
   (window as any).__face.ready = true; (window as any).__juno.artReady = true;
-  for (let i = 1; i < cyc.length; i++) { await new Promise((r) => setTimeout(r, 6000)); await show(cyc[i]); }
-  if (cyc.length) { await new Promise((r) => setTimeout(r, 6000)); (window as any).__juno.faceDone = true; }
+  void speak(voList[0]);
+  for (let i = 1; i < cyc.length; i++) { await new Promise((r) => setTimeout(r, HOLD)); await show(cyc[i]); void speak(voList[i]); }
+  if (cyc.length) { await new Promise((r) => setTimeout(r, HOLD)); (window as any).__juno.faceDone = true; }
 });

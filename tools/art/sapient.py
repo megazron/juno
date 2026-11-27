@@ -1,5 +1,5 @@
-# (step 4) The six slice forms as PEOPLE of sapient civilisations (owner, 2026-11-25: "the transformations shouldn't be
-# wild creatures, they should be intelligent species"; "it should be" a dark, serious manhwa style, style only).
+# (step 4) The six slice forms as PEOPLE of sapient civilisations (my rule since 2026-11-25: the transformations are
+# not wild creatures, they are intelligent species; a dark, serious manhwa style, style only).
 # Every form here has a face that thinks (eyes, brow, a mouth or its equivalent), hands, the posture of a person and
 # the marks of its culture; hard angular armour or carapace, detailed surfaces (shader patterns 16-21), green energy
 # on black. All shapes are mine, made from code. Rig space: X = the character's left, Y up, Z forward.

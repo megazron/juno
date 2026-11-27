@@ -63,7 +63,7 @@ export class Hud {
   say(text: string, color = '#f1e9da', secs = 0.8) { this.banner.textContent = text; this.banner.style.color = color; this.bannerT = secs; this.banner.style.opacity = '1'; this.banner.style.transform = 'translate(-50%,0) scale(1.25)'; }
   stick(name: string, color: string) { this.sticker.textContent = name + '!'; this.sticker.style.setProperty('--c', color); this.stickerT = 1.1; this.sticker.style.opacity = '1'; this.sticker.style.transform = `translate(-50%,0) rotate(${(Math.random() * 8 - 4).toFixed(1)}deg) scale(1.3)`; }
   /** the impact frame: a warm burst centred on the hit (not a full-screen white), held `frames`, then faded over 6 f.
-   *  Peak strength is kept low (owner note: the Phase 0 flash was too strong); "Reduce flashing" turns it off. */
+   *  Peak strength is kept low (the Phase 0 flash was too strong); "Reduce flashing" turns it off. */
   flashPeak = 0; flashHold = 0;
   impact(kind: 'invert' | 'white', frames: number, sx = innerWidth / 2, sy = innerHeight / 2) {
     this.flash.className = 'impact ' + kind;

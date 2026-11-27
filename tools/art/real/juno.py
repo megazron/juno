@@ -1,5 +1,5 @@
-"""(step 5) Human Juno, rebuilt on a real body: a serious teenage hero (DESIGN.md section 12, re-read for the owner's
-step-5 note "serious, not childish"). Original outfit: a charcoal technical jacket with a high angular collar, hard
+"""(step 5) Human Juno, rebuilt on a real body: a serious teenage hero (DESIGN.md section 12, re-read for my
+step-5 note: serious, not childish). Original outfit: a charcoal technical jacket with a high angular collar, hard
 shoulder panels and a long split tail, green piping; a dark green-black knit hoodie under it; tapered trousers; dark
 ankle boots (MakeHuman CC0 asset by MRT, recoloured); fingerless leather gloves with knuckle plates; spiky black hair in
 sharp clumps with a faint green sheen; the Spindle: a clay bead on a braided cord round the left wrist, its axis along the

@@ -2,6 +2,7 @@
 // node (tools/feel_test.ts) alike. The view reads state and the `events` list after each step.
 import { MOVE_FP, STATE_FP } from './reach.gen.ts';
 import { MOVES, STARTERS, STATS, HITSTOP, HITSTUN, FORM_NAME, FORMS, moveTotal, perForm } from './moves.ts';
+import { FORM_DEFS } from './formdefs.ts';
 import type { FormId, Move, Hit, HitKind } from './moves.ts';
 import { power0, status0, keepAim, buildYard, tryPower, powerFrame, powerDrive, updatePowers, enemyStatus, applyStatus, shatterBonus, updateSwing, flyAir, dropCarry, slotOf, startSwing } from './powers.ts';
 import type { PowerState, EStatus, Shot, Zone, Tether, Prop, Anchor, Water, Echo } from './powers.ts';
@@ -20,7 +21,9 @@ export const AIR_ATTACK_G = 0.35; // gravity scale while an air attack runs (the
 /** S is power 1 (the old Special button); P2..P4 are the other three powers; T4..T6 pull U-TURN, HANGTIME, AIRMAIL */
 export const B = { L: 1, H: 2, S: 4, J: 8, D: 16, G: 32, LOCK: 64, T1: 128, T2: 256, T3: 512, T0: 1024, SUP: 2048, P2: 4096, P3: 8192, P4: 16384, T4: 32768, T5: 65536, T6: 131072, T7: 262144 } as const;
 export const POWER_BITS = [B.S, B.P2, B.P3, B.P4];
-export const FORM_KEY: [number, FormId][] = [[B.T1, 'brawn'], [B.T2, 'onetwo'], [B.T3, 'rush'], [B.T4, 'uturn'], [B.T5, 'hangtime'], [B.T6, 'airmail'], [B.T7, 'pintsize'], [B.T0, 'human']];
+/** the form each number key calls, in key order, Juno (0) last (the keys: formdefs.ts) */
+const T_BITS = [B.T0, B.T1, B.T2, B.T3, B.T4, B.T5, B.T6, B.T7];
+export const FORM_KEY: [number, FormId][] = FORMS.filter((f) => FORM_DEFS[f].key > 0).sort((a, b) => FORM_DEFS[a].key - FORM_DEFS[b].key).map((f): [number, FormId] => [T_BITS[FORM_DEFS[f].key], f]).concat([[B.T0, 'human']]);
 
 export interface InputFrame { mx: number; mz: number; held: number }
 export const NO_INPUT: InputFrame = { mx: 0, mz: 0, held: 0 };

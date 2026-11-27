@@ -33,7 +33,11 @@ export function kilnworks(ctx: Ctx): World {
   const iron = plain('#2f2c2a', 0.5, 0.7);
   const saggarMat = plain('#b77d5c', 0.92);
   const puddle = plain('#2e2a26', 0.05, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, envMapIntensity: 1.3, transparent: true, alphaMap: blobAlpha(), depthWrite: false });
-  const fire = glow('#ff7b2e', 5.0), ember = glow('#ff9a40', 2.4);
+  // (review of the 1-2 and 1-3 clips) the kiln mouths and fireboxes were flat orange rectangles at 5x, each a blown-out
+  // patch with a wide bloom. Now a firebed: white-hot only in a low band of coals, flames thinning to dark brick red at
+  // the arch, soot at the edges; at night the peak is lower still (the eye is adapted to the dark)
+  const fire = new THREE.MeshBasicMaterial({ map: fireTex(), color: new THREE.Color('#ffffff').multiplyScalar(ctx.storm ? 1.7 : 2.6) });
+  const ember = glow('#ff9a40', ctx.storm ? 1.5 : 2.4);
 
   const near = new Batch(), far = new Batch();
   const win: Windows = { dark: [], lit: [] };
@@ -201,7 +205,7 @@ export function kilnworks(ctx: Ctx): World {
     const a = Math.atan2(-kx, -kz), mx = kx + Math.sin(a) * 5.45, mz = kz + Math.cos(a) * 5.45;
     near.box(brick, 2.6, 2.9, 0.7, mx, 1.45, mz, a);
     const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), fire); mouth.position.set(mx + Math.sin(a) * 0.36, 0.95, mz + Math.cos(a) * 0.36); mouth.rotation.y = a; ctx.add(mouth);
-    if (i < 2) { const l = new THREE.PointLight('#ff8433', 40, 0, 2); l.position.set(mx + Math.sin(a) * 2.5, 1.4, mz + Math.cos(a) * 2.5); ctx.add(l); lights.push({ l, base: 40, ph: i * 3.1 }); }
+    if (i < 2) { const kb = ctx.storm ? 22 : 40, l = new THREE.PointLight('#ff8433', kb, 0, 2); l.position.set(mx + Math.sin(a) * 2.5, 1.4, mz + Math.cos(a) * 2.5); ctx.add(l); lights.push({ l, base: kb, ph: i * 3.1 }); }
     plumes.push({ x: kx, y: 13.9, z: kz, size: 3.2, rise: 1.6, life: 10 });
   });
 
@@ -239,4 +243,21 @@ export function kilnworks(ctx: Ctx): World {
       for (const f of lights) f.l.intensity = f.base * (0.85 + 0.1 * Math.sin(ctx.t * 7.3 + f.ph) + 0.06 * Math.sin(ctx.t * 17.1 + f.ph * 2));
     },
   };
+}
+
+/** a firebed seen through a kiln mouth: coals at the bottom, flame tongues, a dark arch */
+export function fireTex() {
+  const W = 128, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!;
+  g.fillStyle = '#120503'; g.fillRect(0, 0, W, H);
+  const body = g.createLinearGradient(0, H, 0, 0);
+  body.addColorStop(0, '#ffb24a'); body.addColorStop(0.16, '#ff7a1e'); body.addColorStop(0.45, '#b8330c'); body.addColorStop(0.8, '#3a0d05'); body.addColorStop(1, '#120503');
+  g.fillStyle = body; g.fillRect(0, 0, W, H);
+  let r = 7; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+  // flame tongues
+  for (let i = 0; i < 22; i++) { const x = rnd() * W, w = 5 + rnd() * 12, h = 30 + rnd() * 70; const t = g.createLinearGradient(0, H, 0, H - h); t.addColorStop(0, 'rgba(255,214,130,0.75)'); t.addColorStop(0.5, 'rgba(255,120,30,0.35)'); t.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = t; g.beginPath(); g.moveTo(x - w, H); g.quadraticCurveTo(x - w * 0.4, H - h * 0.6, x + (rnd() - 0.5) * 10, H - h); g.quadraticCurveTo(x + w * 0.4, H - h * 0.6, x + w, H); g.fill(); }
+  // coals: dark lumps with bright cracks along the bottom
+  for (let i = 0; i < 60; i++) { const x = rnd() * W, y = H - rnd() * 22, q = 2 + rnd() * 5; g.fillStyle = rnd() < 0.55 ? 'rgba(40,10,4,0.8)' : 'rgba(255,236,190,0.9)'; g.beginPath(); g.ellipse(x, y, q, q * 0.6, 0, 0, 6.3); g.fill(); }
+  // soot round the opening
+  const v = g.createRadialGradient(W / 2, H * 0.62, W * 0.2, W / 2, H * 0.62, W * 0.72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.85)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }

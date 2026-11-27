@@ -2,7 +2,7 @@
 // U-TURN, HANGTIME, AIRMAIL. Same joint set as the playable forms, so the same view code poses them. The parts are
 // the rough body volumes (the sizes the meshes are built around), used as the probe body once the forms join the sim.
 // Rest pose faces +Z, its left is +X (as rigs.ts).
-// (step 4) Owner rule: every form is a PERSON of a sapient species. The step-2 beetle, worm and kite bodies are gone;
+// (step 4) My rule: every form is a PERSON of a sapient species. The step-2 beetle, worm and kite bodies are gone;
 // all three are now upright people with faces and hands, so their joints follow the playable bipeds.
 import type { Rig, Part, JointName, V3 } from './rigs.ts';
 

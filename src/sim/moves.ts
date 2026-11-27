@@ -3,8 +3,8 @@
 // Each hit fires inside the active frames, once per target.
 
 // (forms as data) ids, names and the simple per-form facts live in formdefs.ts; these are built from it
-import { FORM_DEFS, FORMS, perForm } from './formdefs.ts';
-import type { FormId } from './formdefs.ts';
+import { FORM_DEFS, FORMS, perForm, starterOf } from './formdefs.ts';
+import type { FormId, Starter, FormStats } from './formdefs.ts';
 export { FORMS, perForm };
 export type { FormId };
 export const FORM_NAME: Record<FormId, string> = perForm((f) => FORM_DEFS[f].name);
@@ -281,31 +281,11 @@ def({ id: 'p_K', form: 'pintsize', name: 'Too Small', kind: 'special', startup: 
 
 export const MOVES = M;
 
-/** the move each button starts from neutral, per form; P = the four powers (P1 is the old Special button) */
-export interface Starter { L: string; H: string; S: string; P: string[]; AL: string; AH?: string; FIN?: string; SUP?: string; HAND?: string; ENT?: string; ENTA?: string }
-export const STARTERS: Record<FormId, Starter> = {
-  human: { L: 'h_L1', H: 'h_H', S: 'h_S', P: ['h_S', 'h_P2', 'h_P3', 'h_P4'], AL: 'h_AL1', SUP: 'h_SUP' },
-  brawn: { L: 'b_L1', H: 'b_H', S: 'b_S', P: ['b_S', 'b_P2', 'b_P3', 'b_P4'], AL: 'b_AL1', AH: 'b_AH', FIN: 'b_FIN', SUP: 'b_SUP', HAND: 'b_HAND', ENT: 'b_ENT', ENTA: 'b_ENTA' },
-  onetwo: { L: 'o_L1', H: 'o_H1', S: 'o_S', P: ['o_S', 'o_P2', 'o_P3', 'o_P4'], AL: 'o_AL1', AH: 'o_AH', FIN: 'o_FIN', SUP: 'o_SUP', HAND: 'o_HAND', ENT: 'o_ENT', ENTA: 'o_ENTA' },
-  rush: { L: 'r_L1', H: 'r_H', S: 'r_S', P: ['r_S', 'r_P2', 'r_P3', 'r_P4'], AL: 'r_AL1', AH: 'r_AH', FIN: 'r_FIN', SUP: 'r_SUP', HAND: 'r_HAND', ENT: 'r_ENT', ENTA: 'r_ENTA' },
-  uturn: { L: 'u_L1', H: 'u_H', S: 'u_S', P: ['u_S', 'u_P2', 'u_P3', 'u_P4'], AL: 'u_AL1', AH: 'u_AH', FIN: 'u_FIN', SUP: 'u_SUP', HAND: 'u_HAND', ENT: 'u_ENT', ENTA: 'u_ENTA' },
-  hangtime: { L: 'g_L1', H: 'g_H', S: 'g_S', P: ['g_S', 'g_P2', 'g_P3', 'g_P4'], AL: 'g_AL1', AH: 'g_AH', FIN: 'g_FIN', SUP: 'g_SUP', HAND: 'g_HAND', ENT: 'g_ENT', ENTA: 'g_ENTA' },
-  airmail: { L: 'a_L1', H: 'a_H', S: 'a_S', P: ['a_S', 'a_P2', 'a_P3', 'a_P4'], AL: 'a_AL1', AH: 'a_AH', FIN: 'a_FIN', SUP: 'a_SUP', HAND: 'a_HAND', ENT: 'a_ENT', ENTA: 'a_ENTA' },
-  pintsize: { L: 'p_L1', H: 'p_H', S: 'p_S', P: ['p_S', 'p_P2', 'p_P3', 'p_P4'], AL: 'p_AL1', AH: 'p_AH', FIN: 'p_FIN', SUP: 'p_SUP', HAND: 'p_HAND', ENT: 'p_ENT', ENTA: 'p_ENTA' },
-};
+export type { Starter, FormStats } from './formdefs.ts';
+/** the move each button starts from neutral, per form (formdefs.ts) */
+export const STARTERS: Record<FormId, Starter> = perForm((f) => starterOf(FORM_DEFS[f]));
 
-export interface FormStats { run: number; sprint: number; jump: number; radius: number; height: number; armor: number; drain: number; airControl: number }
-/** drain: Warmth multiplier (heavy 1.2x, light 0.8x); armor: damage taken multiplier */
-export const STATS: Record<FormId, FormStats> = {
-  human: { run: 6.5, sprint: 9.0, jump: 1.45, radius: 0.32, height: 1.45, armor: 1.2, drain: 0, airControl: 1 },
-  brawn: { run: 5.0, sprint: 6.5, jump: 1.0, radius: 0.85, height: 3.4, armor: 0.6, drain: 1.2, airControl: 0.5 },
-  onetwo: { run: 6.2, sprint: 8.5, jump: 1.6, radius: 0.5, height: 1.8, armor: 0.9, drain: 1.0, airControl: 0.9 },
-  rush: { run: 8.5, sprint: 13.0, jump: 1.3, radius: 0.45, height: 1.8, armor: 1.0, drain: 0.8, airControl: 1 },
-  uturn: { run: 5.6, sprint: 8.0, jump: 1.2, radius: 0.5, height: 1.8, armor: 0.85, drain: 1.0, airControl: 0.8 },
-  hangtime: { run: 7.0, sprint: 10.0, jump: 1.7, radius: 0.4, height: 2.05, armor: 1.0, drain: 0.9, airControl: 1 },
-  airmail: { run: 6.8, sprint: 9.5, jump: 1.8, radius: 0.42, height: 2.3, armor: 1.0, drain: 1.0, airControl: 1.4 },
-  // 8 cm: it scurries at a third of Juno's pace and hops 45 cm (five times its height); fragile when something does land
-  pintsize: { run: 2.6, sprint: 3.8, jump: 0.45, radius: 0.05, height: 0.08, armor: 1.3, drain: 0.7, airControl: 1.2 },
-};
+/** per-form movement numbers (formdefs.ts) */
+export const STATS: Record<FormId, FormStats> = perForm((f) => FORM_DEFS[f].stats);
 
 export function moveTotal(m: Move) { return m.startup + m.active + m.recovery; }

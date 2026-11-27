@@ -133,11 +133,13 @@ export const CUTS: Record<string, Cut> = {
       cast: [{ who: 'juno', g: 'look_up', look: 'light' }, { who: 'juno', g: 'point', look: 'light', at: 50 }, { who: 'juno', g: 'flinch', look: 'light', at: 140 }] },
     { f: 150, from: P(0.1, 0.95, 4.6), to: P(0.25, 0.8, 3.8), look: P(1.0, 0.45, 1.6), letter: true, flash: true, fov: 40, act: (s, r) => { s.p.b.x = 0; s.p.b.z = 1.6; s.p.b.yaw = Math.PI / 2; r.ennis(s, true); }, line: L('c3', 'ennis', 'Your arm. Give me your arm. There is no time to be afraid.'),
       cast: [{ who: 'juno', g: 'flinch', look: 'face:ennis' }, { who: 'juno', g: 'kneel_over', look: 'face:ennis', at: 40 }, { who: 'ennis', g: 'lie', look: null }, { who: 'ennis', g: 'lie_reach', look: null, at: 30 }] },
-    { f: 190, from: P(0.5, 1.7, 4.2), to: P(0.7, 1.5, 3.8), look: P(1.05, 0.4, 1.6), letter: true, fov: 38, line: L('c4', 'ennis', 'Do not let them keep us. Whatever they promise you. Do not let them keep us.'),
+    // (review of the f1 clip) both of these showed Juno's back and hood: no face in the two shots the face rig was built for.
+    // Now from the other side, low on the deck: both faces in profile here, then Juno's face from where Ennis lay
+    { f: 190, from: P(0.55, 0.55, -0.7), to: P(0.75, 0.5, -0.35), look: P(0.75, 0.5, 1.6), letter: true, fov: 40, line: L('c4', 'ennis', 'Do not let them keep us. Whatever they promise you. Do not let them keep us.'),
       cast: [{ who: 'juno', g: 'kneel_over', look: 'face:ennis' }, { who: 'ennis', g: 'lie_reach', look: null }, { who: 'ennis', g: 'lie', look: null, at: 120 }] },
     { f: 120, from: P(1.0, 0.8, 2.7), to: P(0.8, 0.72, 2.4), look: 'wrist', letter: true, fov: 26,
       cast: [{ who: 'juno', g: 'kneel_wrist', look: 'wrist' }] },
-    { f: 150, from: P(1.8, 0.62, 2.7), to: P(1.5, 0.58, 2.4), look: 'face:juno', letter: true, fov: 30, act: (s, r) => { r.ennis(s, false); }, line: L('c5', 'juno', 'Hey. Hey, stay with me. Please.'),
+    { f: 150, from: P(2.0, 0.4, 0.5), to: P(1.8, 0.42, 0.75), look: 'face:juno', letter: true, fov: 30, act: (s, r) => { r.ennis(s, false); }, line: L('c5', 'juno', 'Hey. Hey, stay with me. Please.'),
       cast: [{ who: 'juno', g: 'kneel_over', look: 'face:ennis' }, { who: 'juno', g: 'kneel_hurt', look: [3, 0.2, 1.6], at: 100 }] },
   ] },
   first_transform: { id: 'first_transform', music: 'transform', shots: [
@@ -190,7 +192,9 @@ export const CUTS: Record<string, Cut> = {
       cast: [{ who: 'npc', g: 'hand_chest', look: 'face:juno' }, { who: 'npc', g: 'bow', look: null, at: 100 }, { who: 'juno', g: 'bow', look: null, at: 115 }] },
   ] },
   kiln_row: { id: 'kiln_row', shots: [
-    { f: 170, from: P(0, 12, 16), to: P(0, 8, 8), look: P(0, 1, -10), letter: true, fov: 44, line: L('k1', 'halcyon', 'Halcyon Preserves thanks the Kilnworks for its cooperation. These kilns will be kept, perfectly, forever.'),
+    // (review of the 1-2 clip) this was three seconds of an empty yard wall from a crane height. Now from behind the hero's
+    // shoulder, low, looking up the kiln row at the stacks and the storm while the voice comes down from the works
+    { f: 170, from: P(1.3, -0.45, 3.4), to: P(1.0, -0.5, 2.9), mode: 'ots', who: 'juno', look: P(0, 9, -17), letter: true, fov: 38, line: L('k1', 'halcyon', 'Halcyon Preserves thanks the Kilnworks for its cooperation. These kilns will be kept, perfectly, forever.'),
       cast: [{ who: 'juno', g: 'none', look: [0, 4, -16] }] },
     { f: 130, from: P(0.5, -0.2, 2.2), to: P(0.35, -0.25, 1.8), mode: 'cu', who: 'juno', look: 'face:juno', letter: true, fov: 40, line: L('k2', 'juno', 'Forever. They keep saying forever. Like it is a gift.'),
       cast: [{ who: 'juno', g: 'fists', look: [0, 4, -16] }] },
@@ -239,7 +243,8 @@ export const CUTS: Record<string, Cut> = {
       cast: [{ who: 'juno', g: 'look_up', look: 'face:boss' }, { who: 'juno', g: 'guard_up', look: 'face:boss', at: 45 }] },
   ] },
   corr_intro: { id: 'corr_intro', music: 'boss_intro', shots: [
-    { f: 170, from: P(0.9, -0.1, 3.6), to: P(0.6, -0.15, 2.9), mode: 'cu', who: 'boss', look: 'face:boss', letter: true, slow: 0.6, fov: 40, line: L('v1', 'corr', 'The Conservator sends her regards to the thief who wears the Spindle. I am to keep you, child. Gently, if you allow it.'),
+    // (review of the 1-3 clip) he was a small dark figure in a wide yard: closer, lower, looking up at the mask
+    { f: 170, from: P(0.55, -0.22, 2.0), to: P(0.4, -0.25, 1.55), mode: 'cu', who: 'boss', look: 'face:boss', letter: true, slow: 0.6, fov: 36, line: L('v1', 'corr', 'The Conservator sends her regards to the thief who wears the Spindle. I am to keep you, child. Gently, if you allow it.'),
       cast: [{ who: 'juno', g: 'stance', look: 'face:boss' }] },
     { f: 130, from: P(0.4, 0.0, 1.5), to: P(0.3, -0.02, 1.2), mode: 'cu', who: 'juno', look: 'face:juno', letter: true, fov: 38, line: L('v2', 'juno', 'I do not allow it.'),
       cast: [{ who: 'juno', g: 'fists', look: 'face:boss' }] },
@@ -376,7 +381,8 @@ export const LEVELS: Level[] = [
       { k: 'stage', layout: chimA, at: [-6, 12, Math.PI] },
       { k: 'allow', forms: ['brawn', 'onetwo'] },
       { k: 'cut', id: 'oreth' },
-      { k: 'trial', id: 'oreth', form: 'uturn', person: 'Guildmaster Oreth', npc: [-9, 0, 12], goal: 'Four Steam Cannon (E) hits on the foes behind you', count: steamHits, need: 4, spawn: [{ kind: 'varnisher', x: -6, z: 4 }, { kind: 'hound', x: 0, z: 6 }] },
+      // (review of the 1-3 clip) he stood against the boiler: two thirds of his close-up was a black drum. Now out in the yard, east of the hero
+      { k: 'trial', id: 'oreth', form: 'uturn', person: 'Guildmaster Oreth', npc: [-1.5, 0, 12.5], goal: 'Four Steam Cannon (E) hits on the foes behind you', count: steamHits, need: 4, spawn: [{ kind: 'varnisher', x: -6, z: 4 }, { kind: 'hound', x: 0, z: 6 }] },
       { k: 'unlock', form: 'uturn', person: 'Guildmaster Oreth' },
       { k: 'cut', id: 'oreth_done' },
       { k: 'puzzle', props: ['valve'], hint: 'The steam gate: fire steam into the valve (U-TURN, E, steam loaded)', opens: 'steam gate' },

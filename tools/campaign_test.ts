@@ -2,7 +2,7 @@
 // Checks every beat is reachable, the level ends with a result, and the run is deterministic.
 //   node --experimental-strip-types tools/campaign_test.ts [level] [-v]
 import { Sim } from '../src/sim/sim.ts';
-import { Runner, LEVELS } from '../src/sim/campaign.ts';
+import { Runner, LEVELS, TRIALS } from '../src/sim/campaign.ts';
 import { campaignBot } from '../src/campaign_bot.ts';
 
 let pass = 0, fail = 0;
@@ -19,7 +19,8 @@ function play(id: string, seed = 7) {
   }
   return { r, s, log, f };
 }
-for (const lv of LEVELS) {
+// (the Kinship Trials are played too: T-8 is PINTSIZE's, the autopilot plays it as PINTSIZE)
+for (const lv of [...LEVELS, ...TRIALS]) {
   if (only && lv.id !== only) continue;
   const a = play(lv.id);
   if (verbose || !a.r.done) console.log(a.log.join('\n'));

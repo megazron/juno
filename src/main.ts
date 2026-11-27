@@ -50,6 +50,7 @@ scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnviron
 scene.environmentIntensity = 0.5;
 const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 400);
 const post = new Post(renderer, scene, camera, quality);
+if (Q.get('impact') === 'cine') post.style = 'cine';
 
 const sim = new Sim(Number(Q.get('seed') || 2026));
 // (campaign) story mode: ?story=1-1 (or 1-2, 1-3); &bot=1 lets the autopilot play it (recordings)
@@ -121,7 +122,7 @@ function syncEnemies() {
   for (const e of sim.enemies) if (!ev.has(e.id)) {
     // readability next to a 3.4 m form: a warm rim light and a thicker ink line on the dark Lacquer bodies, and a ground ring
     const v = new CharView(ENEMY_RIGS[e.kind], e.kind === 'shell' ? { rim: '#bff3ee', rimK: 0.35, outlineW: 0.024, xray: '#bff3ee' } : { rim: '#ffcf7a', rimK: 0.75, outlineW: 0.03, xray: '#ffcf7a' });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: 0.14, depthWrite: false, toneMapped: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.scale.setScalar(e.b.r * 1.25); ring.renderOrder = 2; v.root.add(ring); (v as any).ring = ring;
     skinView(v, e.boss && MODELS[e.boss] ? e.boss : e.kind); if (e.kind === 'statue') lacquerView(v);
     scene.add(v.root); ev.set(e.id, { v, phase: Math.random() * 6, glint: false, fade: 1 });
@@ -143,9 +144,9 @@ const starMat = new THREE.MeshBasicMaterial({ color: '#b6ff3a', toneMapped: fals
 const stars: THREE.Mesh[] = []; for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(new THREE.TorusKnotGeometry(0.06, 0.02, 32, 6), starMat); m.visible = false; scene.add(m); stars.push(m); }
 
 // ------------------------------------------------------------------ camera
-// (step 6) lower and closer than step 5 (owner: faces and bodies must read in play): pitch 0.34 -> 0.17 rad, each form ~25% closer
+// (step 6) lower and closer than step 5 (faces and bodies must read in play): pitch 0.34 -> 0.17 rad, each form ~25% closer
 const cam = { face: 0, faceHold: 0, focus: new THREE.Vector3(0, 1, 6), yaw: Math.PI, pitch: 0.17, dist: 3.6, pos: new THREE.Vector3(0, 3, 10), look: new THREE.Vector3(),
-  kick: new THREE.Vector3(), wide: 0, wideK: 0, roll: 0, tilt: 0, fovT: -1, fovK: { deg: 0, inF: 6, outF: 14 }, trauma: 0, orbit: 0, orbitDur: 0, orbitDir: 1 };
+  kick: new THREE.Vector3(), wide: 0, wideK: 0, roll: 0, tilt: 0, fovT: -1, fovK: { deg: 0, inF: 6, outF: 14 }, trauma: 0, orbit: 0, orbitDur: 0, orbitDir: 1, faceDir: 1 };
 const WIDE_SUPER = new Set(['brawn', 'airmail', 'uturn', 'hangtime', 'rush']);
 const DIST: Record<FormId, number> = perForm((f) => FORM_DEFS[f].cam[0]);
 const SHOULDER: Record<FormId, number> = perForm((f) => FORM_DEFS[f].cam[1]);
@@ -218,7 +219,7 @@ function onEvent(e: SimEvent) {
       if (e.form === 'rush') fx.chunk(e.x, e.y, e.z, heavy ? 8 : 4, '#3b2c16', 4, 0.06, [-e.dx, -e.dz]);
       if (e.enemy === 'hound' || e.enemy === 'varnisher') fx.chunk(e.x, e.y, e.z, heavy ? 4 : 2, '#1a0f10', 3, 0.07);
       addKick(kind, e.x, e.y, e.z);
-      if (big) { if (!opts.reduceFlash) { const sp = project(e.x, e.y, e.z); hud.impact(kind === 'super' ? 'invert' : 'white', 2, sp.x, sp.y); post.impact(2); } hud.speedLines(0.3); fx.ring(e.x, 0.05, e.z, 0.5, 6, '#b6ff3a', 0.45, true); fx.puff(e.x, 0.1, e.z, 14, '#e8cfa8', 0.8, 5, 0.7, 0.4); }
+      if (big) { if (!opts.reduceFlash) { const sp = project(e.x, e.y, e.z); if (post.style === 'ink') hud.impact(kind === 'super' ? 'invert' : 'white', 2, sp.x, sp.y); post.impact(2, sp.x / innerWidth, 1 - sp.y / innerHeight); } if (post.style === 'ink') hud.speedLines(0.3); fx.ring(e.x, 0.05, e.z, 0.5, 6, '#b6ff3a', 0.45, true); fx.puff(e.x, 0.1, e.z, 14, '#e8cfa8', 0.8, 5, 0.7, 0.4); }
       else if (kind === 'launcher') { fx.puff(e.x, 0.1, e.z, 8, '#e8cfa8', 0.5, 2.5, 0.5, 1.2); }
       if (e.rtFin) hud.say('RETHREAD FINISHER', '#b6ff3a', 1.0);
       else if (kind === 'finisher') hud.say('FINISHER', '#b6ff3a', 0.9);
@@ -424,7 +425,7 @@ function render(dt: number, alpha: number) {
   if (shownForm === 'brawn') { v.glow('window', 0.25 + 1.0 * (p.spark / p.sparkMax)); v.glow('door', 0.6 + 0.8 * (p.spark / p.sparkMax)); v.glow('chimney', 0.2 + 2.2 * brawnHeat); v.glow('seam', p.state === 'down' ? 1.6 : (v.skin?.pbr ? 0.2 + 0.45 * (p.spark / p.sparkMax) : 0));
     if (brawnHeat > 0.5 && Math.random() < 0.5) for (const sx of [1, -1]) { const c = v.joints.chest.localToWorld(new THREE.Vector3(sx * 0.7, 1.7, -0.2)); fx.spark(c.x, c.y, c.z, 1, '#ff8a3a', 2, { up: 2, size: 0.04, life: 0.5, g: -2 }); fx.puff(c.x, c.y, c.z, 1, '#c9b6a0', 0.35, 0.5, 0.8, 1.5); } }
   // (PINTSIZE) the orb's glow is the ammo count; the dew beads pulse while it harvests; the lance tip lights while a shot winds up
-  if (shownForm === 'pintsize') { const hv = p.move?.id === 'p_P2', aim = !!p.move && (p.move.id === 'p_S' || p.move.id === 'p_SC' || p.move.id === 'p_H'); v.glow('orb', 0.25 + 0.3 * p.pw.orb + (hv ? 0.5 * Math.sin(tAcc * 18) ** 2 : 0)); v.glow('bead', hv ? 1.6 + Math.sin(tAcc * 22) : 0.5); v.glow('eye', 1.0); v.glow('tip', aim ? 2.6 : 0.3); }
+  if (shownForm === 'pintsize') { const hv = p.move?.id === 'p_P2', aim = !!p.move && (p.move.id === 'p_S' || p.move.id === 'p_SC' || p.move.id === 'p_H'); v.glow('orb', 0.2 + 0.09 * p.pw.orb + (hv ? 0.5 * Math.sin(tAcc * 18) ** 2 : 0)); v.glow('bead', hv ? 1.6 + Math.sin(tAcc * 22) : 0.5); v.glow('eye', 1.0); v.glow('tip', aim ? 2.6 : 0.3); }
   if (shownForm === 'onetwo' && sk) { const mood = p.combo > 6 ? '#d8ffe6' : p.combo > 2 ? '#b6ff3a' : '#2dffb0'; v.glow('mood', 0.6 + Math.min(1.2, p.combo * 0.1), mood); v.glow('eye', 1.0); v.glow('fan', 0.4 + oneFan * 2); for (let i = 0; i < 5; i++) sk.pose('fan' + i, -0.25 * oneFan, 0, (i - 2) * 0.2 * oneFan); }
   if (shownForm === 'onetwo') { const hot = p.move && p.mf >= p.move.startup - 3 && p.mf < p.move.startup + p.move.active + 4; v.glow('knuckle', p.overheat > 0 ? 1.2 : hot ? 2.2 : 0.5, p.overheat > 0 ? '#ff3a1a' : '#d8ffe6'); if (p.overheat > 0 && Math.random() < 0.3) fx.puff(cur.x, cur.y + 1.1, cur.z, 1, '#f1e9da', 0.18, 0.5, 0.6, 1.2); }
   if (shownForm === 'rush' && sk) { sk.u.uSpeed.value = p.speed; sk.u.uMelt.value = Math.max(0, 1 - p.speed * 2.5) * (hs < 0.5 ? 1 : 0.4); v.glow('eye', 0.8 + p.speed); v.glow('stripe', 0.3 + 2.4 * p.speed); const sw = Math.sin(tAcc * 7) * (0.2 + 0.3 * Math.min(1, hs / 8)); sk.pose('tail2', -0.3 * Math.min(1, hs / 8), sw, 0); sk.pose('tail3', -0.4 * Math.min(1, hs / 8), sw * 1.3, 0); }
@@ -478,7 +479,9 @@ function render(dt: number, alpha: number) {
     r.phase += Math.hypot(e.b.vx, e.b.vz) * dt * 2.2 * (e.freeze > 0 ? 0 : 1);
     r.v.apply(enemyPose(e, r.phase, tAcc, e.st));
     r.v.root.position.set(x, y, z); r.v.root.rotation.y = e.b.yaw;
-    { const ring = (r.v as any).ring as THREE.Mesh, tgt = e.id === p.target && p.locked || e.id === p.comboTarget && p.comboT > 0; ring.position.y = 0.03 - y; ring.visible = e.state !== 'dead'; (ring.material as THREE.MeshBasicMaterial).opacity = tgt ? 0.7 : 0.3; (ring.material as THREE.MeshBasicMaterial).color.set(e.kind === 'shell' ? '#bff3ee' : '#ffcf7a'); }
+    { const ring = (r.v as any).ring as THREE.Mesh, tgt = e.id === p.target && p.locked || e.id === p.comboTarget && p.comboT > 0; // (review of the 1-1 clip) the ring under a boss was a thick gold hoop 1.7 times too big (the body's scale on top of its
+      // radius) and always on: now a thin line, faint unless the foe is the target, and a boss only wears it while targeted
+      ring.position.y = (0.03 - y) / (e.scale ?? 1); ring.scale.setScalar(e.b.r * 1.2 / (e.scale ?? 1)); ring.visible = e.state !== 'dead' && (!e.boss || tgt); (ring.material as THREE.MeshBasicMaterial).opacity = tgt ? 0.5 : 0.14; (ring.material as THREE.MeshBasicMaterial).color.set(e.kind === 'shell' ? '#bff3ee' : '#ffcf7a'); }
     if (e.kind === 'statue' && !(r.v as any).lacq && r.v.skin) lacquerView(r.v);
     r.v.root.scale.setScalar(e.scale ?? 1);
     if (e.state === 'dead') { r.fade = Math.max(0, 1 - e.st / 60); r.v.root.scale.set(e.scale ?? 1, r.fade * (e.scale ?? 1), e.scale ?? 1); r.v.root.visible = r.fade > 0.02; }
@@ -525,7 +528,10 @@ function render(dt: number, alpha: number) {
   }
   if (cam.orbitDur > 0) { cam.orbit += dt; cam.yaw += dt * (Math.PI * 0.55) / cam.orbitDur * cam.orbitDir; if (cam.orbit >= cam.orbitDur) cam.orbitDur = 0; }
   let extra = 0;
-  if (foe) { const fp = new THREE.Vector3(foe.b.x, foe.b.y + foe.b.h * 0.5, foe.b.z); const sep = fp.distanceTo(target); target.lerp(fp, 0.35); extra = Math.max(0, sep - 2.5) * 0.45; }
+  // (review of the f1 clip) an 8 cm form was a dot under a top-down camera: every lift here is sized for a person. A tiny form
+  // keeps the lens at its own height just behind it, so foes tower over it; the view only tips up a little towards the foe
+  const tiny = STATS[comingForm].height < 0.5;
+  if (foe) { const fp = new THREE.Vector3(foe.b.x, foe.b.y + foe.b.h * 0.5, foe.b.z); const sep = fp.distanceTo(target); target.lerp(fp, tiny ? 0.08 : 0.35); extra = Math.min(tiny ? 0.3 : 2.0, Math.max(0, sep - 2.5) * 0.45); }
   cam.focus.lerp(target, Math.min(1, dt * 10));
   const distForm = comingForm;
   cam.wide = Math.max(0, cam.wide - dt); cam.wideK += ((cam.wide > 0 ? 1 : 0) - cam.wideK) * Math.min(1, dt * 3);
@@ -533,23 +539,36 @@ function render(dt: number, alpha: number) {
   // (step 6) the transformation is the one moment the hero stands still and the player has no control: the view (not the
   // input yaw) swings round to a three-quarter front view so the new form's face reads, then swings back behind
   const tfView = p.state === 'transform' || p.state === 'cocoon' || (p.rt !== null && p.rt.phase !== 'hand');
+  // (review of the 1-3 clip) the swing went one way only: beside a wall it put the lens against the bricks of the form
+  // growing out of Juno. As the transformation starts it now picks the side with the most room, or stays behind if neither has any
+  if (tfView && cam.faceHold <= 0) {
+    const room = (sg: number) => { const yw = cam.yaw + sg * 2.35, d = DIST[comingForm]; const lk = cam.focus, to = new THREE.Vector3(lk.x - Math.sin(yw) * d, lk.y + d * 0.2, lk.z - Math.cos(yw) * d); const lim = ARENA - 0.6; return Math.min(rayBoxes(lk, to, true), Math.abs(to.x) > lim || Math.abs(to.z) > lim ? 0.5 : 1); };
+    const a = room(1), b = room(-1), need = Math.min(0.9, (STATS[comingForm].radius * 2.2 + 1.2) / DIST[comingForm]);
+    cam.faceDir = Math.max(a, b) < need ? 0 : a >= b ? 1 : -1;
+  }
   if (tfView) cam.faceHold = 0.5; else cam.faceHold = Math.max(0, cam.faceHold - dt);
-  cam.face += ((cam.faceHold > 0 && !opts.reduceShake ? 2.35 : 0) - cam.face) * Math.min(1, dt * (cam.faceHold > 0 ? 3.5 : 2.5));
+  cam.face += ((cam.faceHold > 0 && !opts.reduceShake ? 2.35 * cam.faceDir : 0) - cam.face) * Math.min(1, dt * (cam.faceHold > 0 ? 3.5 : 2.5));
   const vyaw = cam.yaw + cam.face;
   const fx_ = Math.sin(vyaw), fz_ = Math.cos(vyaw), rx_ = -fz_, rz_ = fx_;
-  const pitch = cam.pitch + cam.tilt * 0.5 + (shownForm === 'brawn' ? 0.05 : 0) + cam.wideK * 0.32; // look down a little over BRAWNSTONE's fists at a small foe
+  // (review of the 1-2 and 1-3 clips) BRAWNSTONE was seen from above his own head for whole levels: at 6.6 m back the base pitch
+  // alone puts the lens 1.5 m over the focus. A giant is shot from below his shoulders: the base pitch drops by 0.11 rad for him
+  const pitch = cam.pitch + cam.tilt * 0.5 + (shownForm === 'brawn' ? -0.11 : 0) + cam.wideK * 0.32;
   const shoulder = SHOULDER[shownForm];
   const look = cam.focus.clone().add(new THREE.Vector3(rx_ * shoulder * 0.5, 0, rz_ * shoulder * 0.5));
   const want3 = new THREE.Vector3(look.x - fx_ * cam.dist * Math.cos(pitch) + rx_ * shoulder * 0.5, look.y + cam.dist * Math.sin(pitch), look.z - fz_ * cam.dist * Math.cos(pitch) + rz_ * shoulder * 0.5);
   // never inside a wall, a crate or the slide bar: pull in along the ray from the look point
   // (powers) a low wall (pocket walls, stone walls, crates, under 3.2 m) lifts the camera over it instead of pulling it in,
   // and a pull-in never comes closer than the form's own bulk (it used to end up inside BRAWNSTONE)
-  for (const x of sim.boxes) { if (x.top > 3.2 || x.bottom !== undefined) continue; if (rayBoxes1(look, want3, x) < 1) want3.y = Math.max(want3.y, x.top + 1.1); }
+  // (review of the 1-2 and 1-3 clips) only a wall the view can still look across from near eye level lifts it (a 3 m crate
+  // stack used to put the camera at 4 m, looking down on the fight); a taller one pulls the camera in below
+  for (const x of sim.boxes) { if (x.top > 3.2 || x.bottom !== undefined || x.top + 0.6 > look.y + 1.0) continue; if (rayBoxes1(look, want3, x) < 1) want3.y = Math.max(want3.y, x.top + 0.6); }
   const hitT = rayBoxes(look, want3, true);
-  const minK = Math.min(0.85, (STATS[shownForm].radius * 2.2 + 0.9) / Math.max(1, look.distanceTo(want3)));
+  // (the bulk is the form that is coming: the camera used to settle close to Juno and BRAWNSTONE then grew round it)
+  const bulk = STATS[STATS[comingForm].radius > STATS[shownForm].radius ? comingForm : shownForm];
+  const minK = Math.min(0.85, (bulk.radius * 2.2 + 0.9) / Math.max(1, look.distanceTo(want3)));
   // (region-1 review) a wall closer than the form's own bulk: the camera used to stay INSIDE the wall (full-frame grey for
   // seconds by the containers). Now it comes in front of the wall and rises over the hero's shoulder instead
-  if (hitT < 1) { const k = hitT - 0.08; if (k >= minK) want3.lerpVectors(look, want3, k); else { want3.lerpVectors(look, want3, Math.max(0.12, k)); want3.y = Math.max(want3.y, look.y + STATS[shownForm].height * 0.4 + 0.7); } }
+  if (hitT < 1) { const k = hitT - 0.08; if (k >= minK) want3.lerpVectors(look, want3, k); else { want3.lerpVectors(look, want3, Math.max(0.12, k)); want3.y = Math.max(want3.y, look.y + bulk.height * 0.4 + 0.7); } }
   // foes: a foe between the camera and the player pulls the camera in front of it; a camera passing close to a foe is
   // pushed out from it (step-1 clip 6: the Shellback's shield filled the screen as RUSH HOUR spun round)
   for (const e of sim.enemies) {
@@ -558,12 +577,12 @@ function render(dt: number, alpha: number) {
     const t2 = rayCyl(look, want3, e.b.x, e.b.z, R, e.b.y, top);
     // (region-1 review) a foe in the line of sight used to pull the camera to 20% of its distance and clearFoe then lifted
     // it: a top-down view for most of a brawl. Now the camera only rises enough to see over the foe (at most 1.3 m)
-    if (t2 < 1) want3.y = Math.max(want3.y, Math.min(want3.y + 1.3, top + 0.5));
+    if (t2 < 1 && !tiny) want3.y = Math.max(want3.y, Math.min(want3.y + 1.3, top + 0.5));
     const dx = want3.x - e.b.x, dz = want3.z - e.b.z, d = Math.hypot(dx, dz);
     if (d < R && want3.y < top) { const k = (R - d) / Math.max(1e-3, d); want3.x += dx * k; want3.z += dz * k; }
-    clearFoe(want3, e);
+    if (!tiny) clearFoe(want3, e);
   }
-  if (want3.y < 0.35) want3.y = 0.35;
+  if (want3.y < (tiny ? 0.1 : 0.35)) want3.y = tiny ? 0.1 : 0.35;
   // (campaign) never behind the yard's boundary (the Kilnworks brick wall and railings, the ferry's bulwarks): the camera
   // stops at the wall and climbs instead, looking down over the player (region-1 clips: 1-2's clay pit, 1-3's roof arena)
   // (region-1 review) the climb is small now (it ended top-down with the hero's back to a wall); instead the view swings
@@ -572,14 +591,14 @@ function render(dt: number, alpha: number) {
     const over = (yw: number) => { const x = look.x - Math.sin(yw) * cam.dist * Math.cos(pitch), z = look.z - Math.cos(yw) * cam.dist * Math.cos(pitch); return Math.max(0, Math.abs(x) - lim) + Math.max(0, Math.abs(z) - lim); };
     const o0 = over(vyaw);
     if (o0 > 0.3 && !lockT && cam.faceHold <= 0) { const a = over(vyaw + 0.3), b = over(vyaw - 0.3); if (Math.min(a, b) < o0 - 0.02) cam.yaw += (a < b ? 1 : -1) * dt * 1.8 * Math.min(1, o0 / 2); }
-    for (const ax of ['x', 'z'] as const) { const o = Math.abs(want3[ax]) - lim; if (o > 0) { want3[ax] = Math.sign(want3[ax]) * lim; want3.y = Math.max(want3.y, Math.min(look.y + 1.8, want3.y + o * 0.5)); } } }
+    for (const ax of ['x', 'z'] as const) { const o = Math.abs(want3[ax]) - lim; if (o > 0) { want3[ax] = Math.sign(want3[ax]) * lim; want3.y = Math.max(want3.y, Math.min(look.y + 0.9, want3.y + o * 0.25)); } } } // (review of the f1 clip: with BRAWNSTONE's 7 to 9 m camera this climb was on for most of every fight: the view measured 0.39 rad down, not 0.22)
   cam.pos.lerp(want3, Math.min(1, dt * 12));
   // the smoothed camera must not cut through a foe on its way round either
   for (const e of sim.enemies) {
     if (e.state === 'dead' || e.kind === 'statue' || e.kind === 'kite') continue; // (a lacquered person stands still; a drone flies over: neither shoves the camera)
     const R = e.b.r + (e.kind === 'shell' ? 1.5 : 1.0), dx = cam.pos.x - e.b.x, dz = cam.pos.z - e.b.z, d = Math.hypot(dx, dz);
     if (d < R && cam.pos.y < e.b.y + e.b.h + 0.4 && d > 1e-3) { cam.pos.x = e.b.x + dx / d * R; cam.pos.z = e.b.z + dz / d * R; }
-    clearFoe(cam.pos, e);
+    if (!tiny) clearFoe(cam.pos, e);
   }
   { const lim = ARENA - 0.6; cam.pos.x = Math.max(-lim, Math.min(lim, cam.pos.x)); cam.pos.z = Math.max(-lim, Math.min(lim, cam.pos.z)); }
   // (powers) never leave the smoothed camera inside a box (a wall it is swinging past): lift it out over the top

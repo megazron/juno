@@ -12,6 +12,8 @@ import type { JointName } from '../anim/rigs.ts';
 import { MODELS } from './models.ts';
 import { FACES } from './faces.gen.ts';
 let faceSeed = 0.61;
+/** (review of the face stills) a child's jaw is short: at the adult swing Juno's open mouth reached his collar */
+const JAW_GAIN: Record<string, number> = { human: 0.62 };
 
 export const NCH = 8;
 let loader: GLTFLoader | null = null;
@@ -43,7 +45,7 @@ export function loadModel(name: string): Promise<GLTF> {
 const VERT_HEAD = /* glsl */`
 attribute vec2 aGlow; attribute vec2 aPat;
 uniform float uVis[${NCH}]; uniform float uTime; uniform float uWave; uniform float uBillow; uniform float uMelt;
-uniform vec4 uFaceM; uniform vec4 uFaceR; uniform vec3 uFaceA;
+uniform vec4 uFaceM; uniform vec4 uFaceR; uniform vec3 uFaceA; uniform vec2 uFaceV;
 varying float vCh; varying float vGs; varying float vPat; varying float vPv; varying vec3 vObjP; varying vec3 vObjN;
 `;
 const VERT_BODY = /* glsl */`
@@ -88,7 +90,15 @@ const VERT_BODY = /* glsl */`
     vec2 jr = vec2(dy + 0.040 * U, dz + 0.085 * U);
     transformed.y += (jr.x * cos(ja) - jr.y * sin(ja)) - jr.x; transformed.z += (jr.x * sin(ja) + jr.y * cos(ja)) - jr.y;
     float wUp = smoothstep(my + 0.02 * U, my + 0.004 * U, dy) * step(my, dy) * smoothstep(-0.02 * U, 0.0, dz) * (1.0 - smoothstep(0.02 * U, 0.04 * U, abs(q.x)));
-    transformed.y += uFaceA.x * 0.003 * U * wUp;
+    transformed.y += (uFaceA.x * 0.003 + uFaceV.y * 0.0035) * U * wUp;
+    // (mouth shapes) uFaceV.x: the corners spread (+) or the lips round and push forward (-); uFaceV.y: the lips part over
+    // the teeth with no jaw (the upper lip lifts above, the lower lip drops here)
+    float wM = (1.0 - smoothstep(0.012 * U, 0.03 * U, abs(dy - my))) * smoothstep(-0.03 * U, -0.005 * U, dz) * (1.0 - smoothstep(0.03 * U, 0.05 * U, abs(q.x)));
+    float cor = smoothstep(0.006 * U, 0.026 * U, abs(q.x));
+    transformed.x += sign(q.x) * uFaceV.x * (uFaceV.x > 0.0 ? 0.0045 : 0.007) * U * wM * cor;
+    transformed.z += max(0.0, -uFaceV.x) * 0.005 * U * wM * (1.0 - 0.5 * cor);
+    float wLo = smoothstep(my - 0.02 * U, my - 0.004 * U, dy) * step(dy, my) * smoothstep(-0.02 * U, 0.0, dz) * (1.0 - smoothstep(0.02 * U, 0.04 * U, abs(q.x)));
+    transformed.y -= uFaceV.y * 0.003 * U * wLo;
   }
   // 6 leglets: a travelling wave along the body (pv = position along it)
   if (vPat == 6.0) { transformed.z += sin(uTime * 9.0 - vPv * 40.0) * 0.035 * uWave; transformed.y += max(0.0, cos(uTime * 9.0 - vPv * 40.0)) * 0.02 * uWave; }
@@ -229,7 +239,7 @@ const FRAG_LIGHT = /* glsl */`
 `;
 
 function common(u: Record<string, THREE.IUniform>) {
-  return { uVis: { value: new Array(NCH).fill(1) }, uTime: u.uTime, uWave: u.uWave, uBillow: u.uBillow, uMelt: u.uMelt, uFaceM: u.uFaceM, uFaceR: u.uFaceR, uFaceA: u.uFaceA };
+  return { uVis: { value: new Array(NCH).fill(1) }, uTime: u.uTime, uWave: u.uWave, uBillow: u.uBillow, uMelt: u.uMelt, uFaceM: u.uFaceM, uFaceR: u.uFaceR, uFaceA: u.uFaceA, uFaceV: u.uFaceV };
 }
 
 export interface SkinOpts { outline: string; outlineW: number; rim?: string; rimK?: number; mark?: boolean; xray?: string; channels: Record<string, number>; colors?: Record<number, string>; spec?: number; ps?: number; inner?: string; /** (step 6) PBR base colour multiplier */ albedo?: number }
@@ -281,11 +291,11 @@ export class SkinModel {
       uGlowK: { value: new Array(NCH).fill(1) },
       uRimCol: { value: new THREE.Color(o.rim ?? '#ffffff') }, uRimK: { value: o.rimK ?? 0.25 }, uPS: { value: o.ps ?? 1 }, uInner: { value: new THREE.Color(o.inner ?? '#39ff88') }, uFace: { value: 1 },
       uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color('#ffffff') }, uRun: { value: -1 }, uSil: { value: 0 },
-      uFaceM: { value: new THREE.Vector4() }, uFaceR: { value: new THREE.Vector4() }, uFaceA: { value: new THREE.Vector3() },
+      uFaceM: { value: new THREE.Vector4() }, uFaceR: { value: new THREE.Vector4() }, uFaceA: { value: new THREE.Vector3() }, uFaceV: { value: new THREE.Vector2() },
     };
     // (face rig) the eyes of this model (tools/art/face_marks.py): lids, brows and jaw are placed from them
     const fm = FACES[String(gltf.userData.file ?? '')];
-    if (fm) { (u.uFaceM.value as THREE.Vector4).set(fm[0], fm[1], fm[2], fm[3]); (u.uFaceR.value as THREE.Vector4).set(fm[4], fm[5], (faceSeed = (faceSeed * 1.618 + 0.37) % 7.0), 1); this.hasFace = fm[5]; }
+    if (fm) { (u.uFaceM.value as THREE.Vector4).set(fm[0], fm[1], fm[2], fm[3]); (u.uFaceR.value as THREE.Vector4).set(fm[4], fm[5], (faceSeed = (faceSeed * 1.618 + 0.37) % 7.0), 1); this.hasFace = fm[5]; this.jawGain = JAW_GAIN[String(gltf.userData.file ?? '')] ?? 1; }
     const vis = common(u); this.u.uVis = vis.uVis;
     const tex = gltf.userData.tex as PbrTex | undefined;
     this.pbr = !!tex;
@@ -373,7 +383,9 @@ export class SkinModel {
   /** (face rig) 0 none, 1 whole face, 2 jaw only (masked) */
   hasFace = 0;
   /** jaw 0..1 (open), brow -1..1 (knit .. raised), lids 0..1 (held shut on top of the automatic blink) */
-  setFace(jaw: number, brow = 0, lids = 0) { (this.u.uFaceA.value as THREE.Vector3).set(jaw, lids, brow); }
+  /** wide -1..1 (lips rounded .. corners spread), lip 0..1 (lips parted over the teeth, no jaw) */
+  setFace(jaw: number, brow = 0, lids = 0, wide = 0, lip = 0) { (this.u.uFaceA.value as THREE.Vector3).set(jaw * this.jawGain, lids, brow); (this.u.uFaceV.value as THREE.Vector2).set(wide, lip); }
+  jawGain = 1;
   /** a lacquered statue has no living face */
   faceOff() { (this.u.uFaceR.value as THREE.Vector4).w = 0; this.hasFace = 0; }
   flash(k: number, color = '#ffffff') { this.u.uFlash.value = k; (this.u.uFlashCol.value as THREE.Color).set(color); }
