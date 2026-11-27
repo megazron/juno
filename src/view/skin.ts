@@ -620,6 +620,10 @@ varying float vCh; varying float vGs; varying float vPat; varying float vPv; var
       // normal, and keeps a floor of its own colour so it is never a hole in a dark shot.
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize(mix(normal, nonPerturbedNormal, eyeK));`)
+      // (p1 on the GPU: Sevh's painted eyes still read as dark brown with one highlight. Her eyeballs were never baked, so their
+      // ambient-occlusion texel is black too and the paint was lit by the highlight and its own dim glow only.) The eyeball
+      // takes no baked occlusion: it is the wettest, most lit thing in a face.
+      .replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('* aoMapIntensity + 1.0;', '* aoMapIntensity + 1.0;\n\tambientOcclusion = mix(ambientOcclusion, 1.0, eyeK);'))
       // (step 6) a roughness floor: under the brighter step-6 light, near-mirror spots (lacquer, hair, glass) made pinpoint
       // highlights far above the bloom threshold, so they bloomed into white stars. Still glossy, just broader and dimmer.
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>

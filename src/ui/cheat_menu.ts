@@ -46,8 +46,8 @@ export function cornerTaps(onMatch: () => void) {
   }, true);
 }
 
-const CSS = `position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,94vw);max-height:90vh;overflow:auto;z-index:95;
-background:rgba(4,10,7,.97);border:1px solid #2dffb0;color:#d8ffe6;font:13px system-ui,sans-serif;padding:14px 18px;box-shadow:0 10px 40px #000;display:none`;
+const CSS = `position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(940px,96vw);max-height:90vh;overflow:auto;z-index:95;
+background:rgba(4,10,7,.97);border:1px solid #2dffb0;color:#d8ffe6;font:16px system-ui,sans-serif;padding:16px 20px;box-shadow:0 10px 40px #000;display:none`;
 
 export class CheatMenu {
   root: HTMLElement; open = false; badge: HTMLElement;
