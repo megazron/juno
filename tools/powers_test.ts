@@ -255,6 +255,22 @@ function botRun(seed: number) {
   }
 }
 
+// ---------------------------------------------------------------- 10. every power belongs to ONE form (owner: no shared powers)
+{
+  // a named special or super is one form's alone; a form only starts or chains into its own moves
+  const owner = new Map<string, string>(); const shared: string[] = [];
+  for (const m of Object.values(MOVES)) { if (m.kind !== 'special' && m.kind !== 'super') continue; const o = owner.get(m.name); if (o && o !== m.form) shared.push(`${m.name}: ${o} and ${m.form}`); owner.set(m.name, m.form); }
+  ok(shared.length === 0, 'no special or super name is used by two forms', shared.length ? shared : '');
+  const foreign: string[] = [];
+  for (const f of FORMS) { const st = STARTERS[f] as unknown as Record<string, string | string[] | undefined>; for (const v of Object.values(st)) for (const id of Array.isArray(v) ? v : v ? [v] : []) if (MOVES[id] && MOVES[id].form !== f) foreign.push(`${f} starts ${id}`); }
+  for (const m of Object.values(MOVES)) for (const id of [...Object.values(m.next ?? {}), ...(m.pnext ?? []), ...(m.charge ? [m.charge.to] : [])]) if (id && MOVES[id] && MOVES[id].form !== m.form) foreign.push(`${m.id} chains into ${id}`);
+  ok(foreign.length === 0, 'no form starts or chains into another form\'s move', foreign.length ? foreign : '');
+  // across the whole book: a power name appears under one form only
+  const bk = new Map<string, string>(); const twice: string[] = [];
+  for (const f of POWERBOOK) for (const sl of SLOTS) { const pw = powerById(f.id, sl); if (!pw) continue; const o = bk.get(pw.name); if (o && o !== f.id) twice.push(`${pw.name}: ${o} and ${f.id}`); bk.set(pw.name, f.id); }
+  ok(twice.length === 0, 'the book: no power name under two forms', twice.length ? twice.slice(0, 8) : '');
+}
+
 console.log(rows.join('\n'));
 console.log(`\npowers test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

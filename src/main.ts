@@ -1,5 +1,6 @@
 // JUNO: Destroyer of the Universe. Phase 0 grey-box combat prototype: the training yard.
 import * as THREE from 'three';
+import { FORM_DEFS } from './sim/formdefs.ts';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Sim, ARENA } from './sim/sim.ts';
 import { Trails } from './view/trails.ts';
@@ -30,7 +31,7 @@ import { setupTouch } from './ui/touch.ts';
 import { PowersView } from './view/powers_view.ts';
 import { resetYard } from './sim/powers.ts';
 import { MOVES, STARTERS } from './sim/moves.ts';
-import { Runner, LEVELS } from './sim/campaign.ts';
+import { Runner, LEVELS, TRIALS } from './sim/campaign.ts';
 import { StoryView } from './view/story_view.ts';
 import { KnotsScreen } from './ui/knots.ts';
 import { campaignBot } from './campaign_bot.ts';
@@ -52,7 +53,7 @@ const post = new Post(renderer, scene, camera, quality);
 
 const sim = new Sim(Number(Q.get('seed') || 2026));
 // (campaign) story mode: ?story=1-1 (or 1-2, 1-3); &bot=1 lets the autopilot play it (recordings)
-const storyId = Q.get('story'); const story = storyId && LEVELS.some((l) => l.id === storyId) ? new Runner(sim, storyId) : null;
+const storyId = Q.get('story'); const story = storyId && [...LEVELS, ...TRIALS].some((l) => l.id === storyId) ? new Runner(sim, storyId) : null;
 const startWave: { kind: EKind; x: number; z: number }[] = [{ kind: 'hound', x: -3, z: -2 }, { kind: 'varnisher', x: 5, z: -8 }, { kind: 'shell', x: 2, z: -4 }];
 if (!story && Q.get('enemies') !== '0') sim.wave(Q.get('wave') ? JSON.parse(Q.get('wave')!) : startWave);
 if (Q.get('passive') === '1') { sim.settings.passive = true; for (const e of sim.enemies) e.passive = true; }
@@ -111,7 +112,7 @@ const prev = { x: 0, y: 0, z: 0 }, cur = { x: 0, y: 0, z: 0 };
 const eprev = new Map<number, { x: number; y: number; z: number }>();
 
 /** (campaign) a lacquered person: Juno's model under a glossy oxblood shell with gold edging (the Lacquer's colours) */
-function lacquerView(v: CharView) {
+function lacquerView(v: CharView) { v.skin?.faceOff();
   if (!v.skin) { (v as any).lacq = false; return; }
   v.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m && (m as any).isMeshStandardMaterial) { m.color.set('#4a1216'); m.roughness = 0.08; m.metalness = 0.35; m.roughnessMap = null; m.metalnessMap = null; m.emissive?.set('#1a0505'); m.needsUpdate = true; } });
   (v as any).lacq = true;
@@ -146,8 +147,8 @@ const stars: THREE.Mesh[] = []; for (let i = 0; i < 18; i++) { const m = new THR
 const cam = { face: 0, faceHold: 0, focus: new THREE.Vector3(0, 1, 6), yaw: Math.PI, pitch: 0.17, dist: 3.6, pos: new THREE.Vector3(0, 3, 10), look: new THREE.Vector3(),
   kick: new THREE.Vector3(), wide: 0, wideK: 0, roll: 0, tilt: 0, fovT: -1, fovK: { deg: 0, inF: 6, outF: 14 }, trauma: 0, orbit: 0, orbitDur: 0, orbitDir: 1 };
 const WIDE_SUPER = new Set(['brawn', 'airmail', 'uturn', 'hangtime', 'rush']);
-const DIST: Record<FormId, number> = { human: 3.3, brawn: 6.6, onetwo: 3.9, rush: 4.1, uturn: 4.2, hangtime: 4.4, airmail: 4.8, pintsize: 1.15 };
-const SHOULDER: Record<FormId, number> = { human: 0.8, brawn: 2.0, onetwo: 1.0, rush: 1.0, uturn: 1.1, hangtime: 1.1, airmail: 1.2, pintsize: 0.16 };
+const DIST: Record<FormId, number> = perForm((f) => FORM_DEFS[f].cam[0]);
+const SHOULDER: Record<FormId, number> = perForm((f) => FORM_DEFS[f].cam[1]);
 function nearestFoe(r: number): Enemy | null { let best: Enemy | null = null, bd = r; for (const e of sim.enemies) { if (e.state === 'dead' || e.kind === 'statue') continue; const d = Math.hypot(e.b.x - sim.p.b.x, e.b.z - sim.p.b.z); if (d < bd) { bd = d; best = e; } } return best; }
 /** first hit (0..1) of the segment a->b against the yard's boxes and its fence */
 function rayBoxes(a: THREE.Vector3, b: THREE.Vector3, skipLow = false): number {
@@ -195,7 +196,7 @@ function addKick(kind: HitKind, hx: number, hy: number, hz: number) {
 
 // ------------------------------------------------------------------ events: sound, effects, camera
 let rtTo: string | null = null, brawnHeat = 0, oneFan = 0;
-const FORM_SPARK: Record<FormId, string> = { human: '#39ff88', brawn: '#7dff4a', onetwo: '#2dffb0', rush: '#b6ff3a', uturn: '#3dffa0', hangtime: '#22e07a', airmail: '#a8ffcf', pintsize: '#7fe8d8' };
+const FORM_SPARK: Record<FormId, string> = perForm((f) => FORM_DEFS[f].colour);
 function onEvent(e: SimEvent) {
   const p = sim.p;
   if (e.t === 'power' && MOVES[e.move] && MOVES[e.move].hits.length === 0) vfx.play(e.move, p.b.x, p.b.y + STATS[p.form].height * 0.5, p.b.z, [Math.sin(p.b.yaw), Math.cos(p.b.yaw)]);
@@ -534,7 +535,7 @@ function render(dt: number, alpha: number) {
   cam.face += ((cam.faceHold > 0 && !opts.reduceShake ? 2.35 : 0) - cam.face) * Math.min(1, dt * (cam.faceHold > 0 ? 3.5 : 2.5));
   const vyaw = cam.yaw + cam.face;
   const fx_ = Math.sin(vyaw), fz_ = Math.cos(vyaw), rx_ = -fz_, rz_ = fx_;
-  const pitch = cam.pitch + cam.tilt * 0.5 + (shownForm === 'brawn' ? 0.16 : 0) + cam.wideK * 0.32; // look down a little over BRAWNSTONE's fists at a small foe
+  const pitch = cam.pitch + cam.tilt * 0.5 + (shownForm === 'brawn' ? 0.05 : 0) + cam.wideK * 0.32; // look down a little over BRAWNSTONE's fists at a small foe
   const shoulder = SHOULDER[shownForm];
   const look = cam.focus.clone().add(new THREE.Vector3(rx_ * shoulder * 0.5, 0, rz_ * shoulder * 0.5));
   const want3 = new THREE.Vector3(look.x - fx_ * cam.dist * Math.cos(pitch) + rx_ * shoulder * 0.5, look.y + cam.dist * Math.sin(pitch), look.z - fz_ * cam.dist * Math.cos(pitch) + rz_ * shoulder * 0.5);
@@ -580,7 +581,12 @@ function render(dt: number, alpha: number) {
   }
   { const lim = ARENA - 0.6; cam.pos.x = Math.max(-lim, Math.min(lim, cam.pos.x)); cam.pos.z = Math.max(-lim, Math.min(lim, cam.pos.z)); }
   // (powers) never leave the smoothed camera inside a box (a wall it is swinging past): lift it out over the top
-  for (const x of sim.boxes) if (cam.pos.x > x.x0 - 0.2 && cam.pos.x < x.x1 + 0.2 && cam.pos.z > x.z0 - 0.2 && cam.pos.z < x.z1 + 0.2 && cam.pos.y < x.top + 0.3 && cam.pos.y > (x.bottom ?? 0) - 0.3 && x.top < 6) cam.pos.y = x.top + 0.3;
+  // (review of the 1-1 clip) only over a box it can still look across from (a top-down frame as play started: the camera
+  // had been lifted onto a 5 m wall beside Juno); out of a taller one it comes forward along its line of sight instead
+  for (const x of sim.boxes) if (cam.pos.x > x.x0 - 0.2 && cam.pos.x < x.x1 + 0.2 && cam.pos.z > x.z0 - 0.2 && cam.pos.z < x.z1 + 0.2 && cam.pos.y < x.top + 0.3 && cam.pos.y > (x.bottom ?? 0) - 0.3 && x.top < 6) {
+    if (x.top + 0.3 <= cam.look.y + 1.6) cam.pos.y = x.top + 0.3;
+    else { const k = rayBoxes1(cam.look, cam.pos, x); if (k < 1) cam.pos.lerpVectors(cam.look, cam.pos, Math.max(0.15, k - 0.06)); }
+  }
   cam.look.lerp(look, Math.min(1, dt * 14));
   // kicks decay: push over ~6 f, roll over ~10 f, tilt follows the launch then eases back
   cam.kick.multiplyScalar(Math.exp(-dt * 16)); cam.roll *= Math.exp(-dt * 9); cam.tilt *= Math.exp(-dt * 3);
@@ -613,7 +619,10 @@ const storyView = story ? new StoryView(scene, sim, story, fx, sfx, (key) => { c
   pview.rebuild(sim); for (const [id, r] of ev) { scene.remove(r.v.root); ev.delete(id); } syncEnemies();
 }) : null;
 // (campaign) the Knots screen (T or Tab): spend the Knots a level gives on the Spindle tree (src/ui/knots.ts)
-const knots = new KnotsScreen(['brawn', 'onetwo', 'uturn', 'rush', 'hangtime', 'airmail']);
+const knots = new KnotsScreen(['brawn', 'onetwo', 'uturn', 'rush', 'hangtime', 'airmail', 'pintsize']);
+// (skill tree) the mutations bought change the sim (`?muts=all` turns every built one on, for demos and recordings)
+function syncMuts() { sim.muts.clear(); for (const [f, slots] of Object.entries(knots.tree)) for (const sl of slots) if (sl.startsWith('M')) sim.muts.add(`${f}:${sl}`); if (Q.get('muts') === 'all') for (const sl of ['M1', 'M2', 'M3']) sim.muts.add(`pintsize:${sl}`); }
+syncMuts(); knots.onBuy = () => syncMuts();
 if (story) {
   knots.setForms([...(story.lv.forms.length ? story.lv.forms : ['brawn']), ...(story.lv.id === '1-2' ? ['onetwo'] : story.lv.id === '1-3' ? ['uturn'] : [])]);
   const knotsWas = knots.toggle.bind(knots);

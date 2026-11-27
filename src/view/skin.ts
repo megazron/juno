@@ -10,6 +10,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { JOINTS } from '../anim/rigs.ts';
 import type { JointName } from '../anim/rigs.ts';
 import { MODELS } from './models.ts';
+import { FACES } from './faces.gen.ts';
+let faceSeed = 0.61;
 
 export const NCH = 8;
 let loader: GLTFLoader | null = null;
@@ -31,7 +33,7 @@ export function loadModel(name: string): Promise<GLTF> {
     const pbr = Object.values(MODELS).some((d) => d.file === name && d.pbr);
     // phone LOD: models/<name>_lod.glb (tools/art/real/lod.mjs, about 30% of the triangles) on the mobile preset
     const l = loader;
-    p = (TEX_SUFFIX ? l.loadAsync(`./models/${name}_lod.glb`).catch(() => l.loadAsync(`./models/${name}.glb`)) : l.loadAsync(`./models/${name}.glb`)).then(async (g) => { if (pbr) g.userData.tex = await loadTex(name); return g; });
+    p = (TEX_SUFFIX ? l.loadAsync(`./models/${name}_lod.glb`).catch(() => l.loadAsync(`./models/${name}.glb`)) : l.loadAsync(`./models/${name}.glb`)).then(async (g) => { g.userData.file = name; if (pbr) g.userData.tex = await loadTex(name); return g; });
     cache.set(name, p);
   }
   return p;
@@ -41,12 +43,53 @@ export function loadModel(name: string): Promise<GLTF> {
 const VERT_HEAD = /* glsl */`
 attribute vec2 aGlow; attribute vec2 aPat;
 uniform float uVis[${NCH}]; uniform float uTime; uniform float uWave; uniform float uBillow; uniform float uMelt;
+uniform vec4 uFaceM; uniform vec4 uFaceR; uniform vec3 uFaceA;
 varying float vCh; varying float vGs; varying float vPat; varying float vPv; varying vec3 vObjP; varying vec3 vObjN;
 `;
 const VERT_BODY = /* glsl */`
   vCh = floor(aGlow.x * 16.0); vGs = aGlow.y; vPat = floor(aPat.x * 32.0); vPv = aPat.y;
   vObjP = position; vObjN = normal;
   if (uVis[int(vCh + 0.5)] < 0.5) transformed = vec3(0.0);
+  // (face rig) the head's skin moves in its bind pose, before the bones: lids close over the eyeballs (a blink every few
+  // seconds from the clock, each face on its own beat), brows lift or knit, the jaw swings on its hinge with the voice.
+  // uFaceM = eye mid xyz + half the eye distance; uFaceR = eyeball radius, mode (1 whole face, 2 jaw only), seed, on
+  if (uFaceR.w > 0.5 && aPat.y > 0.5) {
+    // the head's scale: between what the eye distance says and what the eyeball size says (an alien head with close-set eyes is bigger than its eye distance)
+    float R = uFaceR.x, U = 0.5 * (uFaceM.w / 0.0308 + R / 0.0113);
+    vec3 q = transformed - uFaceM.xyz;
+    float sx = abs(q.x) - uFaceM.w, dy = q.y, dz = q.z;
+    float ball = step(1.04 * R, length(vec3(sx, dy, dz))); // the eyeball itself stays
+    if (uFaceR.y < 1.5) {
+      float tb = uTime * 0.29 + uFaceR.z, cyc = floor(tb), ph = fract(tb);
+      float hb = fract(sin(cyc * 12.9898 + uFaceR.z * 78.233) * 43758.5453);
+      float d = (ph - (0.08 + 0.55 * hb)) / 0.29;
+      float bl = smoothstep(0.0, 0.055, d) * (1.0 - smoothstep(0.075, 0.2, d));
+      if (hb > 0.72) { float d2 = d - 0.32; bl = max(bl, smoothstep(0.0, 0.055, d2) * (1.0 - smoothstep(0.075, 0.2, d2))); }
+      bl = max(bl, uFaceA.y);
+      float front = step(-0.3 * R, dz) * ball;
+      float wx = 1.0 - smoothstep(1.2 * R, 1.8 * R, abs(sx));
+      float wU = smoothstep(1.75 * R, 0.95 * R, dy) * step(-0.2 * R, dy) * wx * front;
+      float wL = smoothstep(-1.5 * R, -0.7 * R, dy) * (1.0 - step(-0.2 * R, dy)) * wx * front;
+      if (wU + wL > 0.0) {
+        float ny = dy - bl * wU * (dy + 0.4 * R) * 0.95 + bl * wL * 0.3 * R;
+        float rr = 1.1 * R, zs = sqrt(max(0.0, rr * rr - sx * sx - ny * ny));
+        transformed.y += ny - dy; transformed.z = mix(transformed.z, max(transformed.z, uFaceM.z + zs), bl * wU);
+      }
+      float wB = smoothstep(1.35 * R, 1.9 * R, dy) * (1.0 - smoothstep(2.9 * R, 4.0 * R, dy)) * (1.0 - smoothstep(uFaceM.w + 2.2 * R, uFaceM.w + 3.4 * R, abs(q.x))) * step(-0.3 * R, dz);
+      float inner = 1.0 - smoothstep(0.3 * uFaceM.w, 1.3 * uFaceM.w, abs(q.x));
+      float br = uFaceA.z;
+      transformed.y += R * wB * (br > 0.0 ? 0.85 * br : 0.95 * br * (0.25 + inner));
+      transformed.x -= sign(q.x) * R * 0.3 * max(0.0, -br) * wB * inner;
+    }
+    float my = -0.065 * U, cy = -0.112 * U;
+    float xj = 1.0 - smoothstep(0.05 * U, 0.075 * U, abs(q.x));
+    float wJ = smoothstep(my + 0.002 * U, my - 0.009 * U, dy) * smoothstep(cy - 0.05 * U, cy - 0.012 * U, dy) * smoothstep(-0.075 * U, -0.03 * U, dz) * xj;
+    float ja = uFaceA.x * 0.3 * wJ;
+    vec2 jr = vec2(dy + 0.040 * U, dz + 0.085 * U);
+    transformed.y += (jr.x * cos(ja) - jr.y * sin(ja)) - jr.x; transformed.z += (jr.x * sin(ja) + jr.y * cos(ja)) - jr.y;
+    float wUp = smoothstep(my + 0.02 * U, my + 0.004 * U, dy) * step(my, dy) * smoothstep(-0.02 * U, 0.0, dz) * (1.0 - smoothstep(0.02 * U, 0.04 * U, abs(q.x)));
+    transformed.y += uFaceA.x * 0.003 * U * wUp;
+  }
   // 6 leglets: a travelling wave along the body (pv = position along it)
   if (vPat == 6.0) { transformed.z += sin(uTime * 9.0 - vPv * 40.0) * 0.035 * uWave; transformed.y += max(0.0, cos(uTime * 9.0 - vPv * 40.0)) * 0.02 * uWave; }
   // 5 tendrils: sway more the further down they hang (pv)
@@ -186,7 +229,7 @@ const FRAG_LIGHT = /* glsl */`
 `;
 
 function common(u: Record<string, THREE.IUniform>) {
-  return { uVis: { value: new Array(NCH).fill(1) }, uTime: u.uTime, uWave: u.uWave, uBillow: u.uBillow, uMelt: u.uMelt };
+  return { uVis: { value: new Array(NCH).fill(1) }, uTime: u.uTime, uWave: u.uWave, uBillow: u.uBillow, uMelt: u.uMelt, uFaceM: u.uFaceM, uFaceR: u.uFaceR, uFaceA: u.uFaceA };
 }
 
 export interface SkinOpts { outline: string; outlineW: number; rim?: string; rimK?: number; mark?: boolean; xray?: string; channels: Record<string, number>; colors?: Record<number, string>; spec?: number; ps?: number; inner?: string; /** (step 6) PBR base colour multiplier */ albedo?: number }
@@ -238,7 +281,11 @@ export class SkinModel {
       uGlowK: { value: new Array(NCH).fill(1) },
       uRimCol: { value: new THREE.Color(o.rim ?? '#ffffff') }, uRimK: { value: o.rimK ?? 0.25 }, uPS: { value: o.ps ?? 1 }, uInner: { value: new THREE.Color(o.inner ?? '#39ff88') }, uFace: { value: 1 },
       uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color('#ffffff') }, uRun: { value: -1 }, uSil: { value: 0 },
+      uFaceM: { value: new THREE.Vector4() }, uFaceR: { value: new THREE.Vector4() }, uFaceA: { value: new THREE.Vector3() },
     };
+    // (face rig) the eyes of this model (tools/art/face_marks.py): lids, brows and jaw are placed from them
+    const fm = FACES[String(gltf.userData.file ?? '')];
+    if (fm) { (u.uFaceM.value as THREE.Vector4).set(fm[0], fm[1], fm[2], fm[3]); (u.uFaceR.value as THREE.Vector4).set(fm[4], fm[5], (faceSeed = (faceSeed * 1.618 + 0.37) % 7.0), 1); this.hasFace = fm[5]; }
     const vis = common(u); this.u.uVis = vis.uVis;
     const tex = gltf.userData.tex as PbrTex | undefined;
     this.pbr = !!tex;
@@ -323,6 +370,12 @@ export class SkinModel {
   vis(tag: string, on: boolean) { const c = this.ch(tag); if (c >= 0) this.u.uVis.value[c] = on ? 1 : 0; }
   /** energy aura strength 0..~2 (0 hides it: no draw) and colour */
   setAura(k: number, color?: string) { this.auraK.value = k; this.aura.visible = k > 0.01; if (color) this.auraC.value.set(color); }
+  /** (face rig) 0 none, 1 whole face, 2 jaw only (masked) */
+  hasFace = 0;
+  /** jaw 0..1 (open), brow -1..1 (knit .. raised), lids 0..1 (held shut on top of the automatic blink) */
+  setFace(jaw: number, brow = 0, lids = 0) { (this.u.uFaceA.value as THREE.Vector3).set(jaw, lids, brow); }
+  /** a lacquered statue has no living face */
+  faceOff() { (this.u.uFaceR.value as THREE.Vector4).w = 0; this.hasFace = 0; }
   flash(k: number, color = '#ffffff') { this.u.uFlash.value = k; (this.u.uFlashCol.value as THREE.Color).set(color); }
   /** an extra bone (fan, tail chain, antennae) posed on top of its rest rotation (radians, XYZ) */
   pose(name: string, x: number, y: number, z: number) {
@@ -498,7 +551,10 @@ varying float vCh; varying float vGs; varying float vPat; varying float vPv; var
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { vec4 gm = texture2D(uGlowMap, vMapUv);
     totalEmissiveRadiance += (gm.r * uGlowCol[1] * uGlowK[1] + gm.g * uGlowCol[2] * uGlowK[2] + gm.b * uGlowCol[3] * uGlowK[3] + gm.a * uGlowCol[4] * uGlowK[4]) * 1.5;
-    totalEmissiveRadiance += uFlashCol * uFlash; }`)
+    // (review of the 1-3 clip) a hit used to turn the whole body into a flat white shape that the bloom spread over the frame,
+    // once per hit: the flash is now a light on the body's edges (strong at grazing angles), the middle keeps its surface
+    float flR = 1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
+    totalEmissiveRadiance += uFlashCol * uFlash * (0.16 + 0.84 * flR * flR); }`)
       .replace('#include <opaque_fragment>', `{
     vec3 nv = normalize(normal); vec3 vv = normalize(vViewPosition);
     float f = 1.0 - max(dot(nv, vv), 0.0);

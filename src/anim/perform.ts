@@ -10,9 +10,9 @@ import { RIGS } from './rigs.ts';
 
 export type Gesture = 'none' | 'point' | 'reach' | 'kneel' | 'kneel_over' | 'brace' | 'fists' | 'flinch' | 'shout' | 'wrist' | 'slump' | 'lecture' | 'bow'
   | 'kneel_wrist' | 'stance' | 'lie_reach' | 'look_up' | 'hand_chest' | 'arms_wide' | 'offer' | 'guard_up' | 'hold_wrist_up' | 'turn_back' | 'cross' | 'stagger' | 'lie' | 'kneel_hurt';
-export interface Actor { g: Gesture; prev: Gesture; t: number; look: { x: number; y: number; z: number } | null; talk: number; seed: number }
+export interface Actor { g: Gesture; prev: Gesture; t: number; look: { x: number; y: number; z: number } | null; talk: number; seed: number; /** the pose it was in when the gesture changed (so a change mid-move starts from where the body is, not from the old key pose) */ from?: PD | null; cur?: PD | null }
 export const actor0 = (seed = 0): Actor => ({ g: 'none', prev: 'none', t: 9, look: null, talk: 0, seed });
-export function setGesture(a: Actor, g: Gesture) { if (a.g === g) return; a.prev = a.g; a.g = g; a.t = 0; }
+export function setGesture(a: Actor, g: Gesture) { if (a.g === g) return; a.prev = a.g; a.g = g; a.t = 0; a.from = a.cur ? { ...a.cur } : null; }
 
 const legLen = (f: FormId) => { const o = RIGS[f].offsets; return -(o.shinL?.[1] ?? -0.4) - (o.footL?.[1] ?? -0.4); };
 /** the key poses, degrees (the rig's conventions: x < 0 raises a limb forward, z > 0 swings a left limb out; chest x > 0 leans forward; head x < 0 looks up) */
@@ -44,32 +44,58 @@ function G(g: Gesture, f: FormId, t: number, s: number): PD {
     case 'cross': return { chest: [-2, 0, 0], head: [-4, 0, 0], armL: [-58, -40, 20], foreL: [-118, 0, 0], armR: [-58, 40, -20], foreR: [-118, 0, 0] };
     case 'turn_back': return { chest: [2, 0, 0], head: [-2, 0, 0], _ry: 180 };
     // lying on the back (the actor's root is laid flat by the view): the right arm reaches up, the head lifts
-    case 'lie': return { head: [-20, 10, 0], neck: [-10, 0, 0], armL: [10, 0, 40], foreL: [-30, 0, 0], armR: [10, 0, -40], foreR: [-20, 0, 0], thighL: [-14, 0, 4], shinL: [30, 0, 0], thighR: [-30, 0, -4], shinR: [54, 0, 0] };
-    case 'lie_reach': return { ...G('lie', f, t, s), head: [-34, 16, 0], armR: [-150, 0, -10], foreR: [-20, 0, 0], armL: [-60, 0, 30], foreL: [-60, 0, 0] };
+    case 'lie': return { head: [10, 10, 0], neck: [6, 0, 0], armL: [10, 0, 40], foreL: [-30, 0, 0], armR: [10, 0, -40], foreR: [-20, 0, 0], thighL: [-14, 0, 4], shinL: [30, 0, 0], thighR: [-30, 0, -4], shinR: [54, 0, 0] };
+    case 'lie_reach': return { ...G('lie', f, t, s), chest: [8, 0, 0], neck: [12, 0, 0], head: [20, 16, 0], armR: [-150, 0, -10], foreR: [-20, 0, 0], armL: [-60, 0, 30], foreL: [-60, 0, 0] };
   }
   return {};
 }
 
-const ease = (k: number) => k * k * (3 - 2 * k);
+// (owner: "stiff poses ... weight and follow-through") a gesture is not a cross-fade. Each joint moves on its own clock:
+// the body leads and the limbs break in turn (chest, then the upper arm, the forearm 0.1 s later, the hand last), every
+// joint dips a little the other way before it goes (anticipation), runs past its key and settles back (a damped spring).
+const LAG: [string, number][] = [['hand', 0.17], ['fore', 0.1], ['arm', 0.04], ['head', 0.08], ['neck', 0.04], ['shin', 0.05], ['foot', 0.08]];
+const lagOf = (k: string) => { for (const [p, d] of LAG) if (k.startsWith(p)) return d; return 0; };
+/** 0 -> 1 with a small wind-up, an overshoot of about 9% and a settle; t in seconds since the gesture began */
+function swing(t: number): number {
+  if (t <= 0) return 0;
+  if (t < 0.07) return -0.05 * Math.sin((t / 0.07) * Math.PI);
+  const u = t - 0.07;
+  return 1 - Math.exp(-u * 7) * Math.cos(u * 8);
+}
 const NUM = ['_y', '_p', '_ry', '_hx', '_hz'] as const;
-function blend(base: PD, a: PD, b: PD, w: number): PD {
+function blend(base: PD, a: PD, b: PD, t: number): PD {
   const o: PD = { ...base };
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const wBody = Math.min(1, Math.max(0, swing(t)));
   for (const k of keys) {
-    if ((NUM as readonly string[]).includes(k)) { const x = (a as any)[k] ?? (base as any)[k] ?? 0, y = (b as any)[k] ?? (base as any)[k] ?? 0; (o as any)[k] = x + (y - x) * w; continue; }
+    // the root (height, pitch, turn) moves once, without a bounce: a kneel that overshoots goes through the floor
+    if ((NUM as readonly string[]).includes(k)) { const e = Math.min(1, t / 0.5), w = e * e * (3 - 2 * e); const x = (a as any)[k] ?? (base as any)[k] ?? 0, y = (b as any)[k] ?? (base as any)[k] ?? 0; (o as any)[k] = x + (y - x) * w; continue; }
+    const leg = k.startsWith('thigh') || k.startsWith('shin') || k.startsWith('foot');
+    const w = leg ? Math.min(1, Math.max(0, (() => { const e = Math.min(1, Math.max(0, (t - lagOf(k)) / 0.5)); return e * e * (3 - 2 * e); })())) : swing(t - lagOf(k));
     const z: V3 = ((base as any)[k] as V3) ?? [0, 0, 0];
     const x: V3 = ((a as any)[k] as V3) ?? z, y: V3 = ((b as any)[k] as V3) ?? z;
     (o as any)[k] = [x[0] + (y[0] - x[0]) * w, x[1] + (y[1] - x[1]) * w, x[2] + (y[2] - x[2]) * w];
   }
   // a gesture that sets both leg joints drives the legs itself (no foot IK); a half-blended one keeps the IK until it lands
-  for (const sd of ['L', 'R'] as const) if ((b as any)['thigh' + sd] && w < 0.5 && !(a as any)['thigh' + sd]) { delete (o as any)['thigh' + sd]; delete (o as any)['shin' + sd]; delete (o as any)['foot' + sd]; }
+  for (const sd of ['L', 'R'] as const) if ((b as any)['thigh' + sd] && wBody < 0.5 && !(a as any)['thigh' + sd]) { delete (o as any)['thigh' + sd]; delete (o as any)['shin' + sd]; delete (o as any)['foot' + sd]; }
   return o;
+}
+/** a held pose is alive: breath in the chest and shoulders, a slow shift of weight, the hands never quite still */
+function alive(pd: PD, now: number, s: number, ground: boolean) {
+  const add = (j: string, v: [number, number, number]) => { const o = (pd as any)[j] as V3 | undefined; if (o) (pd as any)[j] = [o[0] + v[0], o[1] + v[1], o[2] + v[2]]; else (pd as any)[j] = v; };
+  const br = Math.sin(now * 1.75 + s), sw = Math.sin(now * 0.55 + s * 2.1), dr = Math.sin(now * 0.9 + s * 1.3);
+  add('chest', [-1.3 * br, 0.8 * sw, 0.7 * sw]); add('spine', [0, 0, ground ? 0 : -0.9 * sw]); add('neck', [0.5 * br, -0.5 * sw, 0]);
+  add('armL', [0.9 * br + 0.8 * dr, 0, 0.9 * br]); add('armR', [0.9 * br - 0.7 * dr, 0, -0.9 * br]);
+  add('foreL', [1.4 * dr, 0, 0]); add('foreR', [-1.2 * Math.sin(now * 1.1 + s), 0, 0]);
 }
 
 /** the actor's PD: the captured idle `base`, the gesture blend, the eye line (yaw/pitch to the target in the body's frame, radians) and the talk layer */
 export function actPD(form: FormId, base: PD, a: Actor, now: number, eye: [number, number] | null): PD {
-  const w = ease(Math.min(1, a.t / 0.45));
-  const pd = blend(base, G(a.prev, form, now, a.seed), G(a.g, form, now, a.seed), w);
+  const target = G(a.g, form, now, a.seed);
+  const pd = blend(base, a.from ?? G(a.prev, form, now, a.seed), target, a.t);
+  // what the gesture layer holds now (the next gesture starts from here); only the joints a gesture owns
+  { const c: PD = {}; for (const k of new Set([...Object.keys(target), ...Object.keys(a.from ?? {})])) if ((pd as any)[k] !== undefined) (c as any)[k] = Array.isArray((pd as any)[k]) ? [...(pd as any)[k]] : (pd as any)[k]; a.cur = c; }
+  if (a.g !== 'none') alive(pd, now, a.seed, a.g.startsWith('kneel') || a.g.startsWith('lie'));
   if (eye) {
     const D = 180 / Math.PI, y = Math.max(-75, Math.min(75, eye[0] * D)), p = Math.max(-35, Math.min(35, eye[1] * D));
     const add = (j: string, k: [number, number, number]) => { const v: V3 = ((pd as any)[j] as V3) ?? [0, 0, 0]; (pd as any)[j] = [v[0] + k[0], v[1] + k[1], v[2] + k[2]]; };

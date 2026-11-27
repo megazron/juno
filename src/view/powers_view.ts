@@ -174,6 +174,20 @@ export class PowersView {
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: '#2a332d', toneMapped: false })); lamp.name = 'lamp';
       switch (p.kind) {
         case 'valve': { const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.6, 10), this.ironMat); pipe.position.y = -0.2; g.add(pipe); const w = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 22), this.ironMat); w.name = 'spin'; w.position.set(0, 0.1, -0.2); g.add(w); for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.04, 0.04), this.ironMat); s.rotation.z = i * Math.PI / 3; w.add(s); } lamp.position.set(0, 0.7, 0); break; }
+        case 'keyhole': { // a lock plate at the foot of a door, the hole 12 cm high: only an 8 cm marksman goes in
+          const plate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: '#6a5a2c', metalness: 0.85, roughness: 0.32 })); plate.position.y = 0.25; g.add(plate);
+          const hole = new THREE.Mesh(new THREE.CircleGeometry(0.045, 16), new THREE.MeshBasicMaterial({ color: '#020202' })); hole.position.set(0, 0.1, 0.027); g.add(hole);
+          const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.09), new THREE.MeshBasicMaterial({ color: '#020202' })); slot.position.set(0, 0.045, 0.027); g.add(slot);
+          const back = hole.clone(); back.rotation.y = Math.PI; back.position.z = -0.027; g.add(back); lamp.position.set(0, 0.42, 0.04); lamp.scale.setScalar(0.4);
+          break;
+        }
+        case 'trough': { // a stone trough with a water line that climbs as the orb is poured in
+          const st = new THREE.MeshStandardMaterial({ color: '#5c5a55', roughness: 0.9 });
+          for (const [w, h, d, x, y, z] of [[1.3, 0.1, 0.6, 0, 0.05, 0], [1.3, 0.4, 0.08, 0, 0.25, 0.26], [1.3, 0.4, 0.08, 0, 0.25, -0.26], [0.08, 0.4, 0.6, 0.61, 0.25, 0], [0.08, 0.4, 0.6, -0.61, 0.25, 0]] as number[][]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), st); m.position.set(x, y, z); m.castShadow = true; g.add(m); }
+          const water = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 0.44), new THREE.MeshStandardMaterial({ color: '#2a6a72', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.85, emissive: '#0a3a3a', emissiveIntensity: 0.6 })); water.rotation.x = -Math.PI / 2; water.name = 'water'; water.position.y = 0.11; g.add(water);
+          lamp.position.set(0.61, 0.52, 0);
+          break;
+        }
         case 'lever': { const plate = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.1), this.ironMat); g.add(plate); const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.08), new THREE.MeshStandardMaterial({ color: '#7a6a3a', metalness: 0.6, roughness: 0.4 })); arm.geometry.translate(0, 0.35, 0); arm.position.set(0, 0, 0.12); arm.rotation.x = -0.6; arm.name = 'arm'; g.add(arm); lamp.position.set(0.4, 0.5, 0.08); break; }
         case 'vane': { const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3, 8), this.ironMat); mast.position.y = -1.5; g.add(mast); const hub = new THREE.Group(); hub.name = 'spin'; hub.position.z = -0.15; for (let i = 0; i < 4; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.03), new THREE.MeshStandardMaterial({ color: '#c9c2b0', roughness: 0.6 })); bl.geometry.translate(0, 0.5, 0); bl.rotation.z = i * Math.PI / 2; hub.add(bl); } g.add(hub); lamp.position.set(0, 0.4, 0.1); break; }
         case 'plate': { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.95, 0.12, 24), this.ironMat); pl.position.y = 0.06; pl.name = 'plate'; g.add(pl); const rg = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 32), new THREE.MeshBasicMaterial({ color: '#244a32', toneMapped: false })); rg.rotation.x = -Math.PI / 2; rg.position.y = 0.125; rg.name = 'glyph'; g.add(rg); lamp.position.set(0, 0.16, 0); break; }
@@ -230,6 +244,42 @@ export class PowersView {
         fx.ring(e.x, e.y + 0.05, e.z, 0.1, 3.5, '#bff7ee', 0.6, true); for (let i = 0; i < 10; i++) fx.puff(e.x + rnd(-6, 6), rnd(7, 9), e.z + rnd(-6, 6), 3, '#9fb6b6', 2.4, 1, 2.2, 0); this.shake(0.4);
         break;
       }
+      // ---- PINTSIZE, the rest of its book: each its own picture
+      case 'bankshot': { // the lance kinks at the wall: a flat splash crown on the face it hit, and a bright bead where it turned
+        fx.ring(e.x, e.y, e.z, 0.02, 0.45, '#e4fffa', 0.2, false, this.cam); fx.ring(e.x, e.y, e.z, 0.1, 0.02, '#7fe8d8', 0.25, false, this.cam);
+        fx.spark(e.x, e.y, e.z, 14, '#f2fffb', 4, { dir: [e.dx, e.dy + 0.4, e.dz], spread: 0.9, size: 0.014, life: 0.35, g: 7 });
+        this.hud.say(e.left ? 'BANK SHOT' : 'DOUBLE BANK', HERO.pintsize, 0.5);
+        break;
+      }
+      case 'decoy': this.hud.say('MIST DECOY', HERO.pintsize, 0.7); for (let i = 0; i < 10; i++) fx.puff(e.x + rnd(-0.08, 0.08), e.y + rnd(0, 0.1), e.z + rnd(-0.08, 0.08), 1, '#e8f6f3', 0.08, 0.3, 0.6, 0.4); fx.spark(e.x, e.y + 0.05, e.z, 10, '#f2fffb', 0.8, { size: 0.008, life: 0.7, g: 0 }); break;
+      case 'pour': this.hud.say(e.n ? 'FILL TROUGH' : 'ORB EMPTY', HERO.pintsize, 0.7); break;
+      case 'fill': { // a stream from the orb arcs into the trough; the water line climbs a sixth each charge
+        for (let i = 0; i < 9; i++) { const k = i / 8; fx.spark(cur.x + (e.x - cur.x) * k, cur.y + 0.1 + Math.sin(k * Math.PI) * 0.5 + (e.y - cur.y) * k, cur.z + (e.z - cur.z) * k, 1, '#bff7ee', 0.4, { size: 0.02, life: 0.3, g: 5 }); }
+        fx.ring(e.x, e.y + 0.02, e.z, 0.05, 0.45, '#e4fffa', 0.3, true); this.hud.say(`TROUGH ${e.n} / 6`, HERO.pintsize, 0.45);
+        break;
+      }
+      case 'flood': { // the orb bursts: a wall of water with a white crest rolls out 10 m (stepFlood draws the front)
+        this.hud.say('FLASH FLOOD', '#f2fffb', 1.2); this.floodT = 0; this.floodAt.set(e.x, 0, e.z); this.floodYaw = e.yaw; this.shake(0.6);
+        fx.ring(e.x, 0.05, e.z, 0.2, 3, '#e4fffa', 0.5, true); fx.spark(e.x, 0.3, e.z, 40, '#f2fffb', 9, { up: 5, size: 0.03, life: 0.7, g: 12 });
+        break;
+      }
+      case 'washed': fx.spark(e.x, e.y, e.z, 26, '#e4fffa', 8, { up: 4, size: 0.03, life: 0.6, g: 12 }); fx.ring(e.x, 0.05, e.z, 0.2, 1.4, '#bff7ee', 0.4, true); break;
+      case 'quench': for (let i = 0; i < 8; i++) fx.puff(e.x + rnd(-0.3, 0.3), e.y + rnd(-0.2, 0.4), e.z + rnd(-0.3, 0.3), 1, '#f0f4f2', 0.5, 0.6, 1.4, 2.2); this.hud.say('STEAMED', '#f0f4f2', 0.6); break;
+      case 'deepride': this.hud.say(e.machine ? 'DEEP RIDE: IN THE JOINTS' : 'DEEP RIDE', HERO.pintsize, 0.9); break;
+      case 'deepspark': { // the machine shorts from inside: hard yellow-white arcs out of a joint, a wisp of smoke
+        fx.spark(e.x, e.y, e.z, 9, '#fff2b0', 5, { size: 0.02, life: 0.22, g: 9 }); fx.spark(e.x, e.y, e.z, 3, '#9fd8ff', 7, { size: 0.03, life: 0.12, stretch: 4 });
+        if (Math.random() < 0.5) fx.puff(e.x, e.y, e.z, 1, '#3a3a3a', 0.18, 0.4, 0.9, 1.2);
+        break;
+      }
+      case 'deepfall': fx.ring(e.x, 0.05, e.z, 0.3, 2.4, e.machine ? '#fff2b0' : '#bff7ee', 0.4, true); fx.spark(e.x, e.y, e.z, 30, '#fff2b0', 8, { size: 0.03 }); for (let i = 0; i < 6; i++) fx.puff(e.x + rnd(-0.5, 0.5), 0.2, e.z + rnd(-0.5, 0.5), 1, '#4a4a48', 0.6, 0.5, 1.5, 0.8); this.shake(0.5); this.hud.say(e.machine ? 'SEIZED' : 'SHAKEN OFF', '#fff2b0', 0.8); break;
+      case 'bubblefloat': this.bubbleOn = !!e.on; if (!e.on) { fx.ring(e.x, e.y + 0.05, e.z, 0.03, 0.35, '#e4fffa', 0.2, false, this.cam); fx.spark(e.x, e.y + 0.05, e.z, 14, '#e4fffa', 2.5, { size: 0.012, life: 0.35, g: 6 }); } else this.hud.say('BUBBLE FLOAT', HERO.pintsize, 0.6); break;
+      case 'keyhole': {
+        if (e.phase === 'in') { this.hud.say('KEYHOLE', HERO.pintsize, 0.7); fx.spark(e.x, e.y, e.z, 6, '#bff7ee', 0.8, { size: 0.008, life: 0.4, g: 1 }); }
+        else if (e.phase === 'click') { fx.spark(e.x, e.y + 0.3, e.z, 8, '#ffe9a8', 2, { size: 0.014, life: 0.25 }); fx.ring(e.x, e.y + 0.3, e.z, 0.02, 0.3, '#ffe9a8', 0.2, false, this.cam); }
+        else fx.spark(e.x, e.y + 0.03, e.z, 8, '#bff7ee', 1.2, { up: 1, size: 0.01, life: 0.35 });
+        break;
+      }
+      case 'pin': this.hud.say('PIN POINT x4: MARKED', '#f2fffb', 0.7); break;
       case 'rideleap': this.hud.say('RIDE ALONG', HERO.pintsize, 0.6); fx.spark(cur.x, cur.y, cur.z, 8, '#bff7ee', 2, { up: 2, size: 0.012, life: 0.3 }); break;
       case 'ridejab': fx.spark(e.x, e.y, e.z, 5, '#f2fffb', 2.5, { size: 0.014, life: 0.25 }); fx.ring(e.x, e.y, e.z, 0.02, 0.18, '#7fe8d8', 0.14, false, this.cam); break;
       case 'ridecrash': fx.spark(e.x, e.y, e.z, 18, '#ffe0a0', 7, { size: 0.03 }); fx.ring(e.x, 0.06, e.z, 0.2, 1.6, '#f2fffb', 0.3, true); this.shake(0.35); this.hud.say('CRASH', '#ffe0a0', 0.5); break;
@@ -312,7 +362,7 @@ export class PowersView {
       case 'twister': { const z = sim.zones.find((q) => q.kind === 'tornado'); if (z) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, r = rnd(0.6, 2.6), y = rnd(0, 5); fx.puff(z.x + Math.cos(a) * r, y, z.z + Math.sin(a) * r, 1, '#9a9488', 0.5 + y * 0.08, 3, 0.6, 2); if (i === 0) fx.chunk(z.x + Math.cos(a) * r, y, z.z + Math.sin(a) * r, 1, '#34322f', 3, 0.08); } break; }
       case 'blowback': fx.spark(e.x, e.y, e.z, 8, '#eef6f0', 6, { size: 0.025 }); this.hud.say('BLOWN BACK', HERO.airmail, 0.4); break;
       // the yard
-      case 'prop': { fx.ring(e.x, e.y, e.z, 0.2, 1.8, '#7dff4a', 0.5, false, this.cam); fx.spark(e.x, e.y, e.z, 24, '#b6ff3a', 6, { size: 0.035 }); const name: Record<string, string> = { gate: 'GATE BROKEN', plate: 'PLATE HELD', valve: 'VALVE OPEN', vane: 'VANE SPINNING', lever: 'LEVER PULLED', gong: 'GONG STRUCK', beacon: 'BEACON LIT', flag: 'FLAG RAISED' }; this.hud.say(`${name[e.kind] ?? 'DONE'}  ${e.n}/${e.of}`, '#b6ff3a', 1.0); break; }
+      case 'prop': { fx.ring(e.x, e.y, e.z, 0.2, 1.8, '#7dff4a', 0.5, false, this.cam); fx.spark(e.x, e.y, e.z, 24, '#b6ff3a', 6, { size: 0.035 }); const name: Record<string, string> = { gate: 'GATE BROKEN', plate: 'PLATE HELD', valve: 'VALVE OPEN', vane: 'VANE SPINNING', lever: 'LEVER PULLED', gong: 'GONG STRUCK', beacon: 'BEACON LIT', flag: 'FLAG RAISED', keyhole: 'LOCK PICKED', trough: 'TROUGH FULL' }; this.hud.say(`${name[e.kind] ?? 'DONE'}  ${e.n}/${e.of}`, '#b6ff3a', 1.0); break; }
       case 'trial': if (!sim.allowed) this.hud.say('YARD TRIAL COMPLETE: every thread answered', '#d8ffe6', 2.4); break;
       case 'zipdone': break;
     }
@@ -350,8 +400,48 @@ export class PowersView {
   }
 
   // ------------------------------------------------------------------ per frame
+  // (PINTSIZE) Flash Flood's wave front, the Bubble Float bubble, Pin Point marks
+  floodT = -1; floodAt = new THREE.Vector3(); floodYaw = 0; floodG: THREE.Group | null = null; bubbleOn = false; bubbleM: THREE.Mesh | null = null; pinM = new Map<number, THREE.Mesh>();
+  stepPint(sim: Sim, dt: number, pv: CharView) {
+    const fx = this.fx;
+    if (this.floodT >= 0) {
+      if (!this.floodG) {
+        const g = new THREE.Group();
+        const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 4, true, -0.62, 1.24), new THREE.MeshStandardMaterial({ color: '#5fb8c4', roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.6, side: THREE.DoubleSide, emissive: '#1a5a66', emissiveIntensity: 0.7, depthWrite: false })); wall.name = 'wall'; wall.geometry.translate(0, 0.5, 0);
+        const crest = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 40, 1.24), new THREE.MeshBasicMaterial({ color: new THREE.Color('#f2fffb').multiplyScalar(1.6), transparent: true, opacity: 0.95 })); crest.name = 'crest'; crest.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 0.62);
+        const sheet = new THREE.Mesh(new THREE.CircleGeometry(1, 40, Math.PI / 2 - 0.62, 1.24), new THREE.MeshStandardMaterial({ color: '#2a5a62', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); sheet.name = 'sheet'; sheet.rotation.x = -Math.PI / 2; sheet.position.y = 0.03;
+        g.add(wall, crest, sheet); this.floodG = g; this.root.add(g);
+      }
+      this.floodT += dt; const k = Math.min(1, this.floodT / 0.5), R = 0.4 + 9.6 * k, late = Math.max(0, (this.floodT - 0.5) / 0.9), g = this.floodG;
+      g.visible = late < 1; g.position.copy(this.floodAt); g.rotation.y = this.floodYaw;
+      const hgt = (0.5 + 1.1 * Math.sin(k * Math.PI * 0.85)) * (1 - late);
+      const wall = g.getObjectByName('wall') as THREE.Mesh, crest = g.getObjectByName('crest') as THREE.Mesh, sheet = g.getObjectByName('sheet') as THREE.Mesh;
+      wall.scale.set(R, Math.max(0.01, hgt), R); (wall.material as THREE.MeshStandardMaterial).opacity = 0.6 * (1 - late);
+      crest.scale.set(R, R, 1 + hgt * 3); crest.position.y = hgt; (crest.material as THREE.MeshBasicMaterial).opacity = 0.95 * (1 - late);
+      sheet.scale.set(R, R, 1); (sheet.material as THREE.MeshStandardMaterial).opacity = 0.55 * (1 - late);
+      if (late <= 0) for (let i = 0; i < 6; i++) { const a = this.floodYaw + rnd(-0.6, 0.6), x = this.floodAt.x + Math.sin(a) * R, z = this.floodAt.z + Math.cos(a) * R; fx.spark(x, hgt * rnd(0.6, 1), z, 2, '#f2fffb', 3, { dir: [Math.sin(a), 0.6, Math.cos(a)], spread: 0.5, size: 0.03, life: 0.4, g: 9 }); if (i < 2) fx.puff(x, 0.15, z, 1, '#e8f6f3', 0.5, 0.8, 0.7, 0.3); }
+      if (late >= 1) this.floodT = -1;
+    }
+    // the bubble: the orb blown up round it, a thin skin that catches the light, wobbling
+    const want = this.bubbleOn && sim.p.form === 'pintsize' && sim.p.move?.id === 'p_A2';
+    if (want && !this.bubbleM) { this.bubbleM = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.MeshPhysicalMaterial({ color: '#dffaf5', roughness: 0.02, metalness: 0, transmission: 0, transparent: true, opacity: 0.28, clearcoat: 1, clearcoatRoughness: 0.02, emissive: '#7fe8d8', emissiveIntensity: 0.25, depthWrite: false })); this.bubbleM.renderOrder = 7; this.root.add(this.bubbleM); }
+    if (this.bubbleM) {
+      this.bubbleM.visible = want;
+      if (want) { const b = sim.p.b, t = performance.now() / 1000, w = 0.06 * Math.sin(t * 7); this.bubbleM.position.set(b.x, b.y + 0.05, b.z); this.bubbleM.scale.set(0.11 * (1 + w), 0.11 * (1 - w), 0.11 * (1 + w)); if (Math.random() < 0.25) fx.spark(b.x + rnd(-0.1, 0.1), b.y - 0.04, b.z + rnd(-0.1, 0.1), 1, '#e4fffa', 0.2, { size: 0.006, life: 0.5, g: 1.5 }); }
+    }
+    // Pin Point: a thin reticle stays on the marked foe's back
+    const pins = sim.p.pw.pins;
+    for (const [id, m] of this.pinM) if (!((pins[id] ?? 0) > 0) || !sim.enemyById(id)) { this.root.remove(m); this.pinM.delete(id); }
+    for (const k of Object.keys(pins)) {
+      const id = Number(k), e = sim.enemyById(id); if (!e) continue;
+      let m = this.pinM.get(id);
+      if (!m) { m = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.19, 4, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color('#f2fffb').multiplyScalar(1.5), transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false })); m.renderOrder = 30; this.pinM.set(id, m); this.root.add(m); }
+      m.position.set(e.b.x, e.b.y + e.b.h * 0.6, e.b.z); if (this.cam) m.quaternion.copy(this.cam.quaternion); m.rotateZ(performance.now() / 500); m.scale.setScalar(1 + 0.15 * Math.sin(performance.now() / 120));
+    }
+    void pv;
+  }
   update(sim: Sim, dt: number, cam: THREE.Camera, pv: CharView, enemyView: (e: Enemy) => CharView | null) {
-    this.t += dt; this.cam = cam; const t = this.t, p = sim.p;
+    this.t += dt; this.cam = cam; this.stepPint(sim, dt, pv); const t = this.t, p = sim.p;
     this.funnelMat.uniforms.uT.value = t; this.draftMat.uniforms.uT.value = t;
     // dynamic boxes
     const live = new Set<Box>();
@@ -382,6 +472,7 @@ export class PowersView {
       if (pr.kind === 'valve' && spin) { spin.rotation.y = pr.on ? Math.min(pr.t * 0.12, 9) : 0; if (pr.on && Math.random() < 0.3) this.fx.puff(pr.x, pr.y + 0.9, pr.z, 1, '#e8f0ec', 0.3, 0.5, 1.2, 1.8); }
       if (pr.kind === 'vane' && spin) spin.rotation.z += dt * (pr.on ? 9 : 0.4);
       if (pr.kind === 'gong' && spin) spin.rotation.x = pr.on ? Math.sin(pr.t * 0.25) * 0.4 * Math.exp(-pr.t / 120) : 0;
+      if (pr.kind === 'trough') { const w = g.getObjectByName('water'); if (w) { const want = 0.11 + 0.3 * Math.min(1, (pr.fill ?? 0) / 6); w.position.y += (want - w.position.y) * Math.min(1, dt * 4); } }
       if (pr.kind === 'lever') { const arm = g.getObjectByName('arm'); if (arm) arm.rotation.x = pr.on ? 0.9 : -0.6; }
       if (pr.kind === 'plate') { const pl = g.getObjectByName('plate'); if (pl) pl.position.y = pr.on ? 0.0 : 0.06; const gl = g.getObjectByName('glyph') as THREE.Mesh; if (gl) (gl.material as THREE.MeshBasicMaterial).color.set(pr.on ? '#7dff4a' : p.pw.fortressF > 0 && Math.hypot(pr.x - p.b.x, pr.z - p.b.z) < 1.3 ? '#3dbf6a' : '#244a32'); }
       if (pr.kind === 'flag') { const c = g.getObjectByName('cloth') as THREE.Mesh; if (c) { c.position.y = pr.on ? 1.9 : 0.9; (c.material as THREE.MeshStandardMaterial).color.set(pr.on ? '#39ff88' : '#2a3a30'); (c.material as THREE.MeshStandardMaterial).emissive.set(pr.on ? '#1a6a3a' : '#000000'); c.rotation.y = Math.sin(t * 3) * 0.2; } }
@@ -438,6 +529,12 @@ export class PowersView {
         m.traverse((o) => { const mm = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (mm && mm.isMeshBasicMaterial) mm.opacity = (o.userData.o ?? 0.1) * Math.min(1, k / 30) * fadeOut; });
         if (Math.random() < 0.3) this.fx.puff(z.x + rnd(-z.r, z.r) * 0.8, rnd(0.05, 0.5), z.z + rnd(-z.r, z.r) * 0.8, 1, '#cfe2de', 0.7, 0.5, 1.6, 0.2);
       }
+      else if (z.kind === 'decoy') {
+        m.position.y = 0.004 * Math.sin(k * 0.12); m.rotation.y = Math.sin(k * 0.05) * 0.5;
+        m.traverse((o) => { const mm = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (mm && mm.isMeshBasicMaterial) mm.opacity = (o.userData.o ?? 0.5) * fadeIn * fadeOut * (0.8 + 0.2 * Math.sin(k * 0.4)); });
+        if (Math.random() < 0.35) this.fx.spark(z.x + rnd(-0.03, 0.03), rnd(0.01, 0.09), z.z + rnd(-0.03, 0.03), 1, '#f2fffb', 0.15, { size: 0.006, life: 0.5, g: -0.3 });
+        if (k % 40 === 0) this.fx.ring(z.x, 0.02, z.z, 0.05, 0.5, '#ffd27a', 0.5, true); // the bait calls: a warm ring the foes read as a target
+      }
       else if (z.kind === 'tornado') { m.scale.set(1.0 * fadeIn, 1.4 * fadeIn, 1.0 * fadeIn); m.rotation.y -= dt * 6; this.funnelMat.uniforms.uK.value = fadeOut; }
     }
     for (const [id, m] of this.zoneMeshes) if (!zl.has(id)) { this.root.remove(m); this.zoneMeshes.delete(id); dispose(m, true); }
@@ -492,6 +589,14 @@ export class PowersView {
         const a = i * 2.39996, r = 5.4 * Math.sqrt((i + 0.5) / 26), s = rnd(1.3, 2.4), o = rnd(0.07, 0.13);
         const mm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: i % 3 ? '#b9cfcb' : '#d9ece8', transparent: true, opacity: o, depthWrite: false, fog: true }));
         mm.position.set(Math.cos(a) * r, rnd(0.1, 0.5), Math.sin(a) * r); mm.scale.set(s, s * rnd(0.3, 0.5), s); mm.userData.o = o; mm.renderOrder = 6; g.add(mm);
+      }
+      return g;
+    }
+    if (kind === 'decoy') {
+      // a figure of mist the size of PINTSIZE: a body, a head, the orb on its back, all of it drifting and glittering
+      const g = new THREE.Group(), geo = new THREE.IcosahedronGeometry(1, 2);
+      for (const [x, y, z, sx, sy] of [[0, 0.035, 0, 0.022, 0.035], [0, 0.072, 0, 0.016, 0.016], [0, 0.05, -0.03, 0.02, 0.02], [0.018, 0.02, 0, 0.008, 0.02], [-0.018, 0.02, 0, 0.008, 0.02]]) {
+        const mm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#e8f6f3', transparent: true, opacity: 0.55, depthWrite: false })); mm.position.set(x, y, z); mm.scale.set(sx, sy, sx); mm.userData.o = 0.55; g.add(mm);
       }
       return g;
     }

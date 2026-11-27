@@ -5,7 +5,7 @@
 import type { Sim, Box, EKind, Enemy, SimEvent, EAttack } from './sim.ts';
 import { EATK } from './sim.ts';
 import type { FormId } from './moves.ts';
-import type { PropKind } from './powers.ts';
+import type { Prop, PropKind } from './powers.ts';
 import type { Gesture } from '../anim/perform.ts';
 
 // ------------------------------------------------------------------ data
@@ -44,14 +44,14 @@ export interface Level { id: string; name: string; region: string; world: 'ferry
 
 // ------------------------------------------------------------------ layout helpers
 const box = (x0: number, x1: number, z0: number, z1: number, top: number, look: string, ex: Partial<Box> = {}): Box => ({ x0, x1, z0, z1, top, name: look, look, ...ex } as Box);
-function clearStage(s: Sim, boxes: Box[], o: { water?: { x0: number; x1: number; z0: number; z1: number }[]; anchors?: { x: number; y: number; z: number }[]; props?: [PropKind, number, number, number][] } = {}) {
+function clearStage(s: Sim, boxes: Box[], o: { water?: { x0: number; x1: number; z0: number; z1: number }[]; anchors?: { x: number; y: number; z: number }[]; props?: [PropKind, number, number, number, Partial<Prop>?][] } = {}) {
   s.enemies = []; s.respawnQ = []; s.lastWave = []; s.projs = []; s.shots = []; s.zones = []; s.traps = []; s.bubbles = []; s.tethers = [];
   s.boxes = boxes.map((b) => ({ ...b }));
   s.water = (o.water ?? []).map((w) => ({ ...w }));
   s.anchors = (o.anchors ?? []).map((a) => ({ ...a }));
   s.props = [];
-  for (const [kind, x, y, z] of o.props ?? []) {
-    s.props.push({ id: s.nextId++, kind, x, y, z, on: false, t: 0, hint: '' });
+  for (const [kind, x, y, z, ex] of o.props ?? []) {
+    s.props.push({ id: s.nextId++, kind, x, y, z, on: false, t: kind === 'keyhole' ? 100 : 0, hint: '', ...(ex ?? {}) });
     if (kind === 'gate') s.boxes.push({ x0: x - 1.4, x1: x + 1.4, z0: z - 0.3, z1: z + 0.3, top: 2.6, name: 'rubble gate', kind: 'rubble', dyn: true });
   }
 }
@@ -98,7 +98,14 @@ function chimB(s: Sim) {
 function chimC(s: Sim) {
   clearStage(s, [box(-18, -15.5, -18, -15.5, 3.0, 'stack'), box(15.5, 18, -18, -15.5, 3.0, 'stack'), box(-18, -15.5, 15.5, 18, 3.0, 'stack'), box(15.5, 18, 15.5, 18, 3.0, 'stack'), box(-3, 3, -18, -16.5, 1.2, 'parapet')]);
 }
-export const LAYOUTS = { deckA, deckB, kilnA, kilnB, kilnC, chimA, chimB, chimC };
+// The Mott's trial (PINTSIZE): a locked store with a keyhole at the foot of its door, a stone trough inside (the water scale),
+// a pressure plate in the yard that an 8 cm marksman cannot weigh down, a water channel to harvest from
+function mottA(s: Sim) {
+  clearStage(s, [box(4, 4.4, -10, -4, 3, 'brickwall'), box(11.6, 12, -10, -4, 3, 'brickwall'), box(4, 12, -10, -9.6, 3, 'brickwall'), box(4, 7.4, -4.4, -4, 3, 'brickwall'), box(8.6, 12, -4.4, -4, 3, 'brickwall'),
+    box(7.4, 8.6, -4.4, -4, 3, 'shutter', { name: 'store door' }), box(-6, -3, 4, 6, 1.0, 'pallet'), box(-18, -1.4, -14.6, -13.4, 2.6, 'brickwall'), box(1.4, 18, -14.6, -13.4, 2.6, 'brickwall'), box(-1.4, 1.4, -14.6, -13.4, 2.6, 'shutter', { name: 'mott gate' })],
+    { water: [{ x0: -13, x1: -10, z0: 1, z1: 8 }], props: [['keyhole', 8, 0, -3.85, { tx: 8, tz: -5.3 }], ['trough', 8, 0, -8, { fill: 0 }], ['plate', -6, 0, -3]] });
+}
+export const LAYOUTS = { mottA, deckA, deckB, kilnA, kilnB, kilnC, chimA, chimB, chimC };
 void deckEdge;
 
 // ------------------------------------------------------------------ the lines (original; voiced by tools/vo/make_vo.py)
@@ -108,6 +115,7 @@ export const SPEAKERS: Record<string, { name: string; color: string; voice: stri
   ennis: { name: 'ENNIS', color: '#9dd8ff', voice: 'ennis' }, sevh: { name: 'PRIME CONSERVATOR SEVH', color: '#e0b25a', voice: 'sevh' },
   hakka: { name: 'HAKKA-RU', color: '#7dff4a', voice: 'hakka' }, ixa: { name: 'IXA VARR', color: '#2dffb0', voice: 'ixa' },
   oreth: { name: 'GUILDMASTER ORETH', color: '#3dffa0', voice: 'oreth' }, brack: { name: 'FOREMAN BRACK', color: '#bfe8e2', voice: 'brack' },
+  pim: { name: 'PIM OF THE MOTT', color: '#7fe8d8', voice: 'pim' },
   corr: { name: 'VARNISH KNIGHT CORR', color: '#e0b25a', voice: 'corr' }, halcyon: { name: 'HALCYON P.A.', color: '#c9c9c9', voice: 'halcyon' },
 };
 
@@ -125,7 +133,7 @@ export const CUTS: Record<string, Cut> = {
       cast: [{ who: 'juno', g: 'look_up', look: 'light' }, { who: 'juno', g: 'point', look: 'light', at: 50 }, { who: 'juno', g: 'flinch', look: 'light', at: 140 }] },
     { f: 150, from: P(0.1, 0.95, 4.6), to: P(0.25, 0.8, 3.8), look: P(1.0, 0.45, 1.6), letter: true, flash: true, fov: 40, act: (s, r) => { s.p.b.x = 0; s.p.b.z = 1.6; s.p.b.yaw = Math.PI / 2; r.ennis(s, true); }, line: L('c3', 'ennis', 'Your arm. Give me your arm. There is no time to be afraid.'),
       cast: [{ who: 'juno', g: 'flinch', look: 'face:ennis' }, { who: 'juno', g: 'kneel_over', look: 'face:ennis', at: 40 }, { who: 'ennis', g: 'lie', look: null }, { who: 'ennis', g: 'lie_reach', look: null, at: 30 }] },
-    { f: 190, from: P(0.0, 1.6, 3.7), to: P(0.2, 1.4, 3.3), look: P(0.5, 0.42, 1.6), letter: true, fov: 34, line: L('c4', 'ennis', 'Do not let them keep us. Whatever they promise you. Do not let them keep us.'),
+    { f: 190, from: P(0.5, 1.7, 4.2), to: P(0.7, 1.5, 3.8), look: P(1.05, 0.4, 1.6), letter: true, fov: 38, line: L('c4', 'ennis', 'Do not let them keep us. Whatever they promise you. Do not let them keep us.'),
       cast: [{ who: 'juno', g: 'kneel_over', look: 'face:ennis' }, { who: 'ennis', g: 'lie_reach', look: null }, { who: 'ennis', g: 'lie', look: null, at: 120 }] },
     { f: 120, from: P(1.0, 0.8, 2.7), to: P(0.8, 0.72, 2.4), look: 'wrist', letter: true, fov: 26,
       cast: [{ who: 'juno', g: 'kneel_wrist', look: 'wrist' }] },
@@ -160,6 +168,17 @@ export const CUTS: Record<string, Cut> = {
       cast: [{ who: 'juno', g: 'hand_chest', look: [-30, 3, 40] }, { who: 'juno', g: 'slump', look: null, at: 100 }] },
   ] },
   // 1-2
+  // the Mott's trial: Pim is 8 cm tall, so the camera goes down to the cobbles for her and Juno kneels to listen
+  pim: { id: 'pim', music: 'memory', shots: [
+    { f: 190, from: P(1.9, 0.75, 10.9), to: P(1.6, 0.6, 10.5), look: 'face:npc', letter: true, fov: 34, act: (s) => { s.p.b.x = 0.6; s.p.b.z = 9.5; s.p.b.yaw = Math.PI; }, line: L('pm1', 'pim', 'Down here. Lower. You are very loud for someone asking to be small.'),
+      cast: [{ who: 'juno', g: 'look_up', look: [0.6, 3, 5] }, { who: 'juno', g: 'kneel', look: 'face:npc', at: 60 }, { who: 'npc', g: 'point', look: 'face:juno' }] },
+    { f: 200, from: P(0.98, 0.13, 8.8), to: P(0.92, 0.1, 8.68), look: 'face:npc', letter: true, fov: 18, line: L('pm2', 'pim', 'A Mott does not hit hard. A Mott waits. Three shots, each one where it is weak. Show me you can wait.'),
+      cast: [{ who: 'npc', g: 'lecture', look: 'face:juno' }, { who: 'npc', g: 'cross', look: 'face:juno', at: 110 }, { who: 'juno', g: 'kneel', look: 'face:npc' }] },
+  ] },
+  pim_done: { id: 'pim_done', music: 'memory', shots: [
+    { f: 200, from: P(1.0, 0.14, 8.85), to: P(0.93, 0.1, 8.7), look: 'face:npc', letter: true, fov: 18, line: L('pm3', 'pim', 'There. Nobody saw you, and it is done. That is all we ever were. Take the shape, and take the patience with it.'),
+      cast: [{ who: 'npc', g: 'hand_chest', look: 'face:juno' }, { who: 'npc', g: 'bow', look: 'face:juno', at: 130 }] },
+  ] },
   hakka: { id: 'hakka', music: 'memory', shots: [
     { f: 170, from: P(1.6, 0.6, 3.4), to: P(1.3, 0.5, 2.9), mode: 'ots', who: 'juno', look: 'face:npc', letter: true, fov: 42, line: L('h1', 'hakka', 'You wear my thread, small one. Then you will build with my crew, or you will not wear it.'),
       cast: [{ who: 'npc', g: 'point', look: 'face:juno' }, { who: 'npc', g: 'cross', look: 'face:juno', at: 90 }, { who: 'juno', g: 'none', look: 'face:npc' }] },
@@ -380,6 +399,26 @@ export const LEVELS: Level[] = [
     ] },
 ];
 
+/** Kinship Trials of the forms after region 1, playable by themselves (`?story=T-8`) until their own levels are built */
+export const TRIALS: Level[] = [
+  { id: 'T-8', name: "The Marksman's Patience", region: 'Kinship Trial', world: 'kilnworks', goal: "Earn the Mott's shape", forms: ['brawn', 'pintsize'], pages: [],
+    knots: [{ x: 8, y: 0.3, z: -6.5, stage: 0 }, { x: 10.5, y: 0.3, z: -8.5, stage: 0 }, { x: -11.5, y: 0.3, z: 9, stage: 0 }],
+    beats: [
+      { k: 'stage', layout: mottA, at: [0, 10, Math.PI] },
+      { k: 'allow', forms: ['brawn', 'pintsize'] },
+      { k: 'cut', id: 'pim' },
+      { k: 'trial', id: 'pim', form: 'pintsize', person: 'Pim', npc: [0.6, 0, 8.2], goal: 'Three weak-point Dew Lances (E): wait for the wind-up, or shoot it in the back', count: ofKind('weak'), need: 3, spawn: [{ kind: 'hound', x: -3, z: 2 }, { kind: 'shell', x: 3, z: 0 }] },
+      { k: 'cut', id: 'pim_done' },
+      { k: 'goal', text: 'Open the store and fill the water scale' },
+      { k: 'puzzle', props: ['keyhole'], hint: 'The store is locked from inside. Something small could use the keyhole', opens: 'store door',
+        steps: { keyhole: 'PINTSIZE (8): walk into the keyhole at the foot of the door' }, pip: ['Pip: nobody my size is getting through that door. Somebody a LOT smaller might.', 'Pip: the keyhole. Be PINTSIZE (8) and walk straight into it.'] },
+      { k: 'puzzle', props: ['plate', 'trough'], hint: 'The scale needs water in the trough and a weight on the yard plate', opens: 'mott gate',
+        steps: { trough: 'PINTSIZE: Harvest (hold R; faster by the water channel) and pour the orb into the trough (R beside it). Six charges', plate: 'PINTSIZE weighs nothing: BRAWNSTONE (1), Fortress (hold C) on the plate' },
+        pip: ['Pip: two things. Water in the trough, and something heavy on that plate. You are 8 cm tall right now. Think about which one you are good for.', 'Pip: pour as PINTSIZE (hold R to fill the orb, R at the trough). Then BRAWNSTONE on the plate.'] },
+      { k: 'wave', spawn: [{ kind: 'shell', x: 0, z: -10 }, { kind: 'hound', x: -4, z: -9 }, { kind: 'kite', x: 4, z: -9 }], hint: 'Ride Along (V) inside the Shellback; hold V to seize it' },
+      { k: 'unlock', form: 'pintsize', person: 'Pim' },
+    ] },
+];
 // ------------------------------------------------------------------ the runner
 export interface Result { level: string; frames: number; knots: number; pages: number; pagesOf: number; rank: string; style: number; deaths: number; freed: number }
 export const RANKS = ['FRAYED', 'PLAIN', 'WOVEN', 'EMBROIDERED', 'TAPESTRY'];
@@ -402,7 +441,7 @@ export class Runner {
   sim: Sim;
   constructor(sim: Sim, id: string) {
     this.sim = sim;
-    const lv = LEVELS.find((l) => l.id === id); if (!lv) throw new Error('no level ' + id);
+    const lv = [...LEVELS, ...TRIALS].find((l) => l.id === id); if (!lv) throw new Error('no level ' + id);
     this.lv = lv;
     sim.settings.autoRespawn = false; sim.settings.passive = false; sim.rain = this.lv.region === 'Storm Night'; // (PINTSIZE harvests fast in rain)
     sim.allowed = new Set(lv.forms);

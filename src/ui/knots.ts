@@ -9,7 +9,8 @@ import { MOVES } from '../sim/moves.ts';
 
 const BRANCHES = ['Might', 'Reach', 'Flow'] as const;
 const HUE: Record<string, string> = { Might: '#ff9a4a', Reach: '#4ad8ff', Flow: '#b6ff3a', Capstone: '#e0b25a', base: '#9dbfa9' };
-const built = new Set(Object.values(MOVES).map((m) => m.name.toLowerCase()));
+import { BUILT_MUTS } from '../sim/powers.ts';
+const built = new Set([...Object.values(MOVES).map((m) => m.name.toLowerCase()), ...BUILT_MUTS.map((n) => n.toLowerCase())]);
 
 export class KnotsScreen {
   root: HTMLElement; open = false; form: string; forms: string[];

@@ -10,6 +10,7 @@ import type { Runner, Line, Shot, Who, Look, Cast } from '../sim/campaign.ts';
 import { actor0, setGesture, actPD } from '../anim/perform.ts';
 import type { Actor, Gesture } from '../anim/perform.ts';
 import { evalPD, resolve, groundPose, ctx0 } from '../anim/poses.ts';
+import type { PD } from '../anim/poses.ts';
 import type { AnimCtx, Pose } from '../anim/poses.ts';
 import { RIGS } from '../anim/rigs.ts';
 import { STATS } from '../sim/moves.ts';
@@ -25,8 +26,11 @@ declare global { interface Window { __junoMusic?: { cue: (name: string, data: Re
 
 /** gestures that put the body on the floor (kneels, lying): the pose is rested on the ground */
 const GROUND = new Set<Gesture>(['kneel', 'kneel_over', 'kneel_hurt']);
+/** (face rig) what the brows do in each gesture: knit (< 0) in anger and effort, raised (> 0) in fear, wonder and pleading */
+const BROW: Partial<Record<Gesture, number>> = { fists: -0.9, stance: -0.8, guard_up: -0.7, shout: -1, brace: -0.6, point: 0.5, flinch: 0.9, look_up: 0.7, reach: 0.6, kneel_over: 0.7, kneel_hurt: -0.5, kneel_wrist: 0.4, wrist: 0.4,
+  hold_wrist_up: -0.4, slump: 0.3, lecture: -0.3, arms_wide: 0.5, offer: 0.4, cross: -0.6, stagger: 0.6, lie: 0.5, lie_reach: 0.9, hand_chest: 0.5 };
 /** who acts a speaker's line (the talk layer) */
-const SPEAKS: Record<string, Who> = { juno: 'juno', ennis: 'ennis', hakka: 'npc', ixa: 'npc', oreth: 'npc', brack: 'boss', corr: 'boss', sevh: 'sevh' };
+const SPEAKS: Record<string, Who> = { juno: 'juno', ennis: 'ennis', hakka: 'npc', ixa: 'npc', oreth: 'npc', pim: 'npc', brack: 'boss', corr: 'boss', sevh: 'sevh' };
 /** the trial people's own models (tools/art/real/people.py) and the rig each one stands on */
 const PERSON: Record<string, { key: string; form: FormId }> = { 'Hakka-Ru': { key: 'hakka', form: 'brawn' }, 'Ixa Varr': { key: 'ixa', form: 'onetwo' }, 'Guildmaster Oreth': { key: 'oreth', form: 'uturn' } };
 /** (headless checks) the cutscene camera jumps to its mark instead of easing, so a stepped screenshot shows the framing */
@@ -44,7 +48,7 @@ export class StoryView {
   // DOM
   barTop: HTMLElement; barBot: HTMLElement; cap: HTMLElement; capWho: HTMLElement; capText: HTMLElement; goalEl: HTMLElement; hintEl: HTMLElement;
   bossEl: HTMLElement; bossName: HTMLElement; bossFill: HTMLElement; bossPhase: HTMLElement; memory: HTMLElement; card: HTMLElement; title: HTMLElement;
-  letter = 0; capT = 0; titleT = 0;
+  letter = 0; capT = 0; titleT = 0; titleLevel = false;
   camPos = new THREE.Vector3(); camLook = new THREE.Vector3(); fov = 55;
   scene: THREE.Scene; sim: Sim; r: Runner; fx: FX; sfx: Sfx; makeChar: (key: string) => CharView; onStage: () => void;
   constructor(scene: THREE.Scene, sim: Sim, r: Runner, fx: FX, sfx: Sfx, makeChar: (key: string) => CharView, onStage: () => void) {
@@ -83,7 +87,7 @@ export class StoryView {
   showTitle() {
     const lv = this.r.lv;
     this.title.innerHTML = `<div style="font:700 1.6vh system-ui;letter-spacing:.3em;color:#39ff88">REGION 1 &middot; ${lv.region.toUpperCase()} &middot; ${lv.id}</div><div style="font:900 6vh system-ui;letter-spacing:.06em">${lv.name.toUpperCase()}</div><div style="font:600 1.9vh system-ui;color:#c9d8cf">${lv.goal}</div>`;
-    this.titleT = 6;
+    this.titleT = 3.6; this.titleLevel = true;
   }
 
   /** dress the stage's level boxes (not the ones powers make: those are drawn by the powers view) */
@@ -199,7 +203,7 @@ export class StoryView {
   }
   banner(a: string, b: string) {
     this.title.innerHTML = `<div style="font:900 4vh system-ui;letter-spacing:.08em;color:#d8ffe6">${a}</div><div style="font:600 1.8vh system-ui;color:#9dffc8;letter-spacing:.12em">${b.toUpperCase()}</div>`;
-    this.titleT = 2.2;
+    this.titleT = 2.2; this.titleLevel = false;
   }
   say(l: Line, frames?: number) {
     const sp = SPEAKERS[l.who] ?? { name: l.who.toUpperCase(), color: '#fff', voice: l.who };
@@ -213,6 +217,22 @@ export class StoryView {
   /** Juno's lines the voice cast also recorded in a form's voice (tools/vo/direction.json "variants": keep in step) */
   voIndex: Record<string, 1> = Object.fromEntries(Object.entries({ a2: ['brawn'], a3: ['brawn'], d2: ['brawn'], k2: ['brawn'], b2: ['brawn', 'onetwo'], ch1: ['brawn', 'onetwo', 'uturn'], v2: ['brawn', 'onetwo', 'uturn'], s3: ['brawn', 'onetwo', 'uturn'] }).flatMap(([id, fs]) => fs.map((f) => [`${id}.${f}`, 1 as const])));
   voiceBufs = new Map<string, Promise<AudioBuffer | null>>(); voiceSrc: AudioBufferSourceNode | null = null;
+  voiceEnvs = new WeakMap<AudioBuffer, Float32Array>(); voiceEnv: Float32Array | null = null; voiceT0 = 0; jaw = 0;
+  /** how open the speaker's mouth is right now (0..1), from the playing line */
+  voiceLevel(): number { const c = this.sfx.ctx, e = this.voiceEnv; if (!c || !e) return 0; const i = Math.floor((c.currentTime - this.voiceT0) * 60); return i >= 0 && i < e.length ? e[i] : 0; }
+  viewOf(who: Who): CharView | null { const foe = this.r.boss ?? this.nearFoe(); return who === 'juno' ? this.playerView : who === 'npc' ? this.npc : who === 'ennis' ? this.ennis : who === 'boss' ? (foe ? this.enemyView(foe) : null) : this.sevhV; }
+  /** (face rig) every frame: the speaker's jaw follows the line, the brows follow the gesture; a body with no face (a visor,
+   *  a wall of brick) pulses its lamp with the words instead */
+  stepFaces(dt: number, t: number) {
+    const lv = this.voiceLevel(); this.jaw += (lv - this.jaw) * Math.min(1, dt * (lv > this.jaw ? 34 : 16));
+    for (const w of Object.keys(this.actors) as Who[]) {
+      const v = this.viewOf(w); if (!v?.skin) continue;
+      if (w !== 'juno') v.skin.u.uTime.value = t; // (the game drives Juno's and the foes' clocks)
+      const a = this.actors[w], talk = this.speaking === w ? this.jaw : 0;
+      if (v.skin.hasFace) v.skin.setFace(Math.pow(talk, 0.75) * 0.5, (BROW[a.g] ?? 0) + talk * 0.25 * a.talk, a.g === 'kneel_hurt' || a.g === 'flinch' ? 0.25 : 0);
+      else if (talk > 0.02 && this.r.cut) { const ch = v.skin.channels.eye !== undefined ? 'eye' : 'window'; v.glow(ch, 0.8 + 2.4 * talk); }
+    }
+  }
   /** the voice plays through the game's own audio graph (so the capture tap records it), with the music ducked under it */
   playVoice(id: string, variant?: string) {
     const c = this.sfx.ctx; if (!c) return;
@@ -225,6 +245,15 @@ export class StoryView {
       const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; g.gain.value = 1.15; src.connect(g); g.connect(this.sfx.master);
       const mg = this.sfx.musicG?.gain; if (mg) { const t = c.currentTime; mg.cancelScheduledValues(t); mg.setTargetAtTime(0.14, t, 0.08); mg.setTargetAtTime(0.34, t + buf.duration, 0.4); }
       src.start(); this.voiceSrc = src;
+      // (face rig) the line's loudness, 60 times a second, opens the speaker's jaw (lip movement from the recording itself)
+      let env = this.voiceEnvs.get(buf);
+      if (!env) {
+        const d = buf.getChannelData(0), n = Math.ceil(buf.duration * 60), w = buf.sampleRate / 60; env = new Float32Array(n);
+        for (let i = 0; i < n; i++) { let q = 0; const a0 = Math.floor(i * w), a1 = Math.min(d.length, Math.floor((i + 1) * w)); for (let k = a0; k < a1; k += 2) q += d[k] * d[k]; env[i] = Math.sqrt(q / Math.max(1, (a1 - a0) / 2)); }
+        const sorted = Float32Array.from(env).sort(), top = sorted[Math.floor(n * 0.92)] || 1e-3; for (let i = 0; i < n; i++) env[i] = Math.min(1, env[i] / top);
+        this.voiceEnvs.set(buf, env);
+      }
+      this.voiceEnv = env; this.voiceT0 = c.currentTime;
     });
   }
   /** fetch every line of the level up front so the first line is not late */
@@ -327,19 +356,23 @@ export class StoryView {
   /** an NPC (the trial person, Ennis): idle capture of its rig plus the acting */
   poseNpc(v: CharView, who: Who, form: FormId, t: number, player: THREE.Vector3) {
     const a = this.actors[who];
-    const base = evalPD({ ...ctx0(form), t: t + a.seed * 3 });
-    const pd = actPD(form, base, a, t, GROUND.has(a.g) && (a.g === 'lie' || a.g === 'lie_reach') ? null : this.eye(who, this.looks[who], player));
+    // (review of the 1-1 clip) a body on its back gets no standing idle under it: AIRMAIL's idle leans 20 degrees forward at
+    // the hips, which laid flat held Ennis's head and chest half a metre off the deck ("floating at an angle"). Flat, breathing.
+    const lying = a.g === 'lie' || a.g === 'lie_reach';
+    const br = Math.sin(t * 1.9 + a.seed);
+    const base: PD = lying ? { chest: [-2 - 1.5 * br, 0, 0], spine: [-1, 0, 0] } : evalPD({ ...ctx0(form), t: t + a.seed * 3 });
+    const pd = actPD(form, base, a, t, lying ? null : this.eye(who, this.looks[who], player));
     let pose = resolve(form, pd);
     if (GROUND.has(a.g) || GROUND.has(a.prev)) pose = groundPose(RIGS[form], pose);
     v.apply(pose);
   }
   // the falling courier (cold open): a blue-white light out of the cloud onto the deck
-  light = new THREE.Group(); lightCore!: THREE.Mesh; lightL!: THREE.PointLight; lightOn = false; lightT = 0;
+  light = new THREE.Group(); lightCore!: THREE.Mesh; lightHalo!: THREE.Mesh; lightL!: THREE.PointLight; lightOn = false; lightT = 0;
   makeLight() {
     this.lightCore = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color('#bfe6ff').multiplyScalar(6), toneMapped: true }));
     this.lightL = new THREE.PointLight('#9fd8ff', 0, 60, 1.4);
     const halo = new THREE.Mesh(new THREE.SphereGeometry(4, 40, 28), new THREE.MeshBasicMaterial({ color: '#6fb8ff', transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
-    this.light.add(this.lightCore, this.lightL, halo); this.light.visible = false; this.root.add(this.light);
+    this.lightHalo = halo; this.light.add(this.lightCore, this.lightL, halo); this.light.visible = false; this.root.add(this.light);
   }
   stepLight(dt: number) {
     const r = this.r, c = r.cut;
@@ -348,7 +381,11 @@ export class StoryView {
       const k = Math.min(1, r.shotF / c!.shots[1].f), e = k * k;
       // from high over the bay, falling steep and fast towards the deck beside Juno
       this.light.position.set(90 - 87 * e, 70 - 69.2 * e, -40 + 41.6 * e);
-      this.light.visible = true; this.lightL.intensity = 400 + 1600 * e;
+      // (review of the 1-1 clip) the light ends 3 m from the lens: at full size its core and halo filled the frame white for a
+      // second. It shrinks to a hard point as it comes in and the lamp stays under what the deck can take; the impact flash is short
+      const near = Math.max(0, (k - 0.6) / 0.4);
+      this.lightCore.scale.setScalar(1 - 0.8 * near); this.lightHalo.scale.setScalar(1 - 0.7 * near); (this.lightHalo.material as THREE.MeshBasicMaterial).opacity = 0.2 * (1 - 0.75 * near);
+      this.light.visible = true; this.lightL.intensity = 400 + 500 * e;
       this.fx.spark(this.light.position.x, this.light.position.y, this.light.position.z, 8, '#bfe6ff', 3, { size: 0.25, life: 1.4 });
       this.lightOn = true;
     } else if (this.lightOn) {
@@ -392,6 +429,7 @@ export class StoryView {
       if (this.ennisFade >= 0) { this.ennisFade += dt; const k = Math.max(0, this.ennisFade - 1.2) / 1.6; this.ennis.flash(Math.min(1, k * 1.4), '#9dffc8'); if (Math.random() < k * 2) { const p = this.ennis.joints.chest.getWorldPosition(this.tv); this.fx.spark(p.x, p.y, p.z, 4, '#9dffc8', 1.5, { up: 2.5, size: 0.04, life: 1.4 }); } if (k >= 1) { this.root.remove(this.ennis.root); this.ennis = null; this.ennisFade = -1; } }
     }
     this.stepLight(dt);
+    this.stepFaces(dt, t);
     // (puzzles) the cover drops when the lever is pulled; the shutter rides its counterweight; Pip's card fades
     if (this.cover) { const on = this.sim.props.some((q) => q.kind === 'lever' && q.on); if (on) { this.cover.visible = true; this.cover.position.y = Math.max(0.08, this.cover.position.y - dt * 14); } }
     if (this.shut) { const sb = this.sim.boxes.find((x) => x.name === 'shutter'); const want = sb?.bottom ? sb.bottom : 0; this.shut.position.y += (want - this.shut.position.y) * Math.min(1, dt * (want > 0 ? 3 : 9)); }
@@ -402,6 +440,8 @@ export class StoryView {
     if (this.chimney) { const k = Math.min(1, Math.max(0, r.chimF / 90)); this.chimney.rotation.x = (k * k) * (Math.PI / 2); this.chimney.visible = r.chimF < 92; }
     // captions, hint, goal, titles
     this.capT -= dt; this.cap.style.opacity = this.capT > 0 ? '1' : '0';
+    // (review of the 1-1 clip) the level title never sits over a fight or a cutscene: a foe within 14 m or a cut takes it down
+    if (this.titleT > 0 && this.titleLevel && (r.cut || this.sim.enemies.some((e) => e.state !== 'dead' && e.kind !== 'statue' && Math.hypot(e.b.x - player.x, e.b.z - player.z) < 14))) this.titleT = 0;
     this.titleT -= dt; this.title.style.opacity = this.titleT > 0 ? '1' : '0';
     this.goalEl.style.opacity = r.cut ? '0' : '1'; // cutscenes are clean frames
     const hint = r.cut ? '' : r.hint; if (this.hintEl.textContent !== hint) this.hintEl.textContent = hint; this.hintEl.style.opacity = hint ? '1' : '0';

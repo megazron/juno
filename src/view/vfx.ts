@@ -67,6 +67,9 @@ export const RECIPES: Record<string, string> = {
   p_FIN: 'streak:#f2fffb:24:2.4 ring:#bff7ee:2.6 dust:#d4ebe7:20:1 decal:splash:2.6 ripple:1 chroma:0.2 shake:0.55 flash:3', p_E2: 'ring:#bff7ee:1.6 dust:#d4ebe7:12:0.8 decal:splash:1.8 shake:0.3',
   p_SUP: 'ember:#e4fffa:40 wave:#f2fffb:4 ring:#7fe8d8:5 ripple:1.1 zoom:0.9 chroma:0.25 shake:0.6 flash:3', p_HAND: 'spark:#e4fffa:5:3 wave:#bff7ee:0.4', p_ENT: 'spark:#f2fffb:14:4 ring:#bff7ee:1.1 decal:splash:1',
   p_ENTA: 'spark:#f2fffb:10:4 wave:#bff7ee:0.8', p_S: 'streak:#f2fffb:4:1.2 wave:#bff7ee:0.2', p_SC: 'streak:#f2fffb:14:3 wave:#f2fffb:0.7 ripple:0.5 shake:0.25',
+  p_V2: 'streak:#f2fffb:5:1.4 wave:#7fe8d8:0.25 spark:#e4fffa:3:2', p_V3: 'dust:#e8f6f3:8:0.3 ember:#f2fffb:5 wave:#e8f6f3:0.4', p_V4: 'spark:#fff2b0:12:5 arc:#9fd8ff:2 shake:0.2',
+  p_A2: 'ring:#e4fffa:0.3 ember:#e4fffa:4', p_N1: 'spark:#ffe9a8:4:1.5 wave:#bff7ee:0.15', p_N2: 'streak:#bff7ee:3:0.5 ring:#7fe8d8:0.5 decal:splash:0.5',
+  p_S2: 'wave:#f2fffb:5 ring:#5fb8c4:6 dust:#e8f6f3:30:2 decal:splash:4 ripple:1.4 zoom:0.6 chroma:0.2 shake:0.7 flash:2',
   p_P2: 'ember:#bff7ee:6 wave:#7fe8d8:0.3', p_P3: 'dust:#d9ece8:24:1.2 wave:#d9ece8:1.5', p_P4: 'spark:#bff7ee:6:2 streak:#7fe8d8:2:0.4', p_K: 'spark:#f2fffb:10:4 wave:#f2fffb:0.5 chroma:0.1',
 };
 

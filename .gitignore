@@ -8,3 +8,19 @@ cap/
 *.mp4
 *.webm
 __pycache__/
+
+# private working notes: kept on my machine only, never in this repo
+/HANDOFF.md
+/docs/DESIGN.md
+/docs/CAMPAIGN.md
+/docs/CAMPAIGN_STUDY.md
+/docs/STYLE_STUDY.md
+/docs/ARTIST_BRIEF.md
+/docs/ROSTER.md
+/docs/TRANSFORM_STUDY.md
+/docs/VOICE_ACTOR_BRIEF.md
+/docs/VOICE_CAST.md
+/docs/MYSTERY.md
+/docs/POWER_TYPES.md
+/docs/LEGAL_PRIVATE.md
+/tools/cap.sh

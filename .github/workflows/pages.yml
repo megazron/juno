@@ -1,7 +1,6 @@
 name: Deploy to GitHub Pages
+# Manual only: the site is updated when a batch has been reviewed.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

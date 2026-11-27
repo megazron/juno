@@ -165,6 +165,18 @@ export class Sfx {
       case 'downpour': this.duck(4, 0.4); N('lowpass', 5000, 500, 0.7, 0.7, 0.8); O('sine', 80, 38, 0.5, 0.8, 0.12); for (let i = 0; i < 6; i++) N('highpass', 5000, 2500, 2, 0.05, 0.2, 0.2 + i * 0.05); break;
       case 'cloudburst': this.duck(6, 1.2); O('sine', 300, 1900, 0.5, 0.3); N('bandpass', 800, 6000, 0.8, 0.5, 0.4); O('sine', 60, 32, 1.0, 0.9, 0.5); N('highpass', 3500, 2500, 0.5, 1.4, 0.45, 0.5, 0.2); break;
       case 'rideleap': O('sine', 900, 1700, 0.12, 0.2); break;
+      case 'bankshot': O('triangle', 2600, 1500, 0.09, 0.22); N('highpass', 5000, 2500, 2, 0.08, 0.25); O('sine', 3900, 3900, 0.18, 0.08, 0.03); break;
+      case 'decoy': N('bandpass', 2400, 900, 1.2, 0.5, 0.22); O('sine', 1250, 1880, 0.3, 0.1, 0.05); break;
+      case 'fill': N('lowpass', 1800, 900, 1.5, 0.3, 0.3); O('sine', 300 + o.n * 60, 380 + o.n * 70, 0.25, 0.14); break;
+      case 'flood': this.duck(6, 1.0); N('lowpass', 300, 4200, 0.6, 0.6, 0.9); N('bandpass', 1500, 500, 0.5, 1.5, 0.6, 0.3, 0.2); O('sine', 70, 34, 1.2, 0.9); break;
+      case 'washed': N('lowpass', 2600, 600, 0.8, 0.45, 0.4); break;
+      case 'quench': N('highpass', 3000, 7000, 0.6, 0.9, 0.3); break;
+      case 'deepride': O('sawtooth', 180, 60, 0.5, 0.2); N('bandpass', 900, 300, 3, 0.4, 0.2); break;
+      case 'deepspark': N('highpass', 6500, 3000, 1.5, 0.06, 0.3); O('square', 120, 90, 0.08, 0.12); break;
+      case 'deepfall': this.duck(3, 0.4); O('sawtooth', 220, 30, 0.7, 0.4); N('lowpass', 900, 120, 0.8, 0.6, 0.7, 0.15); O('sine', 60, 30, 0.5, 0.8, 0.2); break;
+      case 'bubblefloat': if (o.on) { O('sine', 420, 880, 0.3, 0.16); } else { O('sine', 1500, 500, 0.06, 0.22); N('highpass', 4000, 2000, 1, 0.05, 0.2); } break;
+      case 'keyhole': if (o.phase === 'click') { O('square', 1900, 1900, 0.03, 0.2); O('square', 1300, 1300, 0.04, 0.22, 0.09); } else N('bandpass', 1800, 700, 2, 0.2, 0.12); break;
+      case 'pin': O('triangle', 3136, 3136, 0.35, 0.16); break;
       case 'ridejab': O('triangle', 1900, 1500, 0.04, 0.12); N('highpass', 5000, 4000, 2, 0.03, 0.12); break;
       case 'ridecrash': O('sine', 120, 50, 0.3, 0.8); N('bandpass', 1800, 500, 1.5, 0.25, 0.6); break;
       case 'toosmall': O('sine', 1200, 2400, 0.1, 0.25); break;

@@ -150,6 +150,28 @@ export const POWER_DEMOS: Record<string, Demo> = {
       tap(B.SUP, 120), idle(140), pause(40),
     ],
   },
+  // The rest of PINTSIZE's book: a Bank Shot off a wall, Fog Sense and Pin Point (a lance into its own fog marks the foe), a Mist Decoy the hound attacks, Deep Ride seizing the
+  // Shellback, a Bubble Float off the wall top, the Keyhole, the Trough filled from the orb, then Flash Flood (Super held)
+  show_pintsize2: {
+    setup: (s) => {
+      arena('pintsize', [{ kind: 'hound', x: -5, z: -3 }, { kind: 'shell', x: 4, z: 1 }, { kind: 'varnisher', x: 0, z: -9 }], [0, 6, Math.PI])(s);
+      s.boxes.push({ x0: -3.5, x1: -2.9, z0: -6, z1: 2, top: 1.6, name: 'bankwall' }, { x0: -9, x1: -8.4, z0: -8, z1: 6, top: 3, name: 'bankside' }, { x0: 7.6, x1: 9.6, z0: 5.7, z1: 6, top: 2.2, name: 'door' });
+      for (const e of s.enemies) if (e.kind === 'hound') e.b.yaw = Math.PI;
+      s.props.push({ id: s.nextId++, kind: 'keyhole', x: 8.6, y: 0, z: 6.2, on: false, t: 100, hint: '', tx: 8.6, tz: 5.2 }, { id: s.nextId++, kind: 'trough', x: 5, y: 0, z: 8, on: false, t: 0, hint: '', fill: 0 });
+      for (const sl of ['M1', 'M2', 'M3']) s.muts.add('pintsize:' + sl);
+    },
+    expect: ['power:p_V2', 'bankshot', 'power:p_V3', 'decoy', 'power:p_V4', 'deepfall', 'power:p_A2', 'power:p_N1', 'prop:keyhole', 'power:p_N2', 'prop:trough', 'flood', 'washed', 'pin'],
+    steps: [
+      pause(30), go(-6, 4, 0.3), { do: (s) => { s.p.b.yaw = Math.atan2(-8.4 + 6, -1 - 4); } }, { tap: P1, f: 40, move: [-8.4, -1] }, idle(), pause(30),
+      go(-6, 1.2, 0.3), tap(P3, 30), idle(), pause(40), faceFoe('hound'), tap(P1, 40), idle(), pause(40),
+      go(-1, 2, 0.4), faceFoe('hound'), { tap: P3, f: 30, move: 'away', target: 'hound' }, idle(), { do: (s) => { for (const e of s.enemies) if (e.kind === 'hound') { e.passive = false; e.think = 0; } } }, pause(150), { do: (s) => { for (const e of s.enemies) e.passive = true; } },
+      to('shell', 3.2, true), faceFoe('shell'), hold(P4, 70), wait((s) => s.p.pw.ride < 0 && free(s), 260), pause(30),
+      go(0, 3, 0.4), tap(B.J, 2), wait((s) => !s.p.b.ground && s.p.b.vy < 0.5, 40), { hold: P2, f: 90, move: [6, 5] }, wait((s) => s.p.b.ground && free(s), 120),
+      go(8.6, 7.2, 0.25), { move: [8.6, 6.2], range: 0.05, max: 60 }, wait((s) => s.p.move?.id !== 'p_N1' && free(s), 120), pause(20),
+      go(8.6, 4.4, 0.3), go(5.9, 7.2, 0.4), hold(P2, 80), idle(), go(5.6, 7.4, 0.3), tap(P2, 60), idle(), pause(20),
+      go(0, 4, 0.5), faceFoe('varnisher'), hold(B.SUP, 44), idle(160), pause(50),
+    ],
+  },
   // (reels) each form's best attacks: the combat part of its showcase (no traversal), against a cluster of five foes, for
   // the "best attacks" reels (full speed, then the same in slow motion: window.__juno.timeScale)
   ...Object.fromEntries((['human', 'brawn', 'onetwo', 'rush', 'uturn', 'hangtime', 'airmail', 'pintsize'] as FormId[]).map((f) => {

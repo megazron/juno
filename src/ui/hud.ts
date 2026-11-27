@@ -1,12 +1,13 @@
 // DOM HUD: health, Warmth cord, Spark pips, quick threads, combo counter, prompts, sticker, training panel, frame data.
 import { FORM_NAME, MOVES, STARTERS } from '../sim/moves.ts';
+import { FORM_DEFS, perForm } from '../sim/formdefs.ts';
 import type { FormId } from '../sim/moves.ts';
 import type { Sim } from '../sim/sim.ts';
 import { BUFFER, STRING_WINDOW } from '../sim/sim.ts';
 import { KEY_HELP, POWER_KEYS } from '../input/input.ts';
 
 /** (step 4) each form's signature green (its aura); the old brick red, magenta and orange are gone */
-export const HERO: Record<FormId, string> = { human: '#39ff88', brawn: '#7dff4a', onetwo: '#2dffb0', rush: '#b6ff3a', uturn: '#3dffa0', hangtime: '#22e07a', airmail: '#a8ffcf', pintsize: '#7fe8d8' };
+export const HERO: Record<FormId, string> = perForm((f) => FORM_DEFS[f].colour);
 const el = (tag: string, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 
 export class Hud {

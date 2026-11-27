@@ -2,6 +2,7 @@
 // joints; the timeline holds the strike through the hit-stop so each hit reads as a clean picture. Legs use a small
 // two-bone IK so feet stay on the floor unless a pose kicks with them. Pure functions: the probe runs them in node.
 import { fk, capsules } from './fk.ts';
+import { FORM_DEFS, perForm } from '../sim/formdefs.ts';
 import { RIGS, legGeom } from './rigs.ts';
 import type { JointName, V3, Rig } from './rigs.ts';
 import { MOVES } from '../sim/moves.ts';
@@ -296,7 +297,7 @@ function downPose(st: PD, form: FormId, stateT: number, left: number): Pose {
   if (left <= 16) return trackPose([[0, R(DOWN)], [5, R(DOWN_SIT)], [10, R(DOWN_ROCK)], [13, R({ ...DOWN_CROUCH, _y: (DOWN_CROUCH._y as number) * STANCE_H[form] })], [16, R({})]], 16 - left);
   return trackPose([[0, R(HURT)], [5, R(DOWN_FALL)], [9, R(DOWN)], [12, R({ ...DOWN, chest: [-2, 0, 0], head: [-4, 0, 0] })], [15, R(DOWN)]], stateT);
 }
-const STANCE_H: Record<FormId, number> = { human: 0.5, brawn: 1.0, onetwo: 0.6, rush: 0.6, uturn: 0.6, hangtime: 0.6, airmail: 0.6, pintsize: 0.5 };
+const STANCE_H: Record<FormId, number> = perForm((f) => FORM_DEFS[f].stanceH);
 
 // ------------------------------------------------------------------ evaluation
 export interface AnimCtx {
@@ -477,7 +478,7 @@ function armsOut(p: PD, z: number) {
   p.armL = [aL[0], aL[1], softMin(aL[2], z)]; p.armR = [aR[0], aR[1], -softMin(-aR[2], z)];
 }
 /** the run speed per form (moves.ts STATS.run), for speed-scaled styling */
-const RUN: Record<FormId, number> = { human: 6.5, brawn: 5, onetwo: 6.2, rush: 8.5, uturn: 5.6, hangtime: 7, airmail: 6.8, pintsize: 2.6 };
+const RUN: Record<FormId, number> = perForm((f) => FORM_DEFS[f].runAnim);
 
 /** captured idle / walk / jog / run / sprint (gait.ts) with each form's styling layered on top as offsets */
 function mocapPD(form: FormId, speed: number, phase: number, rush: number, t: number): PD {

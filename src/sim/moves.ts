@@ -2,11 +2,12 @@
 // A move runs: startup frames 0..startup-1, active startup..startup+active-1, then recovery.
 // Each hit fires inside the active frames, once per target.
 
-export type FormId = 'human' | 'brawn' | 'onetwo' | 'rush' | 'uturn' | 'hangtime' | 'airmail' | 'pintsize';
-export const FORMS: FormId[] = ['human', 'brawn', 'onetwo', 'rush', 'uturn', 'hangtime', 'airmail', 'pintsize'];
-export const FORM_NAME: Record<FormId, string> = { human: 'JUNO', brawn: 'BRAWNSTONE', onetwo: '1-2', rush: 'RUSH HOUR', uturn: 'U-TURN', hangtime: 'HANGTIME', airmail: 'AIRMAIL', pintsize: 'PINTSIZE' };
-/** a record with one entry per form */
-export const perForm = <T,>(f: (k: FormId) => T): Record<FormId, T> => Object.fromEntries(FORMS.map((k) => [k, f(k)])) as Record<FormId, T>;
+// (forms as data) ids, names and the simple per-form facts live in formdefs.ts; these are built from it
+import { FORM_DEFS, FORMS, perForm } from './formdefs.ts';
+import type { FormId } from './formdefs.ts';
+export { FORMS, perForm };
+export type { FormId };
+export const FORM_NAME: Record<FormId, string> = perForm((f) => FORM_DEFS[f].name);
 
 /** light 3 f, heavy 6 f, launcher 8 f, finisher 12 f (+0.15 s at 30% speed), super 18 f; spike counts as heavy. */
 export type HitKind = 'light' | 'heavy' | 'launcher' | 'finisher' | 'super' | 'spike';
@@ -260,7 +261,7 @@ def({ id: 'p_AL1', form: 'pintsize', name: 'Air jab', air: true, startup: 4, act
 def({ id: 'p_AH', form: 'pintsize', name: 'Drop Shot', air: true, startup: 8, active: 1, recovery: 14, lunge: 0, float: 0.2, hits: [], info: 'a shot straight down that splashes 1 m' });
 def({ id: 'p_FIN', form: 'pintsize', name: 'Downpour', kind: 'finisher', startup: 12, active: 4, recovery: 24, lunge: 0, hits: [L({ dmg: 30, stagger: 0, kind: 'finisher', reach: 0.3, up: 0.4, radius: 1.3, push: 7, armor: true, guardBreak: true })], info: 'the whole orb rises and falls on one target as a column' });
 def({ id: 'p_E2', form: 'pintsize', name: 'Downpour', kind: 'special', startup: 12, active: 4, recovery: 24, lunge: 0, hits: [], info: 'L L then P1: drops every charge in the orb on one target' });
-def({ id: 'p_SUP', form: 'pintsize', name: 'Cloudburst', kind: 'super', drive: true, startup: 20, active: 60, recovery: 30, lunge: 0, hits: [], info: 'bursts the orb into the sky: needle-drops rain on every foe' });
+def({ id: 'p_SUP', form: 'pintsize', name: 'Cloudburst', kind: 'super', drive: true, startup: 20, active: 60, recovery: 30, lunge: 0, charge: { max: 30, min: 16, to: 'p_S2' }, hits: [], info: 'bursts the orb into the sky: needle-drops rain on every foe' });
 def({ id: 'p_HAND', form: 'pintsize', name: 'Hand-off jab', kind: 'handoff', startup: 4, active: 2, recovery: 6, lunge: 0.1, hits: [L({ dmg: 3, stagger: 6, reach: 0.2, up: 0.3, radius: 0.6, push: 0.4, pop: 0.3 })] });
 def({ id: 'p_ENT', form: 'pintsize', name: 'Entrance splash', kind: 'entrance', startup: 5, active: 3, recovery: 12, lunge: 0.1, hits: [L({ dmg: 7, stagger: 12, kind: 'heavy', reach: 0.2, up: 0.3, radius: 0.9, push: 2.5 })] });
 def({ id: 'p_ENTA', form: 'pintsize', name: 'Entrance splash (air)', kind: 'entrance', air: true, startup: 4, active: 3, recovery: 10, lunge: 0.1, float: 0.2, hits: [L({ dmg: 6, stagger: 10, kind: 'heavy', reach: 0.2, up: 0.2, radius: 0.9, push: 0.4 })], next: { L: 'p_AL1', H: 'p_AH' } });
@@ -269,6 +270,13 @@ def({ id: 'p_SC', form: 'pintsize', name: 'Full Lance', kind: 'special', startup
 def({ id: 'p_P2', form: 'pintsize', name: 'Harvest', kind: 'special', cd: 10, startup: 4, active: 2, recovery: 6, hold: 180, lunge: 0, hits: [], info: 'hold: pulls moisture into the orb, a charge every half second (max 6); twice as fast in rain or by water' });
 def({ id: 'p_P3', form: 'pintsize', name: 'Mist Screen', kind: 'special', cd: 360, airOk: true, startup: 8, active: 2, recovery: 12, lunge: 0, hits: [], info: 'a 6 m fog bank for 6 s (2 orb charges): foes lose track of PINTSIZE' });
 def({ id: 'p_P4', form: 'pintsize', name: 'Ride Along', kind: 'special', cd: 240, drive: true, startup: 6, active: 180, recovery: 12, lunge: 0, hits: [], info: 'leaps onto a foe and crawls under its armour: jabs it from inside and steers it into the others; press again to hop off' });
+def({ id: 'p_V2', form: 'pintsize', name: 'Bank Shot', kind: 'special', cd: 60, startup: 14, active: 1, recovery: 16, lunge: 0, hits: [], info: 'forward + P1: a Dew Lance that bounces off up to two walls and turns towards a foe after each (1 orb charge); a bank into a back is a weak-point hit' });
+def({ id: 'p_V3', form: 'pintsize', name: 'Mist Decoy', kind: 'special', cd: 360, airOk: true, startup: 8, active: 2, recovery: 12, lunge: 0, hits: [], info: 'back + P3: a PINTSIZE-shaped puff of mist that foes attack for 4 s (1 orb charge)' });
+def({ id: 'p_V4', form: 'pintsize', name: 'Deep Ride', kind: 'special', drive: true, startup: 10, active: 180, recovery: 12, lunge: 0, hits: [], info: 'hold P4 on board: crawls deep into the joints. A machine freezes for 3 s and then falls; a living foe is stunned' });
+def({ id: 'p_A2', form: 'pintsize', name: 'Bubble Float', kind: 'special', air: true, airOk: true, drive: true, cd: 60, startup: 4, active: 2, recovery: 8, hold: 240, lunge: 0, hits: [], info: 'air P2 (hold): blows the orb into a bubble and floats in it; the stick steers, the wind carries' });
+def({ id: 'p_N1', form: 'pintsize', name: 'Keyhole', kind: 'special', drive: true, startup: 6, active: 30, recovery: 6, lunge: 0, hits: [], info: 'walk into a keyhole or a vent: crawls through and picks the lock from inside' });
+def({ id: 'p_N2', form: 'pintsize', name: 'Fill Trough', kind: 'special', cd: 20, startup: 10, active: 30, recovery: 10, lunge: 0, hits: [], info: 'P2 at a trough: empties the orb into it (six charges fill it)' });
+def({ id: 'p_S2', form: 'pintsize', name: 'Flash Flood', kind: 'super', startup: 16, active: 30, recovery: 30, lunge: 0, hits: [], info: 'hold Super: the orb bursts into a 10 m wave that washes foes away and steams the burning ones' });
 def({ id: 'p_K', form: 'pintsize', name: 'Too Small', kind: 'special', startup: 1, active: 10, recovery: 12, lunge: 0, hits: [], info: 'after a parry: hops onto the swinging limb and lances the weak point at point-blank' });
 
 export const MOVES = M;

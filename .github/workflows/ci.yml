@@ -1,0 +1,39 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Combat-feel harness (hit-stop, cancel windows, input buffer, parry, juggle, Rethread; every power's frame data and hit rules)
+        run: npm run test:feel
+      - name: Penetration probe (no limbs through bodies, no joint pops)
+        run: npm run test:pose
+      - name: Body-vs-body probe (no body inside another as drawn; footprints match the poses)
+        run: npm run test:body
+      - name: Scripted demos play through headless
+        run: node --experimental-strip-types tools/demo_check.ts
+      - name: Story mode (the autopilot plays region 1)
+        run: npm run test:campaign
+      - name: Install Chromium for the smoke test
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test (built game in a browser)
+        run: npm run test:smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshots
+          path: test-results/

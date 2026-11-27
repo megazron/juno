@@ -5,7 +5,8 @@
 //   node --experimental-strip-types tools/puzzle_test.ts
 import { Sim, B, NO_INPUT } from '../src/sim/sim.ts';
 import type { InputFrame } from '../src/sim/sim.ts';
-import { Runner, LEVELS } from '../src/sim/campaign.ts';
+import { Runner, LEVELS as L0, TRIALS } from '../src/sim/campaign.ts';
+const LEVELS = [...L0, ...TRIALS];
 import type { FormId } from '../src/sim/moves.ts';
 
 let pass = 0, fail = 0;
@@ -84,6 +85,25 @@ const fell = () => events.includes('fellthrough');
   { const { s, r } = at('1-3', isR); raft(s); events.length = 0; form(s, 'brawn'); put(s, 0, -2, 0); s.p.b.y = 0.3; run(s, r, 60, () => NO_INPUT); ok(events.includes('sink'), '1-3 raft: BRAWNSTONE sinks it'); }
   { const { s, r } = at('1-3', isR); const pl = s.props.find((q) => q.kind === 'plate')!; form(s, 'uturn'); put(s, pl.x, pl.z, 0); run(s, r, 150, hold(B.P3)); ok(!propOn(s, 'plate'), '1-3 plate: U-TURN is too light for the pressure plate'); }
   { const { s, r } = at('1-3', isR); const pl = s.props.find((q) => q.kind === 'plate')!; form(s, 'brawn'); put(s, pl.x, pl.z, 0); run(s, r, 150, hold(B.P3)); ok(propOn(s, 'plate'), '1-3 plate: BRAWNSTONE Fortress holds it'); }
+}
+// ---------------------------------------------------------------- the Mott's trial: the keyhole, the trough, the plate
+{
+  const isK = (b: any) => b.k === 'puzzle' && b.props.includes('keyhole'), isT = (b: any) => b.k === 'puzzle' && b.props.includes('trough');
+  const door = (s: Sim) => s.boxes.some((x) => x.name === 'store door');
+  for (const f of ['brawn', 'onetwo', 'human'] as FormId[]) {
+    const { s, r } = at('T-8', isK); const k = s.props.find((q) => q.kind === 'keyhole')!; form(s, f); put(s, k.x, k.z + 1.6, Math.PI);
+    run(s, r, 150, walk(s, k.x, k.z)); ok(!propOn(s, 'keyhole') && door(s), `trial keyhole: ${f} cannot use it, the store stays shut`);
+  }
+  { const { s, r } = at('T-8', isK); const k = s.props.find((q) => q.kind === 'keyhole')!; s.allowed!.add('pintsize'); form(s, 'pintsize'); put(s, k.x, k.z + 1.2, Math.PI);
+    run(s, r, 240, walk(s, k.x, k.z - 0.2), () => propOn(s, 'keyhole')); run(s, r, 30, () => NO_INPUT);
+    ok(propOn(s, 'keyhole') && !door(s) && s.p.b.z < k.z - 1, 'trial keyhole: PINTSIZE crawls through, comes out inside, the door opens', { z: s.p.b.z.toFixed(2) }); }
+  { const { s, r } = at('T-8', isT); const t = s.props.find((q) => q.kind === 'trough')!; form(s, 'brawn'); put(s, t.x, t.z + 1.4, Math.PI); run(s, r, 200, tapEvery(B.P2, 50)); ok(!propOn(s, 'trough'), 'trial trough: BRAWNSTONE has no water to pour'); }
+  { const { s, r } = at('T-8', isT); const t = s.props.find((q) => q.kind === 'trough')!; s.allowed!.add('pintsize'); s.settings.infiniteSpark = false; form(s, 'pintsize'); s.p.pw.orb = 3; put(s, t.x, t.z + 1.2, Math.PI);
+    run(s, r, 90, tapEvery(B.P2, 200)); ok(!propOn(s, 'trough') && t.fill === 3 && s.p.pw.orb === 0, 'trial trough: three charges fill it half way', { fill: t.fill, orb: s.p.pw.orb });
+    put(s, t.x, t.z + 2.5, Math.PI); run(s, r, 30, () => NO_INPUT); run(s, r, 200, hold(B.P2)); run(s, r, 20, () => NO_INPUT); ok(s.p.pw.orb >= 3, 'trial trough: Harvest refills the orb', { orb: s.p.pw.orb });
+    put(s, t.x, t.z + 1.2, Math.PI); run(s, r, 90, tapEvery(B.P2, 200)); ok(propOn(s, 'trough'), 'trial trough: the second pour fills it', { fill: t.fill }); }
+  { const { s, r } = at('T-8', isT); const pl = s.props.find((q) => q.kind === 'plate')!; s.allowed!.add('pintsize'); form(s, 'pintsize'); put(s, pl.x, pl.z, 0); run(s, r, 150, hold(B.P3)); ok(!propOn(s, 'plate'), 'trial plate: PINTSIZE is too light for it'); }
+  { const { s, r } = at('T-8', isT); const pl = s.props.find((q) => q.kind === 'plate')!; form(s, 'brawn'); put(s, pl.x, pl.z, 0); run(s, r, 150, hold(B.P3)); ok(propOn(s, 'plate'), 'trial plate: BRAWNSTONE Fortress holds it'); }
 }
 console.log(`\npuzzle test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -145,6 +145,8 @@ export class Sim {
   traps: Trap[] = [];
   boxes: Box[] = [];
   // (powers)
+  /** (skill tree) the mutations bought, as 'form:M1' (main.ts fills it from the Knots screen) */
+  muts = new Set<string>();
   shots: Shot[] = []; zones: Zone[] = []; tethers: Tether[] = []; props: Prop[] = []; anchors: Anchor[] = []; water: Water[] = []; echoes: Echo[] = [];
   /** RUSH HOUR's Overclock: frames left of the world at 30% */
   eSlow = 0;
@@ -476,7 +478,8 @@ export class Sim {
     if (p.state === 'guard' && p.blockStun > 0) { this.physics(0, 0, false); return; }
     if (this.take(B.SUP) && STARTERS[p.form].SUP && (p.spark >= p.sparkMax || this.settings.infiniteSpark) && (b.ground || p.form === 'airmail')) {
       if (!this.settings.infiniteSpark) p.spark = 0;
-      this.startMove(STARTERS[p.form].SUP!); this.emit('super', { form: p.form }); return;
+      // (PINTSIZE) a super with a held version charges on the Super button itself
+      this.startMove(STARTERS[p.form].SUP!, null, MOVES[STARTERS[p.form].SUP!]?.charge ? B.SUP : 0); this.emit('super', { form: p.form }); return;
     }
     if (this.take(B.D)) {
       if (p.form === 'human' && b.ground && Math.hypot(b.vx, b.vz) > s.run + 0.8) { p.state = 'slide'; p.slideF = 0; p.st = 0; this.emit('slide'); return; }
@@ -789,7 +792,7 @@ export class Sim {
     const p = this.p;
     if (p.state === 'dodge' && (p.dodgeF <= DODGE_IFRAMES || (p.perfectDodged && p.dodgeF <= DODGE_PERFECT))) return true;
     if (p.state === 'transform' || p.state === 'cocoon' || p.state === 'down' || p.ko > 0) return true;
-    if (p.pw.ride >= 0 || (p.move?.id === 'p_K' && p.state === 'move')) return true; // (PINTSIZE) inside a foe's armour, or on its limb
+    if (p.pw.ride >= 0 || (p.state === 'move' && (p.move?.id === 'p_K' || p.move?.id === 'p_N1'))) return true; // (PINTSIZE) inside a foe's armour, or on its limb
     if (p.state === 'move' && p.move && (p.move.kind === 'finisher' || p.move.kind === 'super' || (p.move.seep && p.mf < p.move.startup + p.move.active))) return true;
     return false;
   }
@@ -905,7 +908,9 @@ export class Sim {
     if (e.brokenT > 0) { e.brokenT--; if (e.brokenT === 0) { e.shield = true; this.emit('shieldup', { id: e.id }); } }
     if (this.attackToken === e.id && e.state !== 'windup' && e.state !== 'attack' && e.state !== 'recover') this.attackToken = -1;
     b.h = e.state === 'down' ? 0.5 : e.state === 'getup' ? e.hBase * 0.7 : e.hBase;
-    const dx = p.b.x - b.x, dz = p.b.z - b.z, dist = Math.hypot(dx, dz);
+    // (PINTSIZE) a Mist Decoy draws every foe but a boss: they walk to it and swing at it
+    const decoy = e.boss ? undefined : this.zones.find((z) => z.kind === 'decoy');
+    const dx = (decoy ? decoy.x : p.b.x) - b.x, dz = (decoy ? decoy.z : p.b.z) - b.z, dist = Math.hypot(dx, dz);
     const face = (rate: number) => { b.yaw += clamp(angDiff(b.yaw, Math.atan2(dx, dz)), -rate, rate); };
     const gAir = G * AIR_G_SCALE;
     const neutral = () => { e.combo = { w: 0, gb: false, wb: false, otg: false, hits: 0, dropped: false }; };
@@ -1018,7 +1023,8 @@ export class Sim {
   enemyAttack(e: Enemy, dist: number) {
     const p = this.p, b = e.b, a = e.atk!;
     if (!a) { e.state = 'idle'; e.st = 0; if (this.attackToken === e.id) this.attackToken = -1; return; }
-    const dx = p.b.x - b.x, dz = p.b.z - b.z;
+    const decoy = e.boss ? undefined : this.zones.find((z) => z.kind === 'decoy');
+    const dx = (decoy ? decoy.x : p.b.x) - b.x, dz = (decoy ? decoy.z : p.b.z) - b.z;
     if (e.state === 'windup') {
       // track during the first 80% of the windup, then commit
       if (e.st < a.windup * 0.8) b.yaw += clamp(angDiff(b.yaw, Math.atan2(dx, dz)), -0.2 * this.ets, 0.2 * this.ets);

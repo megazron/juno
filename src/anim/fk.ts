@@ -1,12 +1,13 @@
 // Forward kinematics for the rigs (root space: feet at the origin, facing +Z). Same maths as the three.js hierarchy
 // the view builds: each joint is translate(offset) * rotate(euler XYZ); the root is yaw(ry) * lift * pitch(p).
 import * as THREE from 'three';
+import { FORM_DEFS, perForm } from '../sim/formdefs.ts';
 import { JOINTS, PARENT } from './rigs.ts';
 import type { Rig, JointName, Part } from './rigs.ts';
 import type { Pose } from './poses.ts';
 
 /** how high the root lifts when the body is pitched flat (lying down), so the back rests on the floor */
-export const LIE: Record<string, number> = { human: 0.1, brawn: 0.42, onetwo: 0.17, rush: 0.14, uturn: 0.18, hangtime: 0.14, airmail: 0.14, pintsize: 0.14, hound: 0.0, varnisher: 0.12, shell: 0.2 };
+export const LIE: Record<string, number> = { ...perForm((f) => FORM_DEFS[f].lie), hound: 0.0, varnisher: 0.12, shell: 0.2 };
 
 export function rootMatrix(form: string, pose: Pose, out = new THREE.Matrix4()) {
   const lift = pose.lift ?? (LIE[form] ?? 0.1) * Math.abs(Math.sin(pose.p));

@@ -147,12 +147,18 @@ function enemyPD(e: Enemy, phase: number, t: number, stF: number): PD {
     if (e.state === 'broken') pd = { ...pd, chest: [-20, Math.sin(t * 6) * 15, 0], armL: [-10, 0, 40], foreL: [-20, 0, 0], armR: [-10, 0, -40], head: [-20, 0, 0] };
   }
   if (e.state === 'stun' || e.state === 'recoil') pd = { ...pd, chest: [-24, 10, 0], head: [-20, 0, 0], armL: [-30, 0, 40], armR: [-30, 0, -40], y: -0.05 };
-  if (e.state === 'air') pd = { ...pd, p: -20 - Math.min(65, e.st * 3), armL: [-120, 0, 30], armR: [-120, 0, -30], thighL: [-40, 0, 0], shinL: [60, 0, 0], thighR: [-20, 0, 0], shinR: [40, 0, 0] };
-  if (e.state === 'down' || e.state === 'dead') pd = { ...pd, p: -90, armL: [-10, 0, 50], armR: [-10, 0, -50], thighL: [-20, 0, 6], shinL: [30, 0, 0], thighR: [-6, 0, -6], shinR: [10, 0, 0] };
+  // (review of the 1-3 clip: a launched knight flew and lay like a plank) a body in the air is thrown, not posed: the back
+  // arches, the head goes back, arms and legs trail and flail out of step, each foe twisted its own way; on the ground it
+  // sprawls unevenly (one knee up, one arm across, the head rolled aside) and its limbs bounce once as it lands
+  const side = (e.id * 37) % 2 ? 1 : -1;
+  if (e.state === 'air') { const fl = Math.sin(t * 11 + e.id), f2 = Math.cos(t * 9 + e.id * 2);
+    pd = { ...pd, p: -20 - Math.min(65, e.st * 3), spine: [-14, 0, 9 * side], chest: [-18, 22 * side, 0], head: [-24, -18 * side, 0], armL: [-118 + 30 * fl, 0, 34 + 26 * (side > 0 ? 1 : 0)], foreL: [-30 - 20 * f2, 0, 0], armR: [-74 - 38 * f2, 0, -48 + 18 * fl], foreR: [-50 + 20 * fl, 0, 0],
+      thighL: [-50 + 25 * fl, 0, 8], shinL: [62 + 28 * f2, 0, 0], thighR: [-12 - 25 * fl, 0, -8], shinR: [42 - 25 * f2, 0, 0] }; }
+  if (e.state === 'down' || e.state === 'dead') pd = { ...pd, ...sprawl(side, Math.exp(-e.st / 7)) };
   if (e.state === 'getup') {
     // authored get-up: sit up pushing on the hands, roll forward onto one knee, kneel, stand into the idle stance
     const idle = enemyPD({ ...e, state: 'idle', dizzy: 0, b: { ...e.b, vx: 0, vz: 0 } }, phase, t, 0);
-    const DOWN: PD = { p: -90, armL: [-10, 0, 50], armR: [-10, 0, -50], thighL: [-20, 0, 6], shinL: [30, 0, 0], thighR: [-6, 0, -6], shinR: [10, 0, 0] };
+    const DOWN: PD = sprawl(side, 0);
     const SIT: PD = { p: -90, spine: [26, 0, 0], chest: [48, 0, 0], head: [10, 0, 0], armL: [40, 0, 28], foreL: [-10, 0, 0], armR: [40, 0, -28], foreR: [-10, 0, 0], thighL: [-62, 0, 6], shinL: [112, 0, 0], thighR: [-52, 0, -6], shinR: [100, 0, 0] };
     const ROLL: PD = { p: -34, spine: [16, 0, 0], chest: [40, 0, 0], head: [6, 0, 0], armL: [-46, 0, 20], foreL: [-30, 0, 0], armR: [-40, 0, -20], foreR: [-30, 0, 0], thighL: [-100, 0, 4], shinL: [130, 0, 0], thighR: [-74, 0, -4], shinR: [122, 0, 0] };
     const KNEEL: PD = { p: 0, y: -0.4, spine: [8, 0, 0], chest: [18, 0, 0], armL: [-50, 0, 10], foreL: [-40, 0, 0], armR: [-24, 0, -16], foreR: [-30, 0, 0], thighL: [-88, 0, 4], shinL: [92, 0, 0], footL: [-4, 0, 0], thighR: [8, 0, -4], shinR: [100, 0, 0], footR: [-30, 0, 0] };
@@ -175,3 +181,9 @@ export const KITE: Rig = {
   ],
 };
 export const ENEMY_RIGS: Record<EKind, Rig> = { hound: HOUND, varnisher: VARNISHER, shell: SHELLBACK, statue: RIGS.human, kite: KITE };
+
+/** a biped foe on its back: uneven (side = which way it fell), `bounce` 1 -> 0 over the first frames after it lands */
+function sprawl(side: number, bounce: number): PD {
+  return { p: -90, spine: [-4 - 10 * bounce, 0, 6 * side], chest: [-6 - 14 * bounce, 10 * side, 0], head: [-8 + 18 * bounce, 34 * side, 0], armL: [-10 - 40 * bounce, 0, 62 + 14 * side], foreL: [-36, 0, 0], armR: [-24 - 40 * bounce, 0, -34 + 14 * side], foreR: [-70, 0, 0],
+    thighL: [-34 - 30 * bounce, 0, 10], shinL: [58 + 30 * bounce, 0, 0], thighR: [-6, 0, -12], shinR: [14, 0, 0] };
+}

@@ -18,15 +18,17 @@ export type ShotKind = 'quake' | 'boulder' | 'bubble' | 'steam' | 'flask' | 'glu
 export interface Shot {
   id: number; kind: ShotKind; x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; r: number; life: number; age: number;
   dmg: number; stagger: number; hk: HitKind; push: number; fx?: StatusFx; ammo?: Ammo; pierce?: boolean; launch?: boolean; armor?: boolean;
-  boom?: number; big?: boolean; hit: number[]; move: string; /** quake: the end raises a wall (or a ramp to this ledge) */ ramp?: Box | null;
+  boom?: number; big?: boolean; hit: number[]; move: string; /** (Bank Shot) walls it may still bounce off */ bounce?: number; /** quake: the end raises a wall (or a ramp to this ledge) */ ramp?: Box | null;
 }
-export type ZoneKind = 'puddle' | 'web' | 'updraft' | 'tornado' | 'mist';
+export type ZoneKind = 'puddle' | 'web' | 'updraft' | 'tornado' | 'mist' | 'decoy';
 export interface Zone { id: number; kind: ZoneKind; x: number; z: number; r: number; life: number; max: number; ammo?: Ammo; catches: number; vx: number; vz: number; seen: number[] }
 export type TetherKind = 'yank' | 'tie' | 'wall' | 'hammock' | 'thread' | 'swing' | 'lever';
 /** a line the view draws: from enemy a (or the player: -1) to enemy b, or to a fixed point (b = -2) */
 export interface Tether { kind: TetherKind; a: number; b: number; x: number; y: number; z: number; t: number; max: number; yanked: boolean }
-export type PropKind = 'gate' | 'plate' | 'valve' | 'vane' | 'lever' | 'gong' | 'beacon' | 'flag';
-export interface Prop { id: number; kind: PropKind; x: number; y: number; z: number; on: boolean; t: number; hint: string }
+export type PropKind = 'gate' | 'plate' | 'valve' | 'vane' | 'lever' | 'gong' | 'beacon' | 'flag' | 'keyhole' | 'trough';
+export interface Prop { id: number; kind: PropKind; x: number; y: number; z: number; on: boolean; t: number; hint: string; /** keyhole: where the crawl comes out */ tx?: number; tz?: number; /** trough: orb charges poured in (6 fill it) */ fill?: number }
+/** the mutations the game plays (the Knots screen marks them IN GAME) */
+export const BUILT_MUTS = ['Pin Point', 'Fog Sense', 'Morning Dew'];
 export interface Anchor { x: number; y: number; z: number; land?: { x: number; y: number; z: number } }
 export interface Water { x0: number; x1: number; z0: number; z1: number }
 export interface Echo { e: number; f: number; dx: number; dz: number }
@@ -41,14 +43,16 @@ export interface PowerState {
   cx: number; cz: number; ang: number; safe: { x: number; z: number }; flying: boolean; flyF: number;
   /** PINTSIZE: the orb's charges (0..6), the frames it has been harvesting, the foe it rides (-1 none), frames left hidden in its mist, the foe a Too Small counter is owed to */
   orb: number; harvT: number; ride: number; hidden: number; kT: number;
+  /** PINTSIZE: frames P4 has been held on board (Deep Ride), the Morning Dew timer, the keyhole it is in (-1 none), frames a pinned weak point stays marked per foe id */
+  deep: number; dewT: number; hole: number; pins: Record<number, number>;
 }
-export const power0 = (): PowerState => ({ cd: [0, 0, 0, 0], ammo: 'steam', heat: 0, vent: 0, glass: false, hops: 0, airHop: true, armourT: 0, holdF: 0, heatT: 0, carry: -1, carryT: 0, counterQ: 0, marks: [], fortressF: 0, swing: null, cx: 0, cz: 0, ang: 0, safe: { x: 0, z: 6 }, flying: false, flyF: 0, orb: 3, harvT: 0, ride: -1, hidden: 0, kT: -1 });
+export const power0 = (): PowerState => ({ cd: [0, 0, 0, 0], ammo: 'steam', heat: 0, vent: 0, glass: false, hops: 0, airHop: true, armourT: 0, holdF: 0, heatT: 0, carry: -1, carryT: 0, counterQ: 0, marks: [], fortressF: 0, swing: null, cx: 0, cz: 0, ang: 0, safe: { x: 0, z: 6 }, flying: false, flyF: 0, deep: 0, dewT: 0, hole: -1, pins: {}, orb: 3, harvT: 0, ride: -1, hidden: 0, kT: -1 });
 
 /** which form answers which prop (shown when the player is near) */
 const PROP_HINT: Record<PropKind, string> = {
   gate: 'RUBBLE GATE: BRAWNSTONE charges or throws masonry through it', plate: 'PRESSURE PLATE: needs the weight of a Fortress',
   valve: 'STEAM VALVE: U-TURN fires steam into it', vane: 'WIND VANE: AIRMAIL gusts it round', lever: 'LEVER: a glue line or the Spindle cord pulls it',
-  gong: 'GONG: hit it from range (a bubble, a block, a blast)', beacon: 'GANTRY BEACON: get up there (fly, swing, grapple, or a stone ramp)', flag: 'RELAY FLAG: on top of the run wall (RUSH HOUR runs up it)',
+  gong: 'GONG: hit it from range (a bubble, a block, a blast)', keyhole: 'KEYHOLE: only PINTSIZE fits. Walk into it', trough: 'TROUGH: PINTSIZE pours its orb in (P2), six charges', beacon: 'GANTRY BEACON: get up there (fly, swing, grapple, or a stone ramp)', flag: 'RELAY FLAG: on top of the run wall (RUSH HOUR runs up it)',
 };
 
 // ------------------------------------------------------------------ the yard's power furniture
@@ -104,7 +108,17 @@ export function slotOf(form: FormId, id: string): number {
 /** a power button: checks the cooldown, venting and costs, then starts the move (or does an instant action) */
 export function tryPower(sim: Sim, slot: number, id?: string, btn = 0): boolean {
   const p = sim.p, ps = p.pw, b = p.b;
-  const mid = id ?? STARTERS[p.form].P[slot];
+  let mid = id ?? STARTERS[p.form].P[slot];
+  // (PINTSIZE) the variants ride on the stick and on where it stands: forward + P1 banks the shot, back + P3 leaves a decoy,
+  // P2 in the air floats in the orb, P2 at a trough pours the orb in
+  if (p.form === 'pintsize' && !id) {
+    const d = sim.moveDir, along = d ? d.x * Math.sin(b.yaw) + d.z * Math.cos(b.yaw) : 0;
+    // (a straight shot if a foe stands in the open within 20 degrees of where the stick points; otherwise it is a bank off the wall ahead)
+    if (slot === 0 && b.ground && along > 0.6 && !sim.enemies.some((e) => e.state !== 'dead' && e.kind !== 'statue' && Math.hypot(e.b.x - b.x, e.b.z - b.z) < 30 && ((e.b.x - b.x) * d!.x + (e.b.z - b.z) * d!.z) / (Math.hypot(e.b.x - b.x, e.b.z - b.z) || 1) > 0.94 && lineClear(sim, e))) { mid = 'p_V2'; b.yaw = Math.atan2(d!.x, d!.z); }
+    else if (slot === 2 && along < -0.5) mid = 'p_V3';
+    else if (slot === 1 && !b.ground) mid = 'p_A2';
+    else if (slot === 1 && ps.orb > 0 && sim.props.some((q) => q.kind === 'trough' && !q.on && Math.hypot(q.x - b.x, q.z - b.z) < 1.8)) mid = 'p_N2';
+  }
   const m = MOVES[mid];
   if (!m) return false;
   // instant actions that are not moves
@@ -113,7 +127,7 @@ export function tryPower(sim: Sim, slot: number, id?: string, btn = 0): boolean 
   if (ps.cd[slot] > 0 && !sim.settings.infiniteSpark) { sim.emit('cooldown', { slot, f: ps.cd[slot] }); return false; }
   if (p.form === 'uturn' && (slot === 0 || slot === 2) && ps.vent > 0) { sim.emit('vent', { f: ps.vent }); return false; }
   if (p.form === 'uturn' && slot === 2 && !b.ground && ps.hops >= 3) { sim.emit('cooldown', { slot, f: 0 }); return false; }
-  if (p.form === 'pintsize' && ((slot === 0 && ps.orb < 1) || (slot === 2 && ps.orb < 2)) && !sim.settings.infiniteSpark) { sim.emit('noorb', { need: slot === 0 ? 1 : 2 }); return false; }
+  if (p.form === 'pintsize' && ((slot === 0 && ps.orb < 1) || (slot === 2 && ps.orb < (mid === 'p_V3' ? 1 : 2))) && !sim.settings.infiniteSpark) { sim.emit('noorb', { need: slot === 0 || mid === 'p_V3' ? 1 : 2 }); return false; }
   if (m.warm && p.warmth < m.warm + 1) { sim.emit('nowarmth'); return false; }
   if (!sim.startMove(mid, null, btn)) return false;
   if (m.warm) p.warmth -= m.warm;
@@ -284,6 +298,42 @@ export function powerFrame(sim: Sim, m: Move, mf: number, fresh: boolean) {
       if (!sim.settings.infiniteSpark) ps.orb = Math.max(0, ps.orb - 2);
       sim.zones.push({ id: sim.nextId++, kind: 'mist', x: b.x, z: b.z, r: 6, life: 360, max: 360, catches: 0, vx: 0, vz: 0, seen: [] });
       sim.emit('mist', { x: b.x, z: b.z, r: 6 });
+      break;
+    }
+    case 'p_V2': if (first) { if (!sim.settings.infiniteSpark) ps.orb = Math.max(0, ps.orb - 1); lance(sim, m, 30, 8, false, 2); } break;
+    case 'p_V3': { // Mist Decoy: a puff in its shape where it stood; it hops back out of the way
+      if (!first) break;
+      if (!sim.settings.infiniteSpark) ps.orb = Math.max(0, ps.orb - 1);
+      sim.zones = sim.zones.filter((z) => z.kind !== 'decoy');
+      sim.zones.push({ id: sim.nextId++, kind: 'decoy', x: b.x, z: b.z, r: 0.6, life: 240, max: 240, catches: 0, vx: 0, vz: 0, seen: [] });
+      b.vx = -fx * 6; b.vz = -fz * 6; if (b.ground) { b.vy = launchV(G, 0.12); b.ground = false; }
+      sim.emit('decoy', { x: b.x, y: b.y, z: b.z, yaw: b.yaw });
+      break;
+    }
+    case 'p_N2': { // Fill Trough: the orb pours into the trough over the active frames; six charges fill it
+      const tr = sim.props.find((q) => q.kind === 'trough' && !q.on && Math.hypot(q.x - b.x, q.z - b.z) < 2.2);
+      if (first) { if (tr) { b.yaw = Math.atan2(tr.x - b.x, tr.z - b.z); sim.emit('pour', { x: tr.x, y: tr.y, z: tr.z, n: ps.orb }); } else sim.emit('whiff', {}); }
+      if (tr && fresh && mf >= act && mf < actEnd && (mf - act) % 5 === 4 && ps.orb > 0) {
+        ps.orb--; tr.fill = (tr.fill ?? 0) + 1; sim.emit('fill', { x: tr.x, y: tr.y, z: tr.z, n: tr.fill });
+        if (tr.fill >= 6) propOn(sim, tr, 'pintsize');
+      }
+      break;
+    }
+    case 'p_S2': { // Flash Flood: a wave front runs 10 m out from it over the active frames and carries off what it reaches
+      if (first) { ps.orb = sim.settings.infiniteSpark ? ps.orb : 0; ps.cx = b.x; ps.cz = b.z; ps.ang = b.yaw; sim.emit('flood', { x: b.x, z: b.z, yaw: b.yaw }); sim.setSlowmo(0.3, 0.35); }
+      if (mf >= act && mf < actEnd) {
+        const front = (mf - act + 1) / m.active * 10, wx = Math.sin(ps.ang), wz = Math.cos(ps.ang);
+        for (const e of sim.enemies) {
+          if (e.state === 'dead' || e.kind === 'statue' || p.hitDone.has('flood:' + e.id)) continue;
+          const ex = e.b.x - ps.cx, ez = e.b.z - ps.cz, al = ex * wx + ez * wz, side = Math.abs(ex * wz - ez * wx);
+          if (al < -0.5 || al > front || side > 3.2 + al * 0.25 || e.b.y > 2.2) continue;
+          p.hitDone.add('flood:' + e.id);
+          const hot = e.sx.burn > 0;
+          sim.applyHitToEnemy(e, m, H({ dmg: 24 + (hot ? 8 : 0), stagger: 40, kind: 'heavy', push: 12, armor: true, guardBreak: true }), { x: ps.cx, z: ps.cz, remote: true });
+          e.sx.wet = 420; if (hot) { e.sx.burn = 0; sim.emit('quench', { id: e.id, x: e.b.x, y: e.b.y + e.b.h * 0.6, z: e.b.z }); }
+          sim.emit('washed', { id: e.id, x: e.b.x, y: e.b.y + 0.3, z: e.b.z });
+        }
+      }
       break;
     }
     case 'p_E2': {
@@ -467,8 +517,47 @@ export function powerDrive(sim: Sim, m: Move, mf: number, fresh: boolean) {
       // (after the jabs, so their knock-back does not steer it) the stick drives the foe; no stick, it stands and shakes
       if (!e.boss) { const d = sim.moveDir; e.b.vx = d ? d.x * 5 : 0; e.b.vz = d ? d.z * 5 : 0; if (d) { e.b.yaw = Math.atan2(d.x, d.z); b.yaw = e.b.yaw; } }
       b.x = e.b.x; b.z = e.b.z; b.y = ty; b.vx = b.vy = b.vz = 0; b.ground = false;
-      if (mf > act + 12 && sim.peek(B_P4)) { sim.take(B_P4); p.mf = actEnd - 1; }
+      // P4 again hops off; P4 HELD crawls deeper (Deep Ride)
+      if (mf > act + 12 && (p.held & B_P4)) { if (++ps.deep >= 24) { ps.deep = 0; sim.take(B_P4); const keep = ps.ride; if (sim.startMove('p_V4')) { ps.ride = keep; sim.emit('power', { form: 'pintsize', slot: 3, move: 'p_V4', name: 'Deep Ride' }); return; } } }
+      else { if (ps.deep > 0 && ps.deep < 24 && mf > act + 12) p.mf = actEnd - 1; ps.deep = 0; }
+      if (mf > act + 12 && sim.peek(B_P4) && !(p.held & B_P4)) { sim.take(B_P4); p.mf = actEnd - 1; }
       return;
+    }
+    case 'p_V4': { // Deep Ride: inside the joints. A machine locks up for 3 s and then falls; a living foe is stunned 1.5 s
+      const e = sim.enemyById(ps.ride), machine = !!e && (e.kind === 'shell' || e.kind === 'kite');
+      const end = machine ? actEnd : act + 90;
+      if (!e || e.state === 'dead' || mf >= end) {
+        if (ps.ride >= 0) {
+          if (e && e.state !== 'dead') { if (machine) { e.shield = false; e.brokenT = 240; e.state = 'broken'; e.st = 0; e.atk = null; } sim.applyHitToEnemy(e, m, H({ dmg: machine ? 18 : 8, stagger: 40, kind: 'heavy', push: 2, armor: true, guardBreak: machine }), { x: b.x, z: b.z, remote: true }); sim.emit('deepfall', { id: e.id, x: e.b.x, y: e.b.y + e.b.h * 0.5, z: e.b.z, machine }); }
+          ps.ride = -1; b.vy = launchV(G, 0.4); b.vx = -fx * 2.5; b.vz = -fz * 2.5; b.ground = false; sim.emit('rideoff', { x: b.x, y: b.y, z: b.z }); if (mf < actEnd) p.mf = actEnd;
+        }
+        sim.integrate(); return;
+      }
+      if (sim.attackToken === e.id) sim.attackToken = -1;
+      if (!e.boss) { e.state = 'stun'; e.st = 0; e.stun = 30; e.atk = null; e.b.vx = e.b.vz = 0; }
+      if (fresh && mf === act) sim.emit('deepride', { id: e.id, machine });
+      if (fresh && mf > act && (mf - act) % 15 === 0) { sim.applyHitToEnemy(e, m, H({ dmg: 1, stagger: e.boss ? 4 : 0, kind: 'light', push: 0, armor: true }), { x: b.x, z: b.z, remote: true }); sim.emit('deepspark', { id: e.id, x: e.b.x, y: e.b.y + e.b.h * (0.3 + 0.4 * ((mf * 7) % 10) / 10), z: e.b.z }); }
+      b.x = e.b.x; b.z = e.b.z; b.y = e.b.y + e.b.h * 0.5; b.vx = b.vy = b.vz = 0; b.ground = false;
+      return;
+    }
+    case 'p_A2': { // Bubble Float: sinks at under a metre a second, the stick steers at 3.2 m/s, an updraft lifts it
+      if (mf === 1 && fresh) sim.emit('bubblefloat', { on: true });
+      const d = sim.moveDir, up = sim.zones.some((z) => (z.kind === 'updraft' || z.kind === 'tornado') && Math.hypot(b.x - z.x, b.z - z.z) < z.r);
+      b.vx += ((d ? d.x * 3.2 : 0) - b.vx) * 0.12; b.vz += ((d ? d.z * 3.2 : 0) - b.vz) * 0.12; if (d) b.yaw = Math.atan2(d.x, d.z);
+      if (mf < actEnd) b.vy = up ? Math.min(3, b.vy + 0.4) : Math.max(-0.9, Math.min(b.vy, 1.5) - 0.05) + G * DT; // (integrate takes gravity off again)
+      sim.integrate();
+      if (b.ground && mf < actEnd) p.mf = actEnd;
+      if (mf === actEnd && fresh) sim.emit('bubblefloat', { on: false, x: b.x, y: b.y, z: b.z });
+      return;
+    }
+    case 'p_N1': { // Keyhole: in at the hole, 30 f in the dark (nothing can hit it), out at the other side; the lock opens
+      const kh = sim.props.find((q) => q.id === ps.hole);
+      if (!kh) { sim.integrate(); return; }
+      b.vx = b.vy = b.vz = 0;
+      if (mf < act) { b.x += (kh.x - b.x) * 0.4; b.z += (kh.z - b.z) * 0.4; if (mf === 1 && fresh) sim.emit('keyhole', { phase: 'in', x: kh.x, y: kh.y, z: kh.z }); return; }
+      if (mf < actEnd) { b.x = kh.x; b.z = kh.z; if (fresh && mf === act + 20) sim.emit('keyhole', { phase: 'click', x: kh.x, y: kh.y, z: kh.z }); return; }
+      if (mf === actEnd && fresh) { b.x = kh.tx ?? kh.x; b.z = kh.tz ?? kh.z; b.yaw = Math.atan2(b.x - kh.x, b.z - kh.z); kh.t = 0; ps.hole = -1; propOn(sim, kh, 'pintsize'); sim.emit('keyhole', { phase: 'out', x: b.x, y: b.y, z: b.z }); }
+      sim.integrate(); return;
     }
     case 'p_K': { // Too Small: it is on the foe's limb for the counter, then drops off
       const e = sim.enemyById(ps.kT);
@@ -542,15 +631,31 @@ export function lockE(sim: Sim, e: Enemy, f: number, fx: StatusFx) {
   e.sx.lock = Math.max(e.sx.lock, f); e.sx.lockFx = fx; if (sim.attackToken === e.id) sim.attackToken = -1;
 }
 
+/** is there a straight line from PINTSIZE to this foe that no box blocks (false with no foe: nothing to aim a straight shot at) */
+function lineClear(sim: Sim, e: Enemy | null): boolean {
+  if (!e) return false;
+  const b = sim.p.b, dx = e.b.x - b.x, dz = e.b.z - b.z;
+  for (const x of sim.boxes) {
+    if (x.bottom !== undefined || x.top < 0.3) continue;
+    let t0 = 0, t1 = 1, ok = true;
+    for (const [o, d, lo, hi] of [[b.x, dx, x.x0, x.x1], [b.z, dz, x.z0, x.z1]] as number[][]) {
+      if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) ok = false; continue; }
+      let ta = (lo - o) / d, tb = (hi - o) / d; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    }
+    if (ok && t0 <= t1 && t0 > 0.02) return false;
+  }
+  return true;
+}
 function shot(sim: Sim, o: Omit<Shot, 'id' | 'hit' | 'age'>) { sim.shots.push({ id: sim.nextId++, hit: [], age: 0, ...o }); }
 /** PINTSIZE's water shot: straight at the aimed foe's body (or level ahead), fast; `full` pierces everything in the line */
-function lance(sim: Sim, m: Move, range: number, dmg: number, full: boolean) {
+function lance(sim: Sim, m: Move, range: number, dmg: number, full: boolean, bounce = 0) {
   const b = sim.p.b, fx = Math.sin(b.yaw), fz = Math.cos(b.yaw), t = sim.aimTarget(range);
-  const ox = b.x + fx * 0.06, oy = b.y + 0.07, oz = b.z + fz * 0.06;
+  const ox = b.x + fx * 0.06, oy = b.y + (bounce ? 0.16 : 0.07), oz = b.z + fz * 0.06;
   let dx = fx, dy = 0.02, dz = fz;
-  if (t) { dx = t.b.x - ox; dy = t.b.y + Math.min(1.1, t.b.h * 0.55) - oy; dz = t.b.z - oz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; b.yaw = Math.atan2(dx, dz); }
+  if (bounce) dy = 0.004;
+  if (t && !bounce) { dx = t.b.x - ox; dy = t.b.y + Math.min(1.1, t.b.h * 0.55) - oy; dz = t.b.z - oz; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; b.yaw = Math.atan2(dx, dz); }
   const sp = 34;
-  shot(sim, { kind: 'lance', x: ox, y: oy, z: oz, vx: dx * sp, vy: dy * sp, vz: dz * sp, g: 0, r: full ? 0.3 : 0.2, life: Math.ceil(range / sp * 60) + 2, dmg, stagger: full ? 30 : 6, hk: full ? 'heavy' : 'light', push: full ? 6 : 1, armor: full, pierce: full, big: full, move: m.id });
+  shot(sim, { kind: 'lance', x: ox, y: oy, z: oz, vx: dx * sp, vy: dy * sp, vz: dz * sp, g: 0, r: full ? 0.3 : 0.2, life: Math.ceil(range / sp * 60) + 2, dmg, stagger: full ? 30 : 6, hk: full ? 'heavy' : 'light', push: full ? 6 : 1, armor: full, pierce: full, big: full, move: m.id, bounce });
   sim.emit('lance', { x: ox, y: oy, z: oz, dx, dy, dz, full });
 }
 function bubbleShot(sim: Sim, yaw: number, move: string) {
@@ -578,7 +683,7 @@ function smashBox(sim: Sim, i: number, by: string) {
 /** (startMove) a Fault Slam aimed at a ledge keeps its aim (no turning to a foe): it is building a ramp */
 export function keepAim(sim: Sim, id: string) {
   const b = sim.p.b;
-  if (id === 'u_P3') return true;
+  if (id === 'u_P3' || id === 'p_V2' || id === 'p_V3' || id === 'p_A2' || id === 'p_N2') return true;
   if (id === 'b_S') { const d = sim.moveDir ?? { x: Math.sin(b.yaw), z: Math.cos(b.yaw) }; if (ledgeAhead(sim, b.x, b.z, d.x, d.z)) return true; }
   return false;
 }
@@ -654,7 +759,15 @@ export function updatePowers(sim: Sim) {
   if (p.b.ground) { ps.hops = 0; ps.airHop = true; }
   // PINTSIZE: hidden while it stands in its own mist; the counter it is owed after a parry; the wall crawl
   if (ps.hidden > 0) ps.hidden--;
+  for (const k of Object.keys(ps.pins)) { const id = Number(k); if (--ps.pins[id] <= 0) delete ps.pins[id]; }
   if (p.form === 'pintsize') {
+    // (mutation) Morning Dew: the orb fills by itself, a charge every 2 s
+    if (sim.muts.has('pintsize:M3') && ps.orb < 6 && ++ps.dewT >= 120) { ps.dewT = 0; ps.orb++; sim.emit('harvest', { n: ps.orb, x: p.b.x, y: p.b.y, z: p.b.z, wet: false, dew: true }); }
+    // Keyhole: walking into one starts the crawl (only PINTSIZE fits)
+    if (p.state === 'free' && p.b.ground && sim.moveDir && ps.ride < 0) {
+      const kh = sim.props.find((q) => q.kind === 'keyhole' && Math.hypot(q.x - p.b.x, q.z - p.b.z) < 0.55 && q.t > 60 && (q.x - p.b.x) * sim.moveDir!.x + (q.z - p.b.z) * sim.moveDir!.z > 0);
+      if (kh && sim.startMove('p_N1')) { ps.hole = kh.id; sim.emit('power', { form: 'pintsize', slot: -1, move: 'p_N1', name: 'Keyhole' }); }
+    }
     if (sim.zones.some((z) => z.kind === 'mist' && Math.hypot(p.b.x - z.x, p.b.z - z.z) < z.r)) ps.hidden = 12;
     if (ps.kT >= 0 && (p.state === 'guard' || p.state === 'free') && p.freeze <= 0) { if (sim.enemyById(ps.kT)) { sim.startMove('p_K'); sim.emit('toosmall', { id: ps.kT }); } else ps.kT = -1; }
     if (p.state === 'free' && sim.moveDir && ps.ride < 0) {
@@ -730,6 +843,18 @@ function updateShots(sim: Sim) {
       let hitBox = -1;
       for (let i = 0; i < sim.boxes.length; i++) { const x = sim.boxes[i]; if (s.x > x.x0 - s.r && s.x < x.x1 + s.r && s.z > x.z0 - s.r && s.z < x.z1 + s.r && s.y < x.top + s.r && s.y > (x.bottom ?? -1) - s.r) { hitBox = i; break; } }
       const wall = Math.abs(s.x) > 17.8 || Math.abs(s.z) > 17.8;
+      if ((hitBox >= 0 || wall) && (s.bounce ?? 0) > 0 && s.y > s.r * 0.5) {
+        // (Bank Shot) off the wall: back to where it was, the axis it ran into flips, then it leans to the nearest foe ahead
+        const px = s.x - s.vx * DT, pz = s.z - s.vz * DT, bx = hitBox >= 0 ? sim.boxes[hitBox] : null;
+        const flipX = bx ? (px <= bx.x0 - s.r || px >= bx.x1 + s.r) : Math.abs(s.x) > 17.8;
+        if (flipX) s.vx = -s.vx; else s.vz = -s.vz;
+        s.x = px; s.y -= s.vy * DT; s.z = pz; s.bounce!--; s.life += 24; s.hit = [];
+        const sp = Math.hypot(s.vx, s.vy, s.vz) || 1; let best: Enemy | null = null, bc = 0.5;
+        for (const e of sim.enemies) { if (e.state === 'dead' || e.kind === 'statue') continue; const ex = e.b.x - s.x, ez = e.b.z - s.z, el = Math.hypot(ex, ez) || 1; const c = (ex * s.vx + ez * s.vz) / (el * (Math.hypot(s.vx, s.vz) || 1)); if (c > bc && el < 26) { bc = c; best = e; } }
+        if (best) { const ex = best.b.x - s.x, ey = best.b.y + Math.min(1.1, best.b.h * 0.55) - s.y, ez = best.b.z - s.z, el = Math.hypot(ex, ey, ez) || 1; s.vx = ex / el * sp; s.vy = ey / el * sp; s.vz = ez / el * sp; }
+        sim.emit('bankshot', { x: s.x, y: s.y, z: s.z, dx: s.vx / sp, dy: s.vy / sp, dz: s.vz / sp, left: s.bounce });
+        continue;
+      }
       if (hitBox >= 0 || wall || s.y <= s.r * 0.5) {
         if (s.kind === 'boulder' && hitBox >= 0 && sim.boxes[hitBox].kind === 'rubble') smashBox(sim, hitBox, 'brawn');
         s.life = 0;
@@ -787,11 +912,15 @@ function shotHit(sim: Sim, s: Shot, e: Enemy) {
   if (s.kind === 'lance' || s.kind === 'drop') {
     // the Mott rule: patience scores. A foe caught winding up, already reeling, or shot in the back takes three times the lance
     const v = Math.hypot(s.vx, s.vz) || 1, back = (s.vx * Math.sin(e.b.yaw) + s.vz * Math.cos(e.b.yaw)) / v > 0.35;
-    const weak = s.kind === 'lance' && s.vy > -20 && (e.state === 'windup' || e.state === 'stun' || e.state === 'stuck' || e.state === 'broken' || e.dizzy > 0 || back);
+    // (mutations) Pin Point: x4, and the weak point stays marked 5 s (every lance on a marked foe is a weak-point hit);
+    // Fog Sense: inside PINTSIZE's fog every foe's weak point shows
+    const pw = sim.p.pw, m1 = sim.muts.has('pintsize:M1'), fog = sim.muts.has('pintsize:M2') && sim.zones.some((z) => z.kind === 'mist' && Math.hypot(e.b.x - z.x, e.b.z - z.z) < z.r);
+    const weak = s.kind === 'lance' && s.vy > -20 && (e.state === 'windup' || e.state === 'stun' || e.state === 'stuck' || e.state === 'broken' || e.dizzy > 0 || back || fog || (pw.pins[e.id] ?? 0) > 0);
+    if (weak && m1) { pw.pins[e.id] = 300; sim.emit('pin', { id: e.id }); }
     e.sx.wet = Math.max(e.sx.wet, 300);
     if (weak) { sim.emit('weak', { id: e.id, x: s.x, y: s.y, z: s.z, back }); sim.setSlowmo(0.22, 0.3); } // the shot that was waited for: the world slows on it
     else if (s.big && s.hit.length === 1) sim.setSlowmo(0.18, 0.35);
-    sim.applyHitToEnemy(e, m, H({ dmg: s.dmg * (weak ? 3 : 1), stagger: weak ? Math.max(24, s.stagger * 3) : s.stagger, kind: weak && s.hk === 'light' ? 'heavy' : s.hk, push: weak ? Math.max(4, s.push) : s.push, armor: s.armor || weak, guardBreak: weak && back }), src);
+    sim.applyHitToEnemy(e, m, H({ dmg: s.dmg * (weak ? (m1 ? 4 : 3) : 1), stagger: weak ? Math.max(24, s.stagger * 3) : s.stagger, kind: weak && s.hk === 'light' ? 'heavy' : s.hk, push: weak ? Math.max(4, s.push) : s.push, armor: s.armor || weak, guardBreak: weak && back }), src);
     if (!s.pierce) sim.emit('shotend', { kind: s.kind, x: s.x, y: s.y, z: s.z, big: !!s.big, floor: false, boom: 0, weak });
     return;
   }
