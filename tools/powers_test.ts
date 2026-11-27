@@ -255,7 +255,7 @@ function botRun(seed: number) {
   }
 }
 
-// ---------------------------------------------------------------- 10. every power belongs to ONE form (owner: no shared powers)
+// ---------------------------------------------------------------- 10. every power belongs to ONE form
 {
   // a named special or super is one form's alone; a form only starts or chains into its own moves
   const owner = new Map<string, string>(); const shared: string[] = [];

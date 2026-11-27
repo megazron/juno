@@ -50,7 +50,7 @@ function G(g: Gesture, f: FormId, t: number, s: number): PD {
   return {};
 }
 
-// (owner: "stiff poses ... weight and follow-through") a gesture is not a cross-fade. Each joint moves on its own clock:
+// (weight and follow-through) a gesture is not a cross-fade. Each joint moves on its own clock:
 // the body leads and the limbs break in turn (chest, then the upper arm, the forearm 0.1 s later, the hand last), every
 // joint dips a little the other way before it goes (anticipation), runs past its key and settles back (a damped spring).
 const LAG: [string, number][] = [['hand', 0.17], ['fore', 0.1], ['arm', 0.04], ['head', 0.08], ['neck', 0.04], ['shin', 0.05], ['foot', 0.08]];
