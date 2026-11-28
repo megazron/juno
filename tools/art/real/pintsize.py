@@ -3,7 +3,7 @@ An 8 cm person, built here 20 times life size on the pintsize rig (the game draw
 marksman in dew-armour: pearl-white plates over black skin (the people's black-and-white), a domed helmet with a dark
 sight band, aqua dew beads on the shoulders and helmet that brighten when it harvests (channel 2), eyes (channel 3),
 the dew lance in the right hand (a long needle barrel in line with the forearm, its tip on channel 4), and the water
-orb, bigger than the body, on a brass yoke behind the shoulders (tail bone; channel 1: its glow is the ammo count).
+orb, about a third of its height, on a brass yoke behind the shoulders (tail bone; channel 1: its glow is the ammo count).
 
 Built on the Stomat'ri duellist's plated body (onetwo.build with another recipe and the pintsize rig), without its
 horns, crest, blade fan, sash and tallies; recoloured, then the Mott's own parts are added."""
@@ -60,7 +60,7 @@ def build():
             c = a + np.array([x * (0.035 + 0.03 * k), 0.085 - 0.018 * k, 0.03 - 0.045 * k])
             V, F = sphere(c, 0.02 - 0.002 * k, 10, 6); objs.append(wmesh('bead', V, F, {'arm' + sd: 0.6, 'chest': 0.4}, names, bead))
     # the orb on its yoke: two brass arms from the shoulder blades up and back to a ring that cups the water
-    tl = J['tail'] + np.array([0, 0.1, 0]); R = 0.4
+    tl = J['tail'] + np.array([0, 0.1, 0]); R = 0.26  # (was 0.4: on the GPU the orb read as a second body, as big as the first)
     V, F = sphere(tl, R, 32, 20); objs.append(wmesh('orb', V, F, {'tail': 1}, names, orbm))
     Vr, Fr = parts.lathe([(R * 0.72, -0.03), (R * 0.76, -0.03), (R * 0.76, 0.03), (R * 0.72, 0.03)], 28)
     Vr = Vr + tl + np.array([0, -R * 0.68, 0]); objs.append(wmesh('cup', Vr, Fr, {'tail': 1}, names, brass))

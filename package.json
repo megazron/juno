@@ -9,7 +9,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test:feel": "node --experimental-strip-types tools/feel_test.ts && node --experimental-strip-types tools/powers_test.ts && node --experimental-strip-types tools/gen_powers_md.ts --check && node --experimental-strip-types tools/vfx_test.ts && node --experimental-strip-types tools/viseme_test.ts",
+    "test:feel": "node --experimental-strip-types tools/feel_test.ts && node --experimental-strip-types tools/powers_test.ts && node --experimental-strip-types tools/gen_powers_md.ts --check && node --experimental-strip-types tools/vfx_test.ts && node --experimental-strip-types tools/viseme_test.ts && node --experimental-strip-types tools/i18n_test.ts",
     "test:pose": "node --experimental-strip-types tools/pose_test.ts",
     "test:smoke": "playwright test",
     "test": "npm run typecheck && npm run test:feel && npm run test:pose && npm run test:body",

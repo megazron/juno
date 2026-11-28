@@ -866,6 +866,12 @@ function updateShots(sim: Sim) {
       if (s.ramp) buildRamp(sim, s.x - s.vx / 15 * 0.6, s.z - s.vz / 15 * 0.6, s.ramp);
       else if (Math.abs(s.x) < 17 && Math.abs(s.z) < 17) {
         const dx = s.vx / 15, dz = s.vz / 15, rx = dz, rz = -dx;
+        // (GPU look at the reels: walls piled up into a yard of black blocks) the walls of at most two raisings stand (the
+        // walls one move raises in the same frame are one raising): a third crumbles the oldest. A shorter life for every
+        // wall changed where foes fall in the fight tests; this only clears a crowded yard.
+        const walls = sim.boxes.filter((x) => x.kind === 'stone' && x.life !== undefined && x.life > 1 && x.x1 - x.x0 < 1.2 && x.born !== sim.frame);
+        const raised = [...new Set(walls.map((x) => x.born ?? 0))].sort((p, q) => p - q);
+        for (const x of walls) if (raised.length >= 2 && (x.born ?? 0) < raised[raised.length - 1]) x.life = 1;
         for (const [k, h] of [[-1, 2.2], [0, 2.5], [1, 2.1]] as [number, number][]) stoneBlock(sim, s.x + rx * k * 0.95, s.z + rz * k * 0.95, 0.5, h, 600);
         sim.emit('wall', { x: s.x, z: s.z });
       }

@@ -1229,7 +1229,11 @@ export class Sim {
       const bottom = x.bottom ?? 0;
       if (b.y + b.h <= bottom + 0.02) continue; // passes under (the slide bar)
       const innerX = b.x > x.x0 && b.x < x.x1, innerZ = b.z > x.z0 && b.z < x.z1;
-      if (b.y >= x.top - 0.45 && (innerX || innerZ || b.y >= x.top - 0.05) && x.bottom === undefined) { floor = Math.max(floor, x.top); continue; }
+      // (GPU look at 1-1: BRAWNSTONE stood on his own stacked Fault Slam walls and the camera rode up with him) the hero never
+      // stands on a power's stone walls: he slides off their tops like off a foe's shoulders; foes still can
+      const own = x.kind === 'stone' && b === this.p.b;
+      if (!own && b.y >= x.top - 0.45 && (innerX || innerZ || b.y >= x.top - 0.05) && x.bottom === undefined) { floor = Math.max(floor, x.top); continue; }
+      if (own && b.y >= x.top - 0.45) { const cx = (x.x0 + x.x1) / 2, cz = (x.z0 + x.z1) / 2, dx = b.x - cx, dz = b.z - cz, d = Math.hypot(dx, dz) || 1; b.x += dx / d * 0.12; b.z += dz / d * 0.12; continue; }
       if (b.y >= x.top - 0.02) continue;
       // push out along the shallowest axis
       const pen = [b.x - (x.x0 - b.r), (x.x1 + b.r) - b.x, b.z - (x.z0 - b.r), (x.z1 + b.r) - b.z];
@@ -1330,7 +1334,7 @@ export class Sim {
   findLedge(maxH: number) {
     const p = this.p, b = p.b, d = this.moveDir!;
     for (const x of this.boxes) {
-      if (x.bottom !== undefined) continue;
+      if (x.bottom !== undefined || x.kind === 'stone') continue; // (no mantling onto a power's stone walls: see integrateBody)
       const rise = x.top - b.y;
       if (rise < 0.45 || rise > maxH) continue;
       const px = b.x + d.x * (b.r + 0.12), pz = b.z + d.z * (b.r + 0.12);
