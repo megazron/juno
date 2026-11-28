@@ -178,8 +178,7 @@ def build():
         x = math.sin(q) * hxb; z = (zfb + zbb) / 2 + math.cos(q) * (zfb - zbb) / 2
         for dy in (-0.07, 0.07): V.append((x, hy + dy, z))
     for i in range(nq): a_, b2 = 2 * i, 2 * ((i + 1) % nq); F.append([a_, b2, b2 + 1, a_ + 1])
-    o = add(np.array(V), F, {'hips': 0.7, 'spine': 0.3}, m_iron, 'belt')
-    objs.remove(o); o = parts.solidify(o, 0.022, offset=1.0, bevel=0.006); objs.append(o)
+    # (GPU look: the iron belt stood off the stepped beds like a hoop round his waist) no belt: the tabard hangs from the beds
     m_tab = mats.cloth('tabard', '#3a3632', weave=120.0, rough=0.92, worn='#56504a')
     knee = J['shinL'][1] + 0.05
     for side in (1, -1):

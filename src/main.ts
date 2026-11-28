@@ -554,7 +554,7 @@ function render(dt: number, alpha: number) {
     r.v.root.position.set(x, y, z); r.v.root.rotation.y = e.b.yaw;
     { const ring = (r.v as any).ring as THREE.Mesh, tgt = e.id === p.target && p.locked || e.id === p.comboTarget && p.comboT > 0; // (review of the 1-1 clip) the ring under a boss was a thick gold hoop 1.7 times too big (the body's scale on top of its
       // radius) and always on: now a thin line, faint unless the foe is the target, and a boss only wears it while targeted
-      ring.position.y = (0.03 - y) / (e.scale ?? 1); ring.scale.setScalar(e.b.r * 1.2 / (e.scale ?? 1)); ring.visible = e.state !== 'dead' && (!e.boss || tgt); (ring.material as THREE.MeshBasicMaterial).opacity = tgt ? 0.5 : 0.14; (ring.material as THREE.MeshBasicMaterial).color.set(e.kind === 'shell' ? '#bff3ee' : '#ffcf7a'); }
+      ring.position.y = (0.03 - y) / (e.scale ?? 1); ring.scale.setScalar(e.b.r * 1.2 / (e.scale ?? 1)); ring.visible = !CALM && e.state !== 'dead' && (!e.boss || tgt); (ring.material as THREE.MeshBasicMaterial).opacity = tgt ? 0.5 : 0.14; (ring.material as THREE.MeshBasicMaterial).color.set(e.kind === 'shell' ? '#bff3ee' : '#ffcf7a'); }
     if (e.kind === 'statue' && !(r.v as any).lacq && r.v.skin) lacquerView(r.v);
     r.v.root.scale.setScalar(e.scale ?? 1);
     if (e.state === 'dead') { r.fade = Math.max(0, 1 - e.st / 60); r.v.root.scale.set(e.scale ?? 1, r.fade * (e.scale ?? 1), e.scale ?? 1); r.v.root.visible = r.fade > 0.02; }

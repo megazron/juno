@@ -31,7 +31,7 @@ export function ferry(ctx: Ctx): World {
   // (quality reset, LOOK.md) wet steel: a real floor-plate scan (Poly Haven, CC0) under rain, its roughness map kept and
   // lowered (water fills the pores) so the deck lamps lie on it as long streaks; the superstructure is old painted steel
   // with rust coming through, not clean white boxes
-  const deck = CALM ? pbr('deck_steel', { tile: 3, color: '#8a9096', normalScale: 1.0, roughness: 0.42, metalness: 1, envMapIntensity: 1.6 }) : pbr('concrete', { tile: 4, color: '#56606a', normalScale: 1.2, roughFixed: 0.72 });
+  const deck = CALM ? pbr('deck_steel', { tile: 1.1, color: '#8a9096', normalScale: 1.0, roughness: 0.42, metalness: 1, envMapIntensity: 1.6 }) : pbr('concrete', { tile: 4, color: '#56606a', normalScale: 1.2, roughFixed: 0.72 });
   const white = CALM ? pbr('paint_rust', { tile: 2.2, color: '#c4c0b6', roughness: 0.7, normalScale: 0.9 }) : pbr('paint_white', { tile: 2.5, color: '#cfcbc3', roughFixed: 0.6, noCol: true, normalScale: 0.5 });
   const hull = pbr('hull_blue', { tile: 3, color: '#3c4658' });
   const rust = pbr('rust', { tile: 2 });

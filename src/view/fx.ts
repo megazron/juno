@@ -102,6 +102,7 @@ export class FX {
     }
   }
   chunk(x: number, y: number, z: number, n: number, color: string, speed: number, size = 0.12, dir?: [number, number]) {
+    if (CALM) { n = Math.ceil(n * 0.45); size *= 0.45; } // (quality reset, GPU look: big rubble cubes read as toy blocks) fewer, smaller fragments
     for (let i = 0; i < n; i++) {
       this.col.set(color).offsetHSL(0, 0, (Math.random() - 0.5) * 0.12);
       const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.8);
