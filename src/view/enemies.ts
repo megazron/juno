@@ -88,6 +88,51 @@ export function enemyPose(e: Enemy, phase: number, t: number, stF: number): Pose
   if (e.kind === 'kite') { if (e.state === 'down' || e.state === 'getup' || e.state === 'dead') p.lift = 0.12; return p; }
   return e.state === 'down' || e.state === 'getup' || e.state === 'dead' ? groundPose(ENEMY_RIGS[e.kind], p) : p;
 }
+// (quality reset, LOOK.md section 5) the hounds' gait: a working dog's footfalls instead of a sine on every leg. The
+// phase runs 2 pi per gait cycle (main.ts advances it by distance / houndCycle), each leg has its own offset in the
+// cycle (a lateral walk, a diagonal trot, a rotary gallop, blended by speed), a stance part where the paw sweeps back
+// in step with the ground and a swing part where the leg folds and reaches forward. The back flexes in the gallop.
+const HL = 0.58; // a hound's leg length (m)
+const GAITS = [ // speed (m/s), cycle (m), duty, offsets LH, LF, RH, RF (fractions of the cycle)
+  { v: 0.6, cyc: 0.9, duty: 0.66, o: [0, 0.25, 0.5, 0.75] },
+  { v: 3.0, cyc: 1.3, duty: 0.5, o: [0, 0.5, 0.5, 1] },
+  { v: 6.5, cyc: 2.3, duty: 0.38, o: [0, 0.55, 0.12, 0.65] },
+];
+function gaitAt(v: number) {
+  const i = v <= GAITS[1].v ? 0 : 1, a = GAITS[i], b = GAITS[i + 1], k = Math.max(0, Math.min(1, (v - a.v) / (b.v - a.v)));
+  return { cyc: a.cyc + (b.cyc - a.cyc) * k, duty: a.duty + (b.duty - a.duty) * k, o: a.o.map((x, j) => x + (b.o[j] - x) * k), gal: i === 1 ? k : 0 };
+}
+/** metres per gait cycle at this speed (main.ts advances the hound's phase by 2 pi per cycle) */
+export function houndCycle(v: number) { return gaitAt(Math.max(0.3, v)).cyc; }
+function houndGait(v: number, phase: number, t: number, id: number): PD {
+  const g = gaitAt(v), k = Math.min(1, v / 0.6), cyc = phase / (Math.PI * 2);
+  const A = Math.atan2(g.cyc * g.duty / 2, HL) * 180 / Math.PI;
+  const leg = (o: number, front: boolean): [V3, V3] => {
+    const u = ((cyc + o) % 1 + 1) % 1;
+    let swing: number, fold: number;
+    if (u < g.duty) { swing = -A + 2 * A * (u / g.duty); fold = 8 * Math.sin(Math.PI * u / g.duty); } // stance: the paw stays put
+    else { const w = (u - g.duty) / (1 - g.duty), e = w * w * (3 - 2 * w); swing = A - 2 * A * e; fold = (front ? 75 : 65) * Math.sin(Math.PI * Math.min(1, w * 1.15)); }
+    return [[swing * k, 0, 0], [(front ? -fold : fold) * k, 0, 0]];
+  };
+  const [lh, lhs] = leg(g.o[0], false), [lf, lfs] = leg(g.o[1], true), [rh, rhs] = leg(g.o[2], false), [rf, rfs] = leg(g.o[3], true);
+  const flex = g.gal * 9 * Math.sin(phase), bob = k * (0.018 + 0.03 * g.gal) * Math.cos(2 * phase);
+  // standing: the weight drifts between the legs, the head looks about, breathing
+  const still = 1 - k, look = still * 18 * Math.sin(t * 0.7 + id), drift = still * 2.5 * Math.sin(t * 0.9 + id * 2);
+  return { armL: lf, foreL: lfs, armR: rf, foreR: rfs, thighL: lh, shinL: lhs, thighR: rh, shinR: rhs,
+    hips: [-flex, 0, drift], spine: [flex * 0.5, 0, 0], chest: [flex * 0.6 + 2 * still * Math.sin(t * 2.4), 0, -drift], neck: [-flex * 0.8 - 6 * g.gal, look * 0.5, 0], head: [Math.cos(2 * phase) * 3 * k, look * 0.6, 0],
+    y: -bob - 0.02 * g.gal };
+}
+/** (quality reset) a hit lands in the body over time: a snap past the pose in 3 frames, a settle, then a slow return */
+function hurtCurve(f: number) { return f < 3 ? 1.15 * (1 - (1 - f / 3) ** 2) : f < 9 ? 1.15 - 0.15 * (f - 3) / 6 : Math.max(0.45, 1 - 0.55 * Math.min(1, (f - 9) / 24)); }
+function mixPD(a: PD, b: PD, t: number): PD {
+  const out: PD = { ...a };
+  for (const k of Object.keys(b) as (keyof PD)[]) {
+    const x = a[k] as any, y = b[k] as any;
+    if (Array.isArray(y)) { const xx = (Array.isArray(x) ? x : [0, 0, 0]) as V3; (out as any)[k] = [xx[0] + (y[0] - xx[0]) * t, xx[1] + (y[1] - xx[1]) * t, xx[2] + (y[2] - xx[2]) * t]; }
+    else if (typeof y === 'number') (out as any)[k] = (typeof x === 'number' ? x : 0) + (y - (typeof x === 'number' ? x : 0)) * t;
+  }
+  return out;
+}
 function enemyPD(e: Enemy, phase: number, t: number, stF: number): PD {
   // (campaign 1-3) the Kite Drone: wings beat a little and bank into the turn; it tucks them back to dive, spreads them to climb
   if (e.kind === 'kite') {
@@ -106,11 +151,11 @@ function enemyPD(e: Enemy, phase: number, t: number, stF: number): PD {
   const k = Math.min(1, sp / 5), s = Math.sin(phase), c = Math.cos(phase);
   const windT = e.atk ? Math.min(1, stF / e.atk.windup) : 0;
   if (e.kind === 'hound') {
-    const legs: PD = { armL: [-s * 30 * k, 0, 0], foreL: [Math.max(0, c) * -30 * k, 0, 0], armR: [s * 30 * k, 0, 0], foreR: [Math.max(0, -c) * -30 * k, 0, 0], thighL: [s * 30 * k, 0, 0], shinL: [Math.max(0, -c) * 40 * k, 0, 0], thighR: [-s * 30 * k, 0, 0], shinR: [Math.max(0, c) * 40 * k, 0, 0] };
+    const legs: PD = houndGait(sp || 0, phase || 0, t || 0, e.id || 0);
     let pd: PD = { ...legs, head: [Math.sin(t * 3) * 4, 0, 0], tail: [20 + Math.sin(t * 6) * 10, Math.sin(t * 4) * 20, 0] };
     if (e.state === 'windup') pd = { ...pd, hips: [-10 * windT, 0, 0], armL: [-30 * windT, 0, 0], armR: [-30 * windT, 0, 0], thighL: [-35 * windT, 0, 0], shinL: [70 * windT, 0, 0], thighR: [-35 * windT, 0, 0], shinR: [70 * windT, 0, 0], neck: [20 * windT, 0, 0], y: -0.18 * windT };
     if (e.state === 'attack') pd = { ...pd, hips: [8, 0, 0], armL: [-70, 0, 0], foreL: [0, 0, 0], armR: [-70, 0, 0], foreR: [0, 0, 0], thighL: [50, 0, 0], shinL: [0, 0, 0], thighR: [50, 0, 0], shinR: [0, 0, 0], neck: [-10, 0, 0], head: [-15, 0, 0] };
-    if (e.state === 'stun' || e.state === 'recoil') pd = { ...pd, hips: [12, 0, 10], neck: [-30, 0, 0], head: [-20, 15, 0], y: -0.08 };
+    if (e.state === 'stun' || e.state === 'recoil') pd = mixPD(pd, { ...pd, hips: [12, 0, 10], neck: [-30, 0, 0], head: [-20, 15, 0], y: -0.08 }, hurtCurve(stF));
     if (e.state === 'air') pd = { ...pd, hips: [0, 0, Math.min(95, e.st * 5)], y: -0.3 * Math.min(1, e.st / 18), armL: [-40, 0, 20], armR: [-40, 0, -20], thighL: [40, 0, 20], thighR: [40, 0, -20] };
     if (e.state === 'down' || e.state === 'dead') pd = { ...pd, r: 0, p: 0, hips: [0, 0, 85], y: -0.3, armL: [-20, 0, 0], armR: [-30, 0, 0], thighL: [20, 0, 0], thighR: [30, 0, 0] };
     if (e.state === 'getup') {
@@ -146,7 +191,7 @@ function enemyPD(e: Enemy, phase: number, t: number, stF: number): PD {
     if (e.state === 'attack' && e.atk?.id === 'charge') pd = { ...pd, chest: [36, 0, 0], y: -0.1 };
     if (e.state === 'broken') pd = { ...pd, chest: [-20, Math.sin(t * 6) * 15, 0], armL: [-10, 0, 40], foreL: [-20, 0, 0], armR: [-10, 0, -40], head: [-20, 0, 0] };
   }
-  if (e.state === 'stun' || e.state === 'recoil') pd = { ...pd, chest: [-24, 10, 0], head: [-20, 0, 0], armL: [-30, 0, 40], armR: [-30, 0, -40], y: -0.05 };
+  if (e.state === 'stun' || e.state === 'recoil') pd = mixPD(pd, { ...pd, chest: [-24, 10, 0], head: [-20, 0, 0], armL: [-30, 0, 40], armR: [-30, 0, -40], y: -0.05 }, hurtCurve(stF));
   // (review of the 1-3 clip: a launched knight flew and lay like a plank) a body in the air is thrown, not posed: the back
   // arches, the head goes back, arms and legs trail and flail out of step, each foe twisted its own way; on the ground it
   // sprawls unevenly (one knee up, one arm across, the head rolled aside) and its limbs bounce once as it lands

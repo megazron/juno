@@ -6,6 +6,7 @@
 import { t as tr } from '../ui/i18n.ts';
 import { CALM, StuckHint } from '../ui/look.ts';
 import { fireTex } from './env/kilnworks.ts';
+import { containerBox, crate, bulkhead, lifeboat, groupPut } from './env/cargo.ts';
 import { visemes } from './visemes.ts';
 import type { Visemes } from './visemes.ts';
 import * as THREE from 'three';
@@ -111,6 +112,18 @@ export class StoryView {
       const w = b.x1 - b.x0, d = b.z1 - b.z0, h = b.top - (b.bottom ?? 0), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
       const g = new THREE.Group(); g.position.set(cx, (b.bottom ?? 0), cz);
       const add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; g.add(me); return me; };
+      // (quality reset) built pieces in place of the plain boxes on the ferry (env/cargo.ts)
+      if (CALM && (b.look === 'container' || b.look === 'crate' || b.look === 'bulkhead' || b.look === 'lifeboat')) {
+        const put = groupPut(g), seed = Math.abs(Math.round(cx * 3 + cz * 7));
+        if (b.look === 'container') containerBox(put, w, d, h, 0, 0, seed);
+        else if (b.look === 'crate') { const along = w >= d, L = along ? w : d, n = Math.max(1, Math.round(L / 1.3)), u = L / n;
+          for (let i = 0; i < n; i++) { const o = -L / 2 + u * (i + 0.5); crate(put, along ? u - 0.05 : w, h, along ? d : u - 0.05, along ? o : 0, along ? 0 : o, 0); } }
+        else if (b.look === 'bulkhead') { const rv: THREE.Matrix4[] = []; bulkhead(put, w, h, d, 0, 0, rv); const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.018, 6, 4), cargoRivet(), rv.length); rv.forEach((m, i) => im.setMatrixAt(i, m)); g.add(im); }
+        else { // a lifeboat in its cradle on the deck
+          add(boxGeo(w, 0.25, d), M.steel, 0, 0.125); for (const sz of [-1, 1]) add(boxGeo(w * 0.9, h - 1.6, 0.16), M.steel, 0, (h - 1.6) / 2, sz * d * 0.3);
+          const along = d >= w; const gg = new THREE.Group(); lifeboat(groupPut(gg), Math.max(w, d) * 0.95, 0, h - 1.55, 0, 1, false); if (!along) gg.rotation.y = Math.PI / 2; g.add(gg); }
+        this.stageG.add(g); continue;
+      }
       switch (b.look) {
         case 'container': { add(boxGeo(w, h, d), (Math.round(cx + cz) & 1) ? M.container : M.containerB, 0, h / 2); for (let i = -w / 2 + 0.3; i < w / 2; i += 0.6) add(boxGeo(0.06, h * 0.92, d + 0.04), M.steel, i, h / 2); break; }
         case 'crate': case 'pallet': { add(boxGeo(w, h, d), M.crate, 0, h / 2); add(boxGeo(w + 0.04, 0.08, d + 0.04), M.dark, 0, h * 0.5); break; }
@@ -590,6 +603,16 @@ export class StoryView {
   onResult: ((res: { knots: number }) => void) | null = null;
   showResult(res: { level: string; frames: number; knots: number; pages: number; pagesOf: number; rank: string; deaths: number; freed: number }) {
     const m = Math.floor(res.frames / 3600), s = Math.floor(res.frames / 60) % 60;
+    if (CALM) {
+      // (quality reset, LOOK.md section 7) a quiet results card: the level's name, the time and what was saved, in a
+      // plain face on a dark glass panel. No rank letter, no green, no shop prompt; the Spindle tree stays behind T.
+      const row = (k: string, v: string) => `<div style="display:flex;justify-content:space-between;gap:3vw;border-top:1px solid rgba(255,255,255,.08);padding:.7vh 0"><span style="color:#8f979c">${k}</span><span>${v}</span></div>`;
+      this.card.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;display:none;min-width:26vw;padding:3.2vh 2.6vw 2.4vh;background:rgba(10,13,16,.78);backdrop-filter:blur(6px);border:0;border-left:2px solid rgba(217,210,196,.5);color:#e4e1da;font:400 1.7vh/1.5 system-ui,sans-serif;letter-spacing:.02em';
+      this.card.innerHTML = `<div style="font:500 1.3vh system-ui;letter-spacing:.32em;color:#8f979c">${tr(`LEVEL ${res.level}`)}</div><div style="font:300 3.6vh system-ui;letter-spacing:.04em;margin:.4vh 0 1.8vh">${tr(this.r.lv.name)}</div>
+        ${row(tr('Time'), `${m}:${String(s).padStart(2, '0')}`)}${res.freed ? row(tr('People freed'), String(res.freed)) : ''}${row(tr("Pip's pages"), `${res.pages} / ${res.pagesOf}`)}${row(tr('Knots'), String(res.knots))}
+        <div style="margin-top:1.8vh;font-size:1.4vh;color:#8f979c">${tr('Next:')} ${nextName(res.level)}</div>`;
+      this.card.style.display = 'block'; this.bossEl.style.display = 'none'; return;
+    }
     this.card.innerHTML = `<div style="font:800 1.5vh system-ui;letter-spacing:.3em;color:#39ff88">${tr(`LEVEL ${res.level} CLEAR`)}</div><div style="font:900 4.2vh system-ui;margin:.6vh 0 1.4vh">${tr(this.r.lv.name).toUpperCase()}</div>
       <div>${tr('Style rank')} <b style="color:#b6ff3a">${res.rank}</b></div><div>${tr('Time')} ${m}:${String(s).padStart(2, '0')}</div><div>${tr('Knots earned')} <b>${res.knots}</b></div><div>${tr("Pip's pages")} ${res.pages} / ${res.pagesOf}</div>${res.freed ? `<div>${tr('People freed')} ${res.freed}</div>` : ''}
       <div style="margin-top:1.4vh;font-size:1.5vh;color:#9dbfa9">${tr('Next:')} ${nextName(res.level)}</div><div style="margin-top:.6vh;font-size:1.4vh;color:#b6ff3a;letter-spacing:.1em">${tr('T: SPEND YOUR KNOTS ON THE SPINDLE TREE')}</div>`;
@@ -598,5 +621,7 @@ export class StoryView {
   }
   dispose() { this.rt?.dispose(); this.pipEl?.remove(); for (const el of [this.barTop, this.barBot, this.cap, this.goalEl, this.hintEl, this.bossEl, this.memory, this.card, this.title]) el.remove(); this.scene.remove(this.root); }
 }
+let rivetM: THREE.Material | null = null;
+function cargoRivet() { return rivetM ??= new THREE.MeshStandardMaterial({ color: '#5e5a52', roughness: 0.5, metalness: 0.6 }); }
 function nextName(id: string) { return id === '1-1' ? '1-2 Kiln Row' : id === '1-2' ? '1-3 Twelve Chimneys' : 'Region 2: Last Orders (not built yet)'; }
 void BOSSES; void CUTS;

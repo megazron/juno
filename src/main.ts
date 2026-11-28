@@ -16,7 +16,7 @@ import { evalPose, ctx0 } from './anim/poses.ts';
 import type { AnimCtx } from './anim/poses.ts';
 import { playerCtx } from './anim/ctx.ts';
 import { CharView } from './view/character.ts';
-import { ENEMY_RIGS, enemyPose } from './view/enemies.ts';
+import { ENEMY_RIGS, enemyPose, houndCycle } from './view/enemies.ts';
 import { FX } from './view/fx.ts';
 import { TransformFX } from './view/transform_fx.ts';
 import { loadModel } from './view/skin.ts';
@@ -164,7 +164,7 @@ const stars: THREE.Mesh[] = []; for (let i = 0; i < 18; i++) { const m = new THR
 // ------------------------------------------------------------------ camera
 // (step 6) lower and closer than step 5 (faces and bodies must read in play): pitch 0.34 -> 0.17 rad, each form ~25% closer
 const cam = { face: 0, faceHold: 0, focus: new THREE.Vector3(0, 1, 6), yaw: Math.PI, pitch: 0.17, dist: 3.6, pos: new THREE.Vector3(0, 3, 10), look: new THREE.Vector3(),
-  kick: new THREE.Vector3(), wide: 0, wideK: 0, roll: 0, tilt: 0, fovT: -1, fovK: { deg: 0, inF: 6, outF: 14 }, trauma: 0, orbit: 0, orbitDur: 0, orbitDir: 1, faceDir: 1 };
+  kick: new THREE.Vector3(), wide: 0, wideK: 0, roll: 0, tilt: 0, fovT: -1, fovK: { deg: 0, inF: 6, outF: 14 }, trauma: 0, orbit: 0, orbitDur: 0, orbitDir: 1, faceDir: 1, pullK: 1 };
 const WIDE_SUPER = new Set(['brawn', 'airmail', 'uturn', 'hangtime', 'rush']);
 const DIST: Record<FormId, number> = perForm((f) => FORM_DEFS[f].cam[0]);
 const SHOULDER: Record<FormId, number> = perForm((f) => FORM_DEFS[f].cam[1]);
@@ -179,6 +179,27 @@ function rayBoxes(a: THREE.Vector3, b: THREE.Vector3, skipLow = false): number {
     let t0 = 0, t1 = 1, ok = true;
     for (let i = 0; i < 3 && ok; i++) {
       const lo = bx[i], hi = bx[i + 3];
+      if (Math.abs(d[i]) < 1e-9) { if (o[i] < lo || o[i] > hi) ok = false; continue; }
+      let ta = (lo - o[i]) / d[i], tb = (hi - o[i]) / d[i]; if (ta > tb) [ta, tb] = [tb, ta];
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) ok = false;
+    }
+    if (ok && t0 > 0 && t0 < best) best = t0;
+  }
+  return best;
+}
+/** (quality reset) the first point (0..1) of the segment a->b where a lens would come within 0.35 m of any level box,
+ *  power-made rock included: the lens is a ball, not a point, so it never stops against a face with the near plane
+ *  through it. A box the look point itself is inside the pad of (the hero hugging a wall) is tested with a thin pad. */
+function lensClear(a: THREE.Vector3, b: THREE.Vector3): number {
+  let best = 1; const d = [b.x - a.x, b.y - a.y, b.z - a.z], o = [a.x, a.y, a.z];
+  const W = ARENA + 0.6, fence = [[-W - 1, 0, W - 0.6, W + 1, 2.7, W + 1], [-W - 1, 0, -W - 1, W + 1, 2.7, -W + 0.6], [W - 0.6, 0, -W - 1, W + 1, 2.7, W + 1], [-W - 1, 0, -W - 1, -W + 0.6, 2.7, W + 1]];
+  const all = [...sim.boxes.map((x) => [x.x0, x.bottom ?? 0, x.z0, x.x1, x.top, x.z1]), ...fence];
+  for (const q of all) {
+    let pad = 0.35;
+    if (o[0] > q[0] - pad && o[0] < q[3] + pad && o[1] > q[1] - pad && o[1] < q[4] + pad && o[2] > q[2] - pad && o[2] < q[5] + pad) pad = 0.04;
+    let t0 = 0, t1 = 1, ok = true;
+    for (let i = 0; i < 3 && ok; i++) {
+      const lo = q[i] - pad, hi = q[i + 3] + pad;
       if (Math.abs(d[i]) < 1e-9) { if (o[i] < lo || o[i] > hi) ok = false; continue; }
       let ta = (lo - o[i]) / d[i], tb = (hi - o[i]) / d[i]; if (ta > tb) [ta, tb] = [tb, ta];
       t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) ok = false;
@@ -545,7 +566,7 @@ function render(dt: number, alpha: number) {
       const px = 2 * (2 * camera.position.distanceTo(tmpV.set(x, y, z)) * Math.tan((camera.fov * Math.PI) / 360)) / innerHeight;
       x += (Math.random() * 2 - 1) * px; z += (Math.random() * 2 - 1) * px; y += (Math.random() * 2 - 1) * px;
     }
-    r.phase += Math.hypot(e.b.vx, e.b.vz) * dt * 2.2 * (e.freeze > 0 ? 0 : 1);
+    { const sp = Math.hypot(e.b.vx, e.b.vz); r.phase += (e.kind === 'hound' ? sp * Math.PI * 2 / houndCycle(sp) : sp * 2.2) * dt * (e.freeze > 0 ? 0 : 1); }
     { const pose = enemyPose(e, r.phase, tAcc, e.st);
       // (GPU look: a thrown boss turned over very fast between frames when a new hit restarted its air pose) in the air the body
       // turns at most 4 rad/s towards its pose; on the ground it takes the pose as it is
@@ -561,9 +582,9 @@ function render(dt: number, alpha: number) {
     // telegraphs: a gold glint as the parry window opens; a red-gold pulse on unblockables
     const unbl = e.state === 'windup' && e.atk?.unblockable;
     if (e.hitFlash > 0) r.v.flash(e.hitFlash / 6 * 0.5, '#ffdcae'); // (review of the Brack fight: at 1.6 and white the rim light bloomed into white blotches over a faceted body; a brief warm edge now)
-    else if (unbl) r.v.flash(0.6 + 0.4 * Math.sin(tAcc * 30), Math.sin(tAcc * 30) > 0 ? '#ff3020' : '#b6ff3a');
+    else if (unbl && !CALM) r.v.flash(0.6 + 0.4 * Math.sin(tAcc * 30), Math.sin(tAcc * 30) > 0 ? '#ff3020' : '#b6ff3a');
     else r.v.flash(0);
-    if (e.state === 'windup' && e.atk && !e.atk.unblockable && e.atk.windup - e.st === 7 && !r.glint) { r.glint = true; fx.spark(x, y + e.b.h * 0.85, z, 10, '#d8ffe6', 4, { size: 0.03, life: 0.2 }); fx.ring(x, y + e.b.h * 0.85, z, 0.05, 0.5, '#b6ff3a', 0.15, false, camera); }
+    if (!CALM && e.state === 'windup' && e.atk && !e.atk.unblockable && e.atk.windup - e.st === 7 && !r.glint) { r.glint = true; fx.spark(x, y + e.b.h * 0.85, z, 10, '#d8ffe6', 4, { size: 0.03, life: 0.2 }); fx.ring(x, y + e.b.h * 0.85, z, 0.05, 0.5, '#b6ff3a', 0.15, false, camera); }
     if (e.state !== 'windup') r.glint = false;
     if (r.v.skin) { const k = r.v.skin; k.u.uTime.value = tAcc;
       if (e.kind === 'hound') { r.v.glow('edge', e.coat > 0 ? 0.6 : 0.05); r.v.glow('eye', e.state === 'dead' ? 0 : 1); }
@@ -668,6 +689,17 @@ function render(dt: number, alpha: number) {
     const o0 = over(vyaw);
     if (o0 > 0.3 && !lockT && cam.faceHold <= 0) { const a = over(vyaw + 0.3), b = over(vyaw - 0.3); if (Math.min(a, b) < o0 - 0.02) cam.yaw += (a < b ? 1 : -1) * dt * 1.8 * Math.min(1, o0 / 2); }
     for (const ax of ['x', 'z'] as const) { const o = Math.abs(want3[ax]) - lim; if (o > 0) { want3[ax] = Math.sign(want3[ax]) * lim; want3.y = Math.max(want3.y, Math.min(look.y + 0.9, want3.y + o * 0.25)); } } } // (review of the f1 clip: with BRAWNSTONE's 7 to 9 m camera this climb was on for most of every fight: the view measured 0.39 rad down, not 0.22)
+  if (CALM) {
+    // (quality reset) the last word on walls: the lens comes in along the line to the hero as far as the nearest box
+    // needs (at once), and eases back out slowly once the way is clear, so a wall never fills the frame and the view
+    // does not pump. Pulled in closer than the hero's bulk it rises over the shoulder, if that is clear.
+    const need = lensClear(look, want3);
+    cam.pullK = need < cam.pullK ? need : Math.min(need, cam.pullK + dt * 0.7);
+    if (cam.pullK < 0.999) {
+      const full = want3.clone(); want3.lerpVectors(look, full, cam.pullK);
+      if (cam.pullK < minK) { const up = want3.clone(); up.y = Math.max(up.y, look.y + bulk.height * 0.35 + 0.5); if (lensClear(look, up) > 0.98) want3.copy(up); }
+    }
+  }
   cam.pos.lerp(want3, Math.min(1, dt * 12));
   // the smoothed camera must not cut through a foe on its way round either
   for (const e of sim.enemies) {
@@ -677,6 +709,7 @@ function render(dt: number, alpha: number) {
     if (!tiny) clearFoe(cam.pos, e);
   }
   { const lim = ARENA - 0.6; cam.pos.x = Math.max(-lim, Math.min(lim, cam.pos.x)); cam.pos.z = Math.max(-lim, Math.min(lim, cam.pos.z)); }
+  if (CALM) { const k2 = lensClear(look, cam.pos); if (k2 < 1) cam.pos.lerpVectors(look, cam.pos, Math.max(0.05, k2)); }
   // (powers) never leave the smoothed camera inside a box (a wall it is swinging past): lift it out over the top
   // (review of the 1-1 clip) only over a box it can still look across from (a top-down frame as play started: the camera
   // had been lifted onto a 5 m wall beside Juno); out of a taller one it comes forward along its line of sight instead
@@ -741,7 +774,8 @@ if (story) {
   storyView!.onResult = (res) => {
     knots.earn(res.knots);
     // (recordings) the autopilot opens the tree after the result card and buys what it can, so the screen is seen in use
-    if (Q.get('bot') === '1') { setTimeout(() => knots.toggle(true), 4500); for (let i = 0; i < 3; i++) setTimeout(() => knots.autoBuy(), 6500 + i * 1400); setTimeout(() => { knots.toggle(false); window.__juno.knotsDone = true; }, 12500); }
+    if (Q.get('bot') === '1' && CALM) setTimeout(() => { window.__juno.knotsDone = true; }, 4500); // (quality reset) the recording stays on the results card
+    else if (Q.get('bot') === '1') { setTimeout(() => knots.toggle(true), 4500); for (let i = 0; i < 3; i++) setTimeout(() => knots.autoBuy(), 6500 + i * 1400); setTimeout(() => { knots.toggle(false); window.__juno.knotsDone = true; }, 12500); }
   };
   storyView!.renderer = renderer;
   pview.rebuild(sim);

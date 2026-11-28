@@ -6,6 +6,7 @@
 import { POWERBOOK, UNLOCK, SLOTS } from '../sim/powerbook.ts';
 import type { Slot, Power } from '../sim/powerbook.ts';
 import { MOVES } from '../sim/moves.ts';
+import { CALM } from './look.ts';
 
 const BRANCHES = ['Might', 'Reach', 'Flow'] as const;
 const HUE: Record<string, string> = { Might: '#ff9a4a', Reach: '#4ad8ff', Flow: '#b6ff3a', Capstone: '#e0b25a', base: '#9dbfa9' };
@@ -77,6 +78,14 @@ export class KnotsScreen {
         <div><div style="font:900 1.6vh system-ui;letter-spacing:.3em;color:${HUE.Capstone};margin-bottom:.6vh">CAPSTONE</div>${this.node(by('S2'), this.form)}</div>
         <div><div style="font:900 1.6vh system-ui;letter-spacing:.3em;color:${HUE.base};margin-bottom:.6vh">THE THREAD (OWNED)</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:.6vw">${base.map((s) => `<div style="font:700 1.2vh system-ui;letter-spacing:.06em;color:#9dbfa9;padding:.4vh .4vw;border-left:2px solid #2a5a3a">${s} ${by(s).name.toUpperCase()}</div>`).join('')}</div></div>
       </div></div>`;
+    if (CALM) {
+      // (quality reset, LOOK.md: green is only the thread light) the tree in the calm look: dark glass, warm greys, no
+      // neon greens or slanted arcade plates. Same layout and data.
+      const map: [RegExp, string][] = [[/#39ff88|#b6ff3a|#7dff4a/gi, '#d9d2c4'], [/#d8ffe6|#c9d8cf/gi, '#c8c5be'], [/#9dbfa9|#6f7f75/gi, '#8f979c'], [/#ff9a4a/gi, '#c79a6a'], [/#4ad8ff/gi, '#8fa9b8'], [/#e0b25a/gi, '#bfa57a'],
+        [/rgba\(20,40,28,\.85\)/g, 'rgba(40,44,48,.85)'], [/rgba\(10,16,12,\.8\)/g, 'rgba(22,25,28,.8)'], [/rgba\(6,9,7,\.7\)/g, 'rgba(14,16,18,.7)'], [/#1d2b22/g, '#2a2e32'], [/clip-path:polygon\([^;"]*\)/g, ''], [/font:900/g, 'font:500'], [/font:800/g, 'font:600']];
+      let h = this.root.innerHTML; for (const [a, b] of map) h = h.replace(a, b); this.root.innerHTML = h;
+      this.root.style.background = 'rgba(8,10,12,.94)'; this.root.style.color = '#e4e1da';
+    }
     this.root.querySelectorAll('[data-slot]').forEach((el) => el.addEventListener('click', () => this.buy(this.form, (el as HTMLElement).dataset.slot as Slot)));
     this.root.querySelectorAll('[data-form]').forEach((el) => el.addEventListener('click', () => { this.form = (el as HTMLElement).dataset.form!; this.draw(); }));
   }

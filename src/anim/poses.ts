@@ -376,6 +376,7 @@ export function movePose(form: FormId, m: Move, mf: number, stancePD: PD, charge
   }
   const st = m.startup, actEnd = m.startup + m.active;
   const snapF = Math.min(3, Math.max(1, m.active));
+  if (form === 'brawn' && HEAVY_MOVES.has(m.id) && !mp.lead && charge <= 0 && st >= 5) return heavyMove(m, mf, stance, wind, hit, rec, total, snapF);
   if (mf < st) {
     // anticipation: get to the wind pose fast, then settle into it (a charge sinks and trembles)
     if (charge > 0) return R(over(over(stancePD, mp.wind), { _y: ((over(stancePD, mp.wind)._y as number) ?? 0) - 0.04 * Math.min(1, charge / 18) + Math.sin(t * 90) * 0.006 }));
@@ -390,6 +391,39 @@ export function movePose(form: FormId, m: Move, mf: number, stancePD: PD, charge
   const u = clamp01((mf - hold) / Math.max(1, total - hold));
   if (rec) return u < 0.5 ? lerpPose(hit, rec, easeInOut(u / 0.5)) : lerpPose(rec, stance, easeInOut((u - 0.5) / 0.5));
   return lerpPose(hit, stance, easeInOut(u));
+}
+
+// (quality reset, LOOK.md section 5) a stone person's blow: a readable wind-up that keeps loading (the upper body goes
+// past the wind pose, the weight sinks into the knees), a fast strike that carries past the hit pose, then a slow,
+// committed recovery: the body stays down in the blow for a beat and rises with the weight settling. Only the upper
+// body is pushed past the key poses; the legs and feet keep the key poses' IK, so nothing slides.
+/** the ground blows that get the weighted timing (the specials and air moves keep their authored curves) */
+const HEAVY_MOVES = new Set(['b_L1', 'b_L2', 'b_H', 'b_H2', 'b_LLH', 'b_FIN', 'b_HAND']);
+const TORSO_B: JointName[] = ['spine', 'chest', 'neck', 'head'], SHOULDER_B: JointName[] = ['armL', 'armR'];
+/** the base pose with its torso taken from one pose and its upper arms from another (elbows, hands, legs stay the base's) */
+function upperFrom(base: Pose, torso: Pose, arms: Pose, dy = 0): Pose {
+  const out: Pose = { ...base, j: { ...base.j }, y: base.y + dy };
+  for (const k of TORSO_B) if (torso.j[k]) out.j[k] = torso.j[k];
+  for (const k of SHOULDER_B) if (arms.j[k]) out.j[k] = arms.j[k];
+  return out;
+}
+function heavyMove(m: Move, mf: number, stance: Pose, wind: Pose, hit: Pose, rec: Pose | null, total: number, snapF: number): Pose {
+  const st = m.startup, actEnd = st + m.active;
+  // (the sim's footprints come from these poses, tools/gen_reach.ts: the weight is in the timing and the sink, never past the key poses)
+  const loaded = upperFrom(wind, wind, wind, -0.06), over = upperFrom(hit, hit, hit, -0.03);
+  if (mf < st) {
+    const t = mf / st;
+    if (t < 0.5) return lerpPose(stance, wind, easeOut(t / 0.5));
+    return lerpPose(wind, loaded, easeInOut((t - 0.5) / 0.5));
+  }
+  if (mf < st + snapF) return lerpPose(loaded, over, easeOut(clamp01((mf - st) / snapF)));
+  if (mf < actEnd + 2) return over;
+  const hold = actEnd + Math.round(m.recovery * 0.3);
+  if (mf < hold) return lerpPose(over, hit, easeInOut(clamp01((mf - actEnd - 2) / Math.max(1, hold - actEnd - 2))));
+  const u = clamp01((mf - hold) / Math.max(1, total - hold)), dip = -0.045 * Math.sin(Math.PI * Math.min(1, u * 1.4));
+  const w = easeInOut(u);
+  const base = rec ? (w < 0.5 ? lerpPose(hit, rec, easeInOut(w / 0.5)) : lerpPose(rec, stance, easeInOut((w - 0.5) / 0.5))) : lerpPose(hit, stance, w);
+  base.y += dip; return base;
 }
 
 /** the old procedural cycle (feet circle under the hips, arms counter-swing); only the wall-run still uses it */
@@ -431,7 +465,19 @@ export function evalPD(c: AnimCtx): PD {
   st = { ...st, chest: [(st.chest as V3)[0] + br, (st.chest as V3)[1], (st.chest as V3)[2]] };
   switch (c.state) {
     case 'guard': return over(st, GUARD[f]);
-    case 'hitstun': return lerpPD(st, over(st, HURT), c.stateT < 4 ? easeOut(c.stateT / 4) : 1 - 0.5 * clamp01((c.stateT - 4) / 20));
+    case 'hitstun': {
+      // (quality reset, LOOK.md section 5) a hit moves the body: the head and chest snap back first and carry a little past,
+      // the back foot steps back to catch the weight (it lifts, travels and plants), then the body comes back up slowly
+      const T = c.stateT, heavy = c.hurtHeavy ? 1.4 : 1;
+      const a = T < 3 ? easeOut(T / 3) : T < 9 ? 1 : 1 - 0.5 * easeInOut(clamp01((T - 9) / 22));
+      const pd = lerpPD(st, over(st, HURT), a);
+      const sw = clamp01((T - 2) / 7), back = 0.1 * heavy * easeInOut(sw), lift = 0.05 * Math.sin(Math.PI * sw);
+      const L = RIGS[c.form] ? legGeom(RIGS[c.form]).T + legGeom(RIGS[c.form]).S : 0.9;
+      const fR = (pd.fR ?? st.fR) as V3 | undefined;
+      if (fR) pd.fR = [fR[0], fR[1] + lift * L, fR[2] - back * L];
+      pd._y = ((pd._y as number) ?? 0) - 0.03 * heavy * L * Math.sin(Math.PI * clamp01(T / 14));
+      return pd;
+    }
     case 'rooted': return over(st, { ...ROOT_STRUGGLE, chest: [26, Math.sin(c.t * 20) * 14, 0] });
     case 'cocoon': return over(st, f === 'brawn' ? GUARD.brawn : COCOON);
     case 'transform': return f === 'human' ? lerpPD(over(st, PULL0), over(st, PULL1), easeInOut(clamp01(c.tfT / 10))) : over(st, f === 'brawn' ? GUARD.brawn : COCOON);

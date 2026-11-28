@@ -8,7 +8,9 @@ import { ARENA } from '../../sim/sim.ts';
 import { storm } from './storm.ts';
 import { Ctx, Batch, boxGeo, cylGeo, mat4, instanced, pbr, plain, glow, sky, rig, building, drawWindows, signMesh, rng, scaleUV, windowTex, water, gulls, rain } from './common.ts';
 import type { World, Windows } from './common.ts';
-import { prop } from './kit.ts';
+import { prop, facades, faceWalls } from './kit.ts';
+import type { FacadeWall } from './kit.ts';
+import { bitts, bollard, mooringLine, lifeboat, containerBox, batchPut } from './cargo.ts';
 
 /** a plan outline (x, z points) extruded up from y0 to y1; UVs in metres */
 function prism(pts: [number, number][], y0: number, y1: number) {
@@ -80,10 +82,18 @@ export function ferry(ctx: Ctx): World {
   const rings: THREE.Matrix4[] = [];
   for (const s of [-1, 1]) for (let z = -14; z <= 14; z += 9.5) rings.push(mat4(s * (W - 0.2), 0.75, z, Math.PI / 2));
   for (const x of [-10, 10]) rings.push(mat4(x, 0.75, A + 0.2), mat4(x, 0.75, -A - 0.2));
+  const nearPut = batchPut((m, g, mm, c) => near.add(m, g, mm, c), true), farPut = batchPut((m, g, mm) => far.add(m, g, mm, false), false);
+  if (CALM) {
+    // (quality reset) real lifebuoys (Poly Haven, CC0) in fewer places, and cast twin bitts with lines to the quay: the
+    // flat orange tori read as markers on the deck from the game camera
+    prop(ctx, 'lifebuoy', [...[-1, 1].flatMap((s) => [-12, 8].map((z) => ({ x: s * (W - 0.19), y: 0.62, z, ry: -s * Math.PI / 2 }))), { x: -10, y: 0.6, z: A + 0.12 }], { cast: true });
+    for (const s of [-1, 1]) for (const z of [-22, 21, 25]) bitts(nearPut, s * 16.85, 0, z, Math.PI / 2);
+  } else {
   instanced(ctx.root, new THREE.TorusGeometry(0.34, 0.08, 8, 20), orange, rings, false);
   const bol: THREE.Matrix4[] = [];
   for (const s of [-1, 1]) for (const z of [-22, 21, 25]) { bol.push(mat4(s * 16.5, 0.3, z), mat4(s * 16.5 + 0.7 * s, 0.3, z)); }
   instanced(ctx.root, cylGeo(0.22, 0.25, 0.6, 12), dark, bol, true);
+  }
   for (const s of [-1, 1]) near.add(dark, cylGeo(0.6, 0.6, 0.9, 14).rotateZ(Math.PI / 2), mat4(s * 6, 0.6, -21.5), false);
   near.box(dark, 10, 0.5, 1.2, 0, 0.25, -21.5);
 
@@ -114,10 +124,12 @@ export function ferry(ctx: Ctx): World {
   }
 
   // ---------------------------------------------------------------- the superstructure ahead (from z = -24)
+  const w0 = { d: win.dark.length, l: win.lit.length };
   building(near, win, { x: 0, z: -32, w: 30, d: 16, h: 5.6, wall: white, trim: steel, roofKind: 'flat', faces: [0, 2, 3], storeys: 2, bay: 1.9, lit: 0.55, winW: 1.2, winH: 1.0, seed: 41 });
   building(near, win, { x: 0, z: -34, w: 20, d: 10, h: 8.4, wall: white, trim: steel, roofKind: 'flat', faces: [0], storeys: 3, bay: 2.2, lit: 0.6, winW: 1.3, winH: 0.9, seed: 43 });
   // the wheelhouse on top, a mast with lamps, bridge wings
   building(near, win, { x: 0, z: -37, w: 14, d: 5, h: 11, wall: white, trim: steel, roofKind: 'flat', faces: [0, 2, 3], storeys: 1, bay: 1.6, lit: 0.3, winW: 1.3, winH: 1.1, seed: 44 });
+  const supWin = [...win.dark.slice(w0.d), ...win.lit.slice(w0.l)];
   near.box(white, 26, 0.3, 3, 0, 9.3, -37.5); near.box(steel, 26, 0.9, 0.06, 0, 9.9, -36.05);
   near.add(steel, cylGeo(0.12, 0.18, 7, 8), mat4(0, 14.5, -38));
   near.box(steel, 3, 0.12, 0.12, 0, 16.5, -38);
@@ -134,7 +146,8 @@ export function ferry(ctx: Ctx): World {
     boats.push(mat4(s * 16.4, 6.4, z)); tops.push(mat4(s * 16.4, 6.85, z, 0, 0, 0, 0.92, 0.55, 0.92));
     for (const dz of [-2, 2]) { near.box(steel, 0.18, 2.6, 0.18, s * 15.2, 6.4, z + dz); near.box(steel, 1.6, 0.16, 0.16, s * 15.9, 7.7, z + dz); }
   }
-  instanced(ctx.root, boatG, orange, boats, true); instanced(ctx.root, boatG, canopy, tops, false);
+  if (CALM) for (const s of [-1, 1]) for (const z of [-28, -35]) lifeboat(nearPut, 6.4, s * 16.4, 5.7, z, s);
+  else { instanced(ctx.root, boatG, orange, boats, true); instanced(ctx.root, boatG, canopy, tops, false); }
   // aft deck: a flagstaff with a flag that moves in the wind
   near.add(steel, cylGeo(0.05, 0.07, 6, 6), mat4(0, 3, 26.2));
   const flagG = new THREE.PlaneGeometry(1.8, 1.1, 12, 4); flagG.translate(0.9, 0, 0);
@@ -157,8 +170,28 @@ export function ferry(ctx: Ctx): World {
   const QY = WY + 4.65;
   far.box(stone, 14, 6, 260, 36, QY - 3.15, -20);
   far.box(concrete, 14, 0.3, 260, 36, QY - 0.15, -20);
-  for (let z = -120; z < 100; z += 9) far.add(dark, cylGeo(0.3, 0.35, 0.7, 10), mat4(29.6, QY + 0.35, z));
-  for (let i = 0; i < (rich ? 7 : 4); i++) building(far, win, { x: 54, z: -110 + i * 32, w: 18, d: 26, h: 9 + (i % 3) * 2, wall: i % 2 ? stone : plasters[2], roof, faces: [3], storeys: 2, lit: 0.3, bay: 4, seed: 70 + i });
+  const kitWalls: FacadeWall[] = [], terraceWalls: FacadeWall[] = [], KIT = CALM && rich;
+  if (CALM) {
+    for (let z = -120; z < 100; z += 9) bollard(farPut, 29.8, QY, z);
+    // lines from the starboard bitts through the fairleads on the bulwark to the quay bollards
+    for (const z of [-22, 21, 25]) {
+      const a = new THREE.Vector3(16.85, 0.62, z), f = new THREE.Vector3(W + 0.1, 1.22, z + 0.4), q = new THREE.Vector3(29.8, QY + 0.62, Math.round((z + 120) / 9) * 9 - 120);
+      mooringLine(nearPut, a, f, 0.05); mooringLine(nearPut, f, q, 0.9, 0.04);
+    }
+    // tyre fenders on the quay face, cargo stacked on the quay (corrugated containers, one to three high)
+    prop(ctx, 'old_tyre', Array.from({ length: 30 }, (_, i) => ({ x: 28.92, y: QY - 1.4, z: -118 + i * 7.3, ry: Math.PI / 2 })), {});
+    const RC = rng(21);
+    for (let z = -104; z < 70; z += 14 + Math.floor(RC() * 10)) {
+      const rows = 1 + Math.floor(RC() * 2);
+      for (let r = 0; r < rows; r++) { const hgt = 1 + Math.floor(RC() * 3);
+        for (let k = 0; k < hgt; k++) containerBox((m, g, x, y, zz, ry, rx, rz) => farPut(m, g, x, y + k * 2.6 + QY, zz, ry, rx, rz), 2.44, 6.06, 2.59, 34.5 + r * 2.6, z, Math.floor(RC() * 97)); }
+    }
+  } else for (let z = -120; z < 100; z += 9) far.add(dark, cylGeo(0.3, 0.35, 0.7, 10), mat4(29.6, QY + 0.35, z));
+  for (let i = 0; i < (rich ? 7 : 4); i++) {
+    const o = { x: 54, z: -110 + i * 32, w: 18, d: 26, h: 9 + (i % 3) * 2, wall: i % 2 ? stone : plasters[2], roof, faces: [3], storeys: 2, lit: 0.3, bay: 4, seed: 70 + i };
+    // (quality reset) the warehouses wear Poly Haven's modular factory facade (CC0) on the face the ferry sees
+    if (KIT) { building(far, win, { ...o, faces: [] }); kitWalls.push(...faceWalls(o, [3], 3, o.h, { lit: 0.3, seed: 70 + i })); } else building(far, win, o);
+  }
   // cranes: four legs, a cab, a long jib over the water
   const crane = (z: number, yaw: number) => {
     for (const dx of [-3, 3]) for (const dz of [-3, 3]) far.box(rust, 0.6, 18, 0.6, 38 + dx, QY + 9, z + dz);
@@ -187,7 +220,9 @@ export function ferry(ctx: Ctx): World {
       const z = -150 + i * 19 + (row % 2) * 8 + RT() * 3; if (RT() < 0.12) continue;
       const h = 7 + RT() * 5;
       far.box(stone, 12, y + 1.6 - WY, 18, x - 1, (y + 1.6 + WY) / 2, z); // the terrace wall under each house
-      building(far, win, { x, y: y + 1.6, z, w: 9, d: 15 + RT() * 3, h, wall: plasters[Math.floor(RT() * plasters.length)], roof, faces: [2], storeys: 2, bay: 3.2, lit: 0.45, seed: row * 50 + i });
+      const o = { x, y: y + 1.6, z, w: 9, d: 15 + RT() * 3, h, wall: plasters[Math.floor(RT() * plasters.length)], roof, faces: [2], storeys: 2, bay: 3.2, lit: 0.45, seed: row * 50 + i };
+      // (quality reset) the near rows of houses wear the modular apartment facade (CC0); the far rows stay massing
+      if (KIT && row < 3) { building(far, win, { ...o, faces: [] }); terraceWalls.push(...faceWalls(o, [2], 3, Math.max(h, 8), { lit: 0.4, seed: row * 50 + i })); } else building(far, win, o);
     }
   }
   // the sea wall at the foot of Old Ferry
@@ -203,14 +238,56 @@ export function ferry(ctx: Ctx): World {
   far.box(stone, 120, 3, 8, -40, WY + 0.5, 120);
   far.add(white, cylGeo(1.4, 1.8, 10, 12), mat4(18, WY + 6, 120)); far.add(redLamp, new THREE.SphereGeometry(0.8, 10, 8), mat4(18, WY + 11.6, 120));
 
+  if (CALM) {
+    // window frames standing proud of the superstructure (the painted panes alone read as stickers on a box), rails along
+    // the edges of the upper decks, floodlights (Poly Haven, CC0) in place of the plain lamp boxes
+    const fr = new THREE.Shape(); fr.moveTo(-0.62, -0.6); fr.lineTo(0.62, -0.6); fr.lineTo(0.62, 0.6); fr.lineTo(-0.62, 0.6);
+    const hole = new THREE.Path(); hole.moveTo(-0.5, -0.5); hole.lineTo(-0.5, 0.5); hole.lineTo(0.5, 0.5); hole.lineTo(0.5, -0.5); fr.holes.push(hole);
+    const frG = new THREE.ExtrudeGeometry(fr, { depth: 0.07, bevelEnabled: false }); frG.translate(0, 0, -0.01);
+    instanced(ctx.root, frG, steel, supWin, false);
+    const st2: THREE.Matrix4[] = [];
+    for (const [y, z, hw] of [[5.6, -24.1, 15], [8.4, -29.1, 10]] as const) {
+      for (const ry of [1.0, 0.55]) near.add(steel, cylGeo(0.03, 0.03, 2 * hw, 6).rotateZ(Math.PI / 2), mat4(0, y + ry, z));
+      for (let x = -hw; x <= hw; x += 1.5) st2.push(mat4(x, y + 0.5, z));
+    }
+    instanced(ctx.root, cylGeo(0.03, 0.03, 1.0, 6), steel, st2, true);
+    prop(ctx, 'security_light', [-9, 9].map((x) => ({ x, y: 8.95, z: -24.05, ry: Math.PI })), {});
+  }
+  if (kitWalls.length) facades(ctx, 'factory', kitWalls, { cast: false, tint: '#9aa2a8', win });
+  if (terraceWalls.length) facades(ctx, 'apartments', terraceWalls, { cast: false, tint: '#c9bfb2', win });
   ctx.root.updateMatrixWorld(true);
   near.build(ctx.root); far.build(ctx.root);
   drawWindows(ctx, win, '#ffd09a', 1.4, windowTex(2, 2, '#30363c'));
   const st = ctx.storm ? storm(ctx, { sun, rim: rimL, hemi }) : null;
   if (!st) { gulls(ctx, 10, { x: 0, y: 0, z: -10 }, 32, 16); rain(ctx, 1100, '#b9c6d4', [3.0, 1.2]); }
+  if (st && CALM) mist(ctx, WY);
 
   return {
     level: 'ferry', sun, exposure: st ? 1.0 : 1.15, storm: st ?? undefined,
     update(dt, focus) { ctx.t += dt; for (const u of ctx.updaters) u(dt, ctx.t, focus); },
   };
+}
+
+/** (quality reset) layers of low mist between the ferry and the shore: each card is a soft band of grey-blue haze, lit a
+ *  little by the town, so the harbour steps back in planes instead of one flat fog. They drift slowly. */
+function mist(ctx: Ctx, WY: number) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d')!;
+  const img = g.createImageData(256, 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 256; x++) {
+    const v = y / 63, band = Math.sin(Math.PI * v) ** 1.6, n = 0.55 + 0.45 * Math.sin(x * 0.07 + Math.sin(x * 0.023) * 3 + y * 0.05) * Math.sin(x * 0.031 + 1.3);
+    const i = (y * 256 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.round(255 * band * n);
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping;
+  const cards: [number, number, number, number, number, number][] = [ // x, z, yaw, width, height, opacity
+    [44, -30, Math.PI / 2, 260, 10, 0.22], [72, -40, Math.PI / 2, 320, 16, 0.3], [-62, -30, Math.PI / 2, 320, 12, 0.24], [-100, -40, Math.PI / 2, 360, 22, 0.3],
+    [0, -120, 0, 300, 14, 0.26], [0, -190, 0, 420, 26, 0.34], [-20, 90, 0, 300, 14, 0.24],
+  ];
+  const mats: THREE.MeshBasicMaterial[] = [];
+  for (const [x, z, yaw, w, h, o] of cards) {
+    const m = new THREE.MeshBasicMaterial({ map: tex.clone(), color: '#2a333c', transparent: true, opacity: o, depthWrite: false, fog: true, side: THREE.DoubleSide });
+    m.map!.repeat.set(w / 120, 1); mats.push(m);
+    const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); me.position.set(x, WY + h * 0.38, z); me.rotation.y = yaw; me.renderOrder = -1; ctx.add(me);
+  }
+  ctx.updaters.push((dt) => { mats.forEach((m, i) => { m.map!.offset.x += dt * 0.004 * (1 + i * 0.3); }); });
 }

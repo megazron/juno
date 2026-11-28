@@ -85,7 +85,7 @@ def build():
     dom = np.array(names)[np.argmax(S.FW, 1)]
     w = lambda *j: S.w(*j)
     face = (w('head') > 0.5) & (S.FN[:, 2] > 0.25) & (C[:, 1] < eye_y + 0.15) & (C[:, 1] > eye_y - 0.24)
-    sockets = (np.linalg.norm(C - eyeL, axis=1) < 0.028) | (np.linalg.norm(C - eyeR, axis=1) < 0.028)
+    sockets = (np.linalg.norm(C - eyeL, axis=1) < 0.034) | (np.linalg.norm(C - eyeR, axis=1) < 0.034)  # (reset 2) deeper, wider sockets: the brow's shadow has to read from the game camera
     m_crev = crevice_mat()
     core = S.obj('brawn_core', uv=False); core.data.materials.append(m_crev)
     bl.mod(core, 'DECIMATE', ratio=0.25); bl.apply_mods(core)
@@ -98,7 +98,7 @@ def build():
     walls = B.shell_piece(S, torso, OFF, 'strata_torso', 0.35)
     rows = beds(0.95, 3.1, rng)
     B.ashlar_box(walls, rows, 4.4, gap=0.007)
-    proud(walls, lambda p: p[1], rows, 0.07, rng)
+    proud(walls, lambda p: p[1], rows, 0.1, rng)  # (reset 2) the beds step out further: real ledges, not painted bands
     objs.append(B.block_finish(walls, m_sand, m_crev, depth=0.05))
     # ---- limbs: beds across each limb, thinner, a fracture or two round it
     for s in 'LR':
@@ -111,7 +111,7 @@ def build():
             a = np.asarray(J[j0], float); ax = np.asarray(J[j1], float) - a; L = np.linalg.norm(ax); ax /= L
             B.ashlar_limb(pc, J[j0], J[j1], rng.uniform(0.09, 0.14), n_, gap=0.007)
             lrows = np.arange(-0.4, L + 0.4, 0.11)
-            proud(pc, lambda p, a=a, ax=ax: (p - a) @ ax, lrows, 0.045, rng)
+            proud(pc, lambda p, a=a, ax=ax: (p - a) @ ax, lrows, 0.06, rng)
             objs.append(B.block_finish(pc, m_dark if j0.startswith(('shin', 'fore')) else m_sand, m_crev, depth=0.04))
     # ---- head, neck, hands, feet: broken rock (cells), the face in one weathered piece
     rough = np.isin(dom, ['head', 'neck', 'handL', 'handR', 'footL', 'footR']) & ~face
@@ -125,13 +125,57 @@ def build():
     fo = Fc.obj('face', uv=False)
     bl.mod(fo, 'DECIMATE', ratio=0.6); bl.apply_mods(fo)
     fo = parts.solidify(fo, 0.032, offset=1.0, even=False)
-    fo.data.materials.append(m_sand); objs.append(fo)
+    m_face = strata_mat('strata_face', '#8a7c68', '#6e6456', '#9a8c76', 5.0)  # (reset 2) the face a paler, fresher sandstone than the body
+    fo.data.materials.append(m_face); objs.append(fo)
+    # (quality reset 2) a face carved in the stone, big enough to read from eight metres: a heavy brow ledge over deep
+    # sockets, a broad nose wedge, cheek ledges, a hard mouth line and a jaw ledge. Each is solid rock on the head bone.
+    fm = (w('head') > 0.5) & (S.FN[:, 2] > 0.2)
+    FC = C[fm]
+    def zat(x, y):
+        d = (FC[:, 0] - x) ** 2 + (FC[:, 1] - y) ** 2
+        return FC[np.argsort(d)[:6], 2].mean()
+    u = abs(eyeL[0] - eyeR[0])  # the eyes' spacing: every feature is sized from it
+    def ledge(nm, xs, y_of, out, r, flat, mat):
+        pts = [np.array([x, y_of(x), zat(x, y_of(x)) + OFF + out]) for x in xs]  # (out from the stone shell, not the skin under it)
+        V, F = parts.tube(nm, pts, [r * (0.55 + 0.45 * math.sin(math.pi * (i + 0.5) / len(xs))) for i in range(len(xs))], 8, True, flat)
+        Wv = np.zeros((len(V), len(names))); Wv[:, names.index('head')] = 1
+        o = parts.mesh_np(nm, V, F, Wv, names); o.data.materials.append(mat); objs.append(o)
+    bx = np.linspace(-1.05 * u, 1.05 * u, 13)
+    ledge('brow', bx, lambda x: eye_y + 0.32 * u - 0.10 * u * (x / u) ** 2, 0.24 * u, 0.3 * u, 0.55, m_face)
+    for sx in (1, -1):
+        cx = np.linspace(sx * 0.35 * u, sx * 1.0 * u, 6)
+        ledge('cheek', cx, lambda x: eye_y - 0.5 * u + 0.08 * u * abs(x) / u, 0.12 * u, 0.2 * u, 0.55, m_face)
+    jx = np.linspace(-1.0 * u, 1.0 * u, 13)
+    ledge('jaw', jx, lambda x: eye_y - 1.62 * u + 0.45 * u * (x / u) ** 2, 0.14 * u, 0.26 * u, 0.7, m_face)
+    # the nose: a wedge from the brow to a broad tip
+    top = np.array([0, eye_y + 0.05 * u, zat(0, eye_y + 0.05 * u) + 0.05 * u]); tip_y = eye_y - 0.72 * u
+    tip = np.array([0, tip_y, zat(0, tip_y) + 0.5 * u]); base = np.array([0, tip_y - 0.12 * u, zat(0, tip_y - 0.12 * u) + 0.02 * u])
+    hw = 0.16 * u; tw = 0.3 * u
+    V = np.array([top + [-hw, 0, -0.06 * u], top + [hw, 0, -0.06 * u], top + [0, 0, 0.04 * u],
+                  tip + [-tw, 0, -0.14 * u], tip + [tw, 0, -0.14 * u], tip, base + [-tw * 0.9, 0, -0.04 * u], base + [tw * 0.9, 0, -0.04 * u], base + [0, 0, 0.06 * u]])
+    F = [[0, 2, 5, 3], [2, 1, 4, 5], [3, 5, 8, 6], [5, 4, 7, 8], [0, 3, 6], [1, 7, 4], [0, 1, 2]]
+    V[:, 2] += OFF
+    print('[brawn face] face faces', int(face.sum()), 'mean', C[face].mean(0).round(3) if face.any() else None, 'eyeL', np.round(eyeL, 3), 'zat0', round(float(zat(0, eye_y)), 3), 'FC', len(FC))
+    print('[brawn face] eye spacing u =', round(float(u), 4), 'shell', OFF)
+    Wv = np.zeros((len(V), len(names))); Wv[:, names.index('head')] = 1
+    o = parts.mesh_np('nose', V, F, Wv, names, smooth=False); o.data.materials.append(m_face); objs.append(o)
+    # dark hollows under the brow: each eye sits in a pit of damp rock (the glint sits in front of it)
+    for e in (eyeL, eyeR):
+        V, F = parts.lathe([(0.0005, -0.3 * u), (0.42 * u, -0.08 * u), (0.42 * u, 0.0), (0.0005, 0.02 * u)], 14)
+        V = V[:, [0, 2, 1]]; V[:, 1] *= 0.7
+        V = parts.place(V, e + np.array([0, 0.02 * u, OFF * 0.6]))
+        Wv = np.zeros((len(V), len(names))); Wv[:, names.index('head')] = 1
+        o = parts.mesh_np('socket', V, F, Wv, names); o.data.materials.append(m_crev); objs.append(o)
+    # the mouth: a dark wet crack between two lip ledges
+    mx = np.linspace(-0.55 * u, 0.55 * u, 9); my = eye_y - 1.12 * u
+    ledge('mouth', mx, lambda x: my - 0.04 * u * (x / u) ** 2, 0.06 * u, 0.08 * u, 0.45, m_crev)
+    ledge('lip', mx, lambda x: my - 0.16 * u - 0.03 * u * (x / u) ** 2, 0.1 * u, 0.12 * u, 0.6, m_face)
     # deep-set eyes: wet dark stone with a faint warm glint (no glowing slits)
     m_eye = mats.emissive('eyeglow', '#2a2014', ch=4, k=0.35, rough=0.15)
     for e, sx in ((eyeL, 1), (eyeR, -1)):
         V, F = parts.lathe([(0.0005, -0.012), (0.022, -0.006), (0.026, 0), (0.022, 0.006), (0.0005, 0.012)], 16)
         V = V[:, [0, 2, 1]]; V[:, 1] *= 0.55
-        V = parts.place(V, e + np.array([sx * 0.004, -0.004, 0.03]))
+        V = parts.place(V, e + np.array([sx * 0.004, -0.004, OFF * 0.75]))
         Wv = np.zeros((len(V), len(names))); Wv[:, names.index('head')] = 1
         o = parts.mesh_np('eye', V, F, Wv, names); o.data.materials.append(m_eye); objs.append(o)
     def add(V, F, wts, mat, nm):

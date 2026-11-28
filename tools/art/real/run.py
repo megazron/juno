@@ -31,7 +31,7 @@ def one(name):
         H = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'rigs.json')))[people.RIG_OF.get(name, name)]['height']
         dark = os.environ.get('PREVIEW') == 'dark'
         bl.preview(f'{OUT}/pv_{name}', yaws=(20, 160), height=H, samples=16, dark=dark)
-        bl.preview(f'{OUT}/pvface_{name}', yaws=(15,), height=H, samples=16, zoom=4.0, center_y=H * 0.9, res=(480, 480), dark=dark)
+        bl.preview(f'{OUT}/pvface_{name}', yaws=tuple(int(x) for x in os.environ.get('PVYAWS', '15').split(',')), height=H, samples=16, zoom=4.0, center_y=H * 0.9, res=(480, 480), dark=dark)
         if name == 'human': bl.preview(f'{OUT}/pvhair_{name}', yaws=(15, 100, 200), height=H, samples=24, zoom=8.0, center_y=H * 0.93, res=(480, 480), dark=dark)
     # texel budget: small, numerous parts (hair clumps, cords, tubes, beads) are shrunk for the UV projection only,
     # so the big surfaces (body, garments, armour) get the texels; the real positions are kept in 'orig'

@@ -637,7 +637,17 @@ varying float vCh; varying float vGs; varying float vPat; varying float vPv; var
       // (step 6) a roughness floor: under the brighter step-6 light, near-mirror spots (lacquer, hair, glass) made pinpoint
       // highlights far above the bloom threshold, so they bloomed into white stars. Still glossy, just broader and dimmer.
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  roughnessFactor = max(roughnessFactor, 0.3);`)
+  roughnessFactor = max(roughnessFactor, 0.3);
+  // (quality reset 2) skin on the head: a face is not one matte surface. Warm, mid-bright texels there (not hair, not
+  // eyes) get skin's sheen: a little oilier down the nose and forehead, drier on the cheeks, broken up a little
+  float skinK = 0.0;
+  if (${CALM ? 'true' : 'false'} && vPv > 0.5 && eyeK < 0.5) {
+    vec3 c = diffuseColor.rgb; float lum = dot(c, vec3(0.299, 0.587, 0.114));
+    skinK = smoothstep(0.03, 0.08, lum) * smoothstep(1.02, 1.12, c.r / max(c.g, 1e-3)) * step(c.b, c.g * 1.05);
+    float zone = smoothstep(0.35, 0.0, abs(vObjP.x) / max(uFaceR.x * 6.0, 1e-3));
+    float br = 0.5 + 0.5 * sin(vObjP.x * 310.0 + sin(vObjP.y * 270.0) * 2.0) * sin(vObjP.y * 290.0 + vObjP.z * 230.0);
+    roughnessFactor = mix(roughnessFactor, 0.5 - 0.1 * zone + 0.08 * br, skinK);
+  }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { vec4 gm = texture2D(uGlowMap, vMapUv) * (1.0 - eyeK);
     totalEmissiveRadiance += uIris * eyeIris * uEye.w + vec3(0.9, 0.95, 1.0) * eyeSpot * (0.35 + 0.65 * uFace) + diffuseColor.rgb * 0.07 * eyeK;
@@ -657,7 +667,10 @@ varying float vCh; varying float vGs; varying float vPat; varying float vPv; var
     // (step 5b) a soft fill from the camera side so dark materials keep their mid-tones; stronger on the head (vPv = 1
     // there, set at export), so a face reads in play without a light rig per shot
     float facing = max(dot(nv, vv), 0.0);
-    outgoingLight += diffuseColor.rgb * uFace * (0.08 + 0.22 * vPv) * facing * facing;
+    outgoingLight += diffuseColor.rgb * uFace * (0.08 + 0.22 * vPv * (1.0 - 0.6 * skinK)) * facing * facing;
+    // (quality reset 2) light that went into skin comes out warm and red near the silhouette (ears, nose wings, jaw edge):
+    // the cue that tells skin from painted plastic
+    outgoingLight += diffuseColor.rgb * vec3(0.55, 0.16, 0.08) * skinK * pow(f, 2.0) * (0.25 + uFace * 0.35);
     outgoingLight = mix(outgoingLight, vec3(0.012, 0.012, 0.016), uSil);
     if (EYE_DBG && eyeDbg.x >= 0.0) outgoingLight = eyeDbg;
   }
