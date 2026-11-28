@@ -167,7 +167,7 @@ function nearestFoe(r: number): Enemy | null { let best: Enemy | null = null, bd
 /** first hit (0..1) of the segment a->b against the yard's boxes and its fence */
 function rayBoxes(a: THREE.Vector3, b: THREE.Vector3, skipLow = false): number {
   let best = 1;
-  const boxes: [number, number, number, number, number, number][] = sim.boxes.filter((x) => x.kind !== 'stone' && (!skipLow || x.top > 3.2 || x.bottom !== undefined)).map((x) => [x.x0 - 0.15, (x.bottom ?? 0) - 0.15, x.z0 - 0.15, x.x1 + 0.15, x.top + 0.15, x.z1 + 0.15]);
+  const boxes: [number, number, number, number, number, number][] = sim.boxes.filter((x) => x.kind !== 'stone' && x.kind !== 'ramp' && (!skipLow || x.top > 3.2 || x.bottom !== undefined)).map((x) => [x.x0 - 0.15, (x.bottom ?? 0) - 0.15, x.z0 - 0.15, x.x1 + 0.15, x.top + 0.15, x.z1 + 0.15]);
   const W = ARENA + 0.6; boxes.push([-W - 1, 0, W - 0.6, W + 1, 2.7, W + 1], [-W - 1, 0, -W - 1, W + 1, 2.7, -W + 0.6], [W - 0.6, 0, -W - 1, W + 1, 2.7, W + 1], [-W - 1, 0, -W - 1, -W + 0.6, 2.7, W + 1]);
   const d = [b.x - a.x, b.y - a.y, b.z - a.z], o = [a.x, a.y, a.z];
   for (const bx of boxes) {
@@ -239,8 +239,9 @@ function onEvent(e: SimEvent) {
       if (e.form === 'rush') fx.chunk(e.x, e.y, e.z, heavy ? 8 : 4, '#3b2c16', 4, 0.06, [-e.dx, -e.dz]);
       if (e.enemy === 'hound' || e.enemy === 'varnisher') fx.chunk(e.x, e.y, e.z, heavy ? 4 : 2, '#1a0f10', 3, 0.07);
       addKick(kind, e.x, e.y, e.z);
-      if (big) { if (!opts.reduceFlash) { const sp = project(e.x, e.y, e.z); if (post.style === 'ink') hud.impact(kind === 'super' ? 'invert' : 'white', 2, sp.x, sp.y); post.impact(2, sp.x / innerWidth, 1 - sp.y / innerHeight); } if (post.style === 'ink') hud.speedLines(0.3); fx.ring(e.x, 0.05, e.z, 0.5 * vs, 6 * vs, '#b6ff3a', 0.45, true); fx.puff(e.x, 0.1, e.z, 14, '#e8cfa8', 0.8 * vs, 5 * vs, 0.7, 0.4); }
-      else if (kind === 'launcher') { fx.puff(e.x, 0.1, e.z, 8, '#e8cfa8', 0.5 * vs, 2.5 * vs, 0.5, 1.2); }
+      const gs = e.form === 'pintsize' ? 0.2 : 1; // (PINTSIZE's ground ring at full size swept its low lens as green bands)
+      if (big) { if (!opts.reduceFlash) { const sp = project(e.x, e.y, e.z); if (post.style === 'ink') hud.impact(kind === 'super' ? 'invert' : 'white', 2, sp.x, sp.y); post.impact(2, sp.x / innerWidth, 1 - sp.y / innerHeight); } if (post.style === 'ink') hud.speedLines(0.3); fx.ring(e.x, 0.05, e.z, 0.5 * gs, 6 * gs, '#b6ff3a', 0.45, true); fx.puff(e.x, 0.1, e.z, 14, '#e8cfa8', 0.8 * gs, 5 * gs, 0.7, 0.4); }
+      else if (kind === 'launcher') { fx.puff(e.x, 0.1, e.z, 8, '#e8cfa8', 0.5 * gs, 2.5 * gs, 0.5, 1.2); }
       if (e.rtFin) hud.say('RETHREAD FINISHER', '#b6ff3a', 1.0);
       else if (kind === 'finisher') hud.say('FINISHER', '#b6ff3a', 0.9);
       break;
@@ -523,7 +524,7 @@ function render(dt: number, alpha: number) {
   // the transformation: the old body fades into the cocoon's light, the new one bursts out with a flash
   const tfCol = HERO[(p.tf?.to || p.rt?.to || rtTo || shownForm) as FormId];
   if (sk) v.flash(Math.max(tfx.cover() * 1.0, tfx.bodyFlash() * 0.8), tfCol); else v.flash(p.state === 'transform' || p.state === 'cocoon' ? 0.6 : 0, tfCol);
-  if (p.state === 'dodge' && Math.random() < 0.7) fx.puff(cur.x, cur.y + STATS[shownForm].height * 0.5, cur.z, 1, HERO[shownForm], 0.25, 0.2, 0.25, 0);
+  if (p.state === 'dodge' && Math.random() < 0.7) fx.puff(cur.x, cur.y + STATS[shownForm].height * 0.5, cur.z, 1, HERO[shownForm], 0.25 * Math.min(1, STATS[shownForm].height / 1.7), 0.2, 0.25, 0); // (sized by the body: PINTSIZE's dodge trail was a teal cloud over its 0.44 m lens, the cyan cloud seen on the GPU)
 
   // enemies
   let si = 0;
@@ -625,9 +626,9 @@ function render(dt: number, alpha: number) {
   // and a pull-in never comes closer than the form's own bulk (it used to end up inside BRAWNSTONE)
   // (review of the 1-2 and 1-3 clips) only a wall the view can still look across from near eye level lifts it (a 3 m crate
   // stack used to put the camera at 4 m, looking down on the fight); a taller one pulls the camera in below
-  // (a power's stone walls are drawn see-through when they stand in the way: the camera ignores them. Lifting over a Fault Slam
+  // (a power's stone walls and ramps are drawn see-through when they stand in the way: the camera ignores them. Lifting over a Fault Slam
   // wall put the lens on top of BRAWNSTONE, looking down into his fists, seen on the GPU)
-  for (const x of sim.boxes) { if (x.kind === 'stone' || x.top > 3.2 || x.bottom !== undefined || x.top + 0.6 > look.y + 1.0) continue; if (rayBoxes1(look, want3, x) < 1) want3.y = Math.max(want3.y, x.top + 0.6); }
+  for (const x of sim.boxes) { if (x.kind === 'stone' || x.kind === 'ramp' || x.top > 3.2 || x.bottom !== undefined || x.top + 0.6 > look.y + 1.0) continue; if (rayBoxes1(look, want3, x) < 1) want3.y = Math.max(want3.y, x.top + 0.6); }
   const hitT = rayBoxes(look, want3, true);
   // (the bulk is the form that is coming: the camera used to settle close to Juno and BRAWNSTONE then grew round it)
   const bulk = STATS[STATS[comingForm].radius > STATS[shownForm].radius ? comingForm : shownForm];
@@ -670,7 +671,7 @@ function render(dt: number, alpha: number) {
   // (powers) never leave the smoothed camera inside a box (a wall it is swinging past): lift it out over the top
   // (review of the 1-1 clip) only over a box it can still look across from (a top-down frame as play started: the camera
   // had been lifted onto a 5 m wall beside Juno); out of a taller one it comes forward along its line of sight instead
-  for (const x of sim.boxes) if (x.kind !== 'stone' && cam.pos.x > x.x0 - 0.2 && cam.pos.x < x.x1 + 0.2 && cam.pos.z > x.z0 - 0.2 && cam.pos.z < x.z1 + 0.2 && cam.pos.y < x.top + 0.3 && cam.pos.y > (x.bottom ?? 0) - 0.3 && x.top < 6) {
+  for (const x of sim.boxes) if (x.kind !== 'stone' && x.kind !== 'ramp' && cam.pos.x > x.x0 - 0.2 && cam.pos.x < x.x1 + 0.2 && cam.pos.z > x.z0 - 0.2 && cam.pos.z < x.z1 + 0.2 && cam.pos.y < x.top + 0.3 && cam.pos.y > (x.bottom ?? 0) - 0.3 && x.top < 6) {
     if (x.top + 0.3 <= cam.look.y + 1.6) cam.pos.y = x.top + 0.3;
     else { const k = rayBoxes1(cam.look, cam.pos, x); if (k < 1) cam.pos.lerpVectors(cam.look, cam.pos, Math.max(0.15, k - 0.06)); }
   }

@@ -15,7 +15,7 @@ import { HERO } from '../ui/hud.ts';
 
 const AMMO_COL: Record<string, string> = { steam: '#e8fff4', foam: '#f6f2e6', tar: '#1c1a16' };
 const AMMO_GLOW: Record<string, string> = { steam: '#b6ffd8', foam: '#e8fff0', tar: '#3dff8a' };
-const GLUE = '#7dff4a', THREAD = '#b6ff3a';
+const GLUE = '#e0a840', THREAD = '#b6ff3a'; // (HANGTIME's glue was lime: in the reel it read as toy slime. It is an amber resin now)
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** a canvas texture painted once */
@@ -104,7 +104,7 @@ export class PowersView {
     this.stoneFade = this.stoneMat.clone(); this.stoneFade.transparent = true; this.stoneFade.opacity = 0.18; this.stoneFade.depthWrite = false; this.stoneFade.emissiveIntensity = 0.08;
     for (const m of [this.stoneMat, this.brickMat, this.foamMat, this.ironMat, this.stoneFade]) SHARED.add(m);
     this.webTex = canvasTex(256, 256, (c) => {
-      c.clearRect(0, 0, 256, 256); c.strokeStyle = 'rgba(180,255,150,0.95)'; c.lineWidth = 2.2; c.shadowColor = '#7dff4a'; c.shadowBlur = 4;
+      c.clearRect(0, 0, 256, 256); c.strokeStyle = 'rgba(236,196,120,0.85)'; c.lineWidth = 1.6; c.shadowColor = '#c8902a'; c.shadowBlur = 3; // (amber resin strands, not lime)
       for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + Math.cos(a) * 126, 128 + Math.sin(a) * 126); c.stroke(); }
       for (let r = 14; r < 128; r += 15) { c.beginPath(); for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI * 2, rr = r + Math.sin(i * 3.1) * 3; const x = 128 + Math.cos(a) * rr, y = 128 + Math.sin(a) * rr; if (i) c.quadraticCurveTo(128 + Math.cos(a - 0.22) * (rr - 4), 128 + Math.sin(a - 0.22) * (rr - 4), x, y); else c.moveTo(x, y); } c.stroke(); }
     });
@@ -216,7 +216,7 @@ export class PowersView {
       case 'cooldown': break;
       // ---- PINTSIZE: water, light through water, and the size of everything else
       case 'lance': {
-        fx.ring(e.x, e.y, e.z, 0.01, e.full ? 0.5 : 0.16, '#e4fffa', e.full ? 0.22 : 0.12, false, this.cam);
+        fx.ring(e.x, e.y, e.z, 0.01, e.full ? 0.18 : 0.05, '#e4fffa', e.full ? 0.22 : 0.12, false, this.cam); // (a muzzle ring 0.4 m from the lens: small)
         fx.spark(e.x, e.y, e.z, e.full ? 18 : 6, '#bff7ee', e.full ? 5 : 2.5, { dir: [-e.dx, -e.dy + 0.3, -e.dz], spread: 0.5, size: 0.012, life: 0.3, g: 6 });
         if (e.full) { this.shake(0.3); this.hud.say('FULL LANCE', HERO.pintsize, 0.6); }
         break;
@@ -234,7 +234,7 @@ export class PowersView {
         break;
       }
       case 'noorb': this.hud.say(`ORB EMPTY: hold R to harvest (needs ${e.need})`, '#ffd27a', 0.9); break;
-      case 'mist': this.hud.say('MIST SCREEN', HERO.pintsize, 0.7); for (let i = 0; i < 14; i++) fx.puff(e.x + rnd(-2, 2), rnd(0.05, 0.4), e.z + rnd(-2, 2), 2, '#d9ece8', 0.8, 2.5, 1.2, 0.2); break;
+      case 'mist': this.hud.say('MIST SCREEN', HERO.pintsize, 0.7); for (let i = 0; i < 14; i++) { const mx = e.x + rnd(-2, 2), my = rnd(0.05, 0.4), mz = e.z + rnd(-2, 2); if (!this.cam || this.cam.position.distanceTo(new THREE.Vector3(mx, my, mz)) > 1.3) fx.puff(mx, my, mz, 2, '#d9ece8', 0.8, 2.5, 1.2, 0.2); } break; // (the bank stays off the lens: from PINTSIZE's 0.44 m camera it was a white-out)
       case 'losttrack': { const en = sim.enemyById(e.id); if (en) fx.ring(en.b.x, en.b.y + en.b.h + 0.25, en.b.z, 0.12, 0.02, '#ffd27a', 0.5, false, this.cam); break; }
       case 'downpour': {
         this.hud.say(`DOWNPOUR x${e.n}`, HERO.pintsize, 0.8);
@@ -317,12 +317,12 @@ export class PowersView {
       case 'stick': fx.ring(e.x, e.y, e.z, 0.05, 0.4, '#9dffc8', 0.15, false, this.cam); break;
       case 'clap': fx.ring(e.x, e.y, e.z, 0.2, 2.4, '#d8ffe6', 0.25, true); fx.spark(e.x, e.y, e.z, 20, '#d8ffe6', 9, { size: 0.03 }); break;
       case 'counter': this.hud.say('COUNTER', HERO.onetwo, 0.5); break;
-      case 'bubblestep': fx.ring(e.x, e.y, e.z, 0.1, 1.0, '#9dffc8', 0.25, true); fx.spark(e.x, e.y, e.z, 10, '#9dffc8', 5, { size: 0.025 }); break;
+      case 'bubblestep': fx.ring(e.x, e.y, e.z, 0.1, 1.0, '#cfeaff', 0.25, true); fx.spark(e.x, e.y, e.z, 10, '#cfeaff', 5, { size: 0.025 }); break;
       // speed
       case 'afterimage': this.ghost(e.x, e.y, e.z, e.yaw, pv, e.ring ? 0.35 : 0.45, e.ring ? '#7dff3a' : '#b6ff3a'); break;
       case 'echo': this.ghost(e.x, e.y, e.z, e.yaw, pv, 0.35, '#e4ffb0', true); fx.spark(e.x, e.y + 1, e.z, 16, '#b6ff3a', 9, { size: 0.035 }); break;
       case 'cyclone': for (let i = 0; i < 2; i++) { const a = Math.random() * Math.PI * 2, r = rnd(0.8, 3.2); fx.puff(e.x + Math.cos(a) * r, rnd(0.1, 2.2), e.z + Math.sin(a) * r, 1, '#b9ab98', 0.5, 2.5, 0.5, 1.5); fx.spark(e.x + Math.cos(a) * r, rnd(0.3, 2.5), e.z + Math.sin(a) * r, 2, '#e4ffb0', 9, { dir: [-Math.sin(a), 0.3, Math.cos(a)], spread: 0.15, size: 0.025, life: 0.25, g: -2, stretch: 4 }); } break;
-      case 'overclock': this.hud.say('OVERCLOCK', HERO.rush, 0.9); this.hud.speedLines(0.6); break;
+      case 'overclock': this.hud.say('OVERCLOCK', HERO.rush, 0.9); this.shake(0.15); break; // (no drawn speed lines: a cartoon device over a realistic picture, seen in the reel)
       case 'glass': this.hud.say(e.on ? 'GLASS' : 'GOO', HERO.rush, 0.5); fx.spark(cur.x, cur.y + 1, cur.z, 26, e.on ? '#e4ffb0' : '#7dff3a', 4, { size: 0.03, life: 0.4 }); break;
       case 'wallclimb': case 'walltop': fx.puff(cur.x, cur.y + 0.2, cur.z, 6, '#a89a88', 0.4, 1.5, 0.4, 0.3); break;
       case 'waterrun': fx.puff(e.x, 0.08, e.z, 3, '#cfe8e6', 0.35, 2.2, 0.35, 1.4); fx.ring(e.x, 0.05, e.z, 0.1, 0.9, '#cfe8e6', 0.35, true); break;
@@ -364,7 +364,7 @@ export class PowersView {
       case 'falldmg': { fx.ring(e.x, 0.07, e.z, 0.3, 2.4, '#d8ffe6', 0.4, true); fx.puff(e.x, 0.2, e.z, 14, '#b9ab98', 0.8, 3.5, 0.7, 0.5); this.shake(0.3); this.hud.say(`DROPPED FROM ${(e.h as number).toFixed(1)} M`, HERO.airmail, 0.6); break; }
       case 'updraft': this.hud.say('UPDRAFT', HERO.airmail, 0.5); break;
       case 'tornado': this.hud.say('TORNADO', HERO.airmail, 1.2); break;
-      case 'twister': { const z = sim.zones.find((q) => q.kind === 'tornado'); if (z) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, r = rnd(0.6, 2.6), y = rnd(0, 5); fx.puff(z.x + Math.cos(a) * r, y, z.z + Math.sin(a) * r, 1, '#9a9488', 0.5 + y * 0.08, 3, 0.6, 2); if (i === 0) fx.chunk(z.x + Math.cos(a) * r, y, z.z + Math.sin(a) * r, 1, '#34322f', 3, 0.08); } break; }
+      case 'twister': { const z = sim.zones.find((q) => q.kind === 'tornado'); if (z) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, r = rnd(0.6, 2.6), y = rnd(0, 5); const px = z.x + Math.cos(a) * r, pz = z.z + Math.sin(a) * r; if (!this.cam || Math.hypot(px - this.cam.position.x, y - this.cam.position.y, pz - this.cam.position.z) > 2.2) fx.puff(px, y, pz, 1, '#9a9488', 0.5 + y * 0.08, 3, 0.6, 2); /* (no dust cloud on the lens: in the reel the super was a white-out) */ if (i === 0) fx.chunk(z.x + Math.cos(a) * r, y, z.z + Math.sin(a) * r, 1, '#34322f', 3, 0.08); } break; }
       case 'blowback': fx.spark(e.x, e.y, e.z, 8, '#eef6f0', 6, { size: 0.025 }); this.hud.say('BLOWN BACK', HERO.airmail, 0.4); break;
       // the yard
       case 'prop': { fx.ring(e.x, e.y, e.z, 0.2, 1.8, '#7dff4a', 0.5, false, this.cam); fx.spark(e.x, e.y, e.z, 24, '#b6ff3a', 6, { size: 0.035 }); const name: Record<string, string> = { gate: 'GATE BROKEN', plate: 'PLATE HELD', valve: 'VALVE OPEN', vane: 'VANE SPINNING', lever: 'LEVER PULLED', gong: 'GONG STRUCK', beacon: 'BEACON LIT', flag: 'FLAG RAISED', keyhole: 'LOCK PICKED', trough: 'TROUGH FULL' }; this.hud.say(`${name[e.kind] ?? 'DONE'}  ${e.n}/${e.of}`, '#b6ff3a', 1.0); break; }
@@ -376,7 +376,7 @@ export class PowersView {
     const fx = this.fx;
     if (e.kind === 'boulder') { fx.chunk(e.x, e.y, e.z, e.big ? 22 : 14, '#34322f', e.big ? 8 : 6, e.big ? 0.22 : 0.16); fx.puff(e.x, Math.max(0.2, e.y), e.z, e.big ? 18 : 10, '#a89a88', 0.9, 4, 0.8, 0.6); fx.ring(e.x, 0.07, e.z, 0.3, e.boom || 1.8, '#b6ff3a', 0.35, true); this.shake(e.big ? 0.4 : 0.25); }
     else if (e.kind === 'steam') { fx.puff(e.x, e.y, e.z, e.big ? 26 : 12, AMMO_COL[e.ammo], e.big ? 0.8 : 0.5, e.big ? 4.5 : 2.5, 0.8, e.ammo === 'steam' ? 2 : 0.4); fx.spark(e.x, e.y, e.z, 14, AMMO_GLOW[e.ammo], 7, { size: 0.03 }); if (e.ammo === 'tar') fx.chunk(e.x, e.y, e.z, 10, '#141210', 4, 0.07); if (e.boom) fx.ring(e.x, e.y, e.z, 0.3, e.boom, AMMO_GLOW[e.ammo], 0.35, false, this.cam); }
-    else if (e.kind === 'bubble') fx.spark(e.x, e.y, e.z, 6, '#9dffc8', 4, { size: 0.02 });
+    else if (e.kind === 'bubble') fx.spark(e.x, e.y, e.z, 6, '#cfeaff', 4, { size: 0.02 });
     // (PINTSIZE) water hitting: a crown of droplets, a wet ring on the ground; a weak-point hit throws three times the water
     else if (e.kind === 'lance' || e.kind === 'drop') {
       const k = e.weak ? 3 : e.big ? 2.2 : 1;
@@ -451,7 +451,7 @@ export class PowersView {
     const c = this.cam.position, ax = p.b.x - c.x, az = p.b.z - c.z, L2 = ax * ax + az * az || 1;
     const u = Math.max(0, Math.min(1, ((cx - c.x) * ax + (cz - c.z) * az) / L2)), dx = c.x + ax * u - cx, dz = c.z + az * u - cz;
     const dc = Math.hypot(cx - c.x, cz - c.z);
-    return dc < r + 1.2 ? 2 : dc < r + 2.6 || (u < 0.92 && Math.hypot(dx, dz) < r + 0.35) ? 1 : 0; // 2: at the lens, not drawn
+    return dc < r + 1.2 ? 2 : dc < r + 4.0 || (u < 0.92 && Math.hypot(dx, dz) < r + 0.35) ? 1 : 0; // 2: at the lens, not drawn
   }
   update(sim: Sim, dt: number, cam: THREE.Camera, pv: CharView, enemyView: (e: Enemy) => CharView | null) {
     this.t += dt; this.cam = cam; this.stepPint(sim, dt, pv); const t = this.t, p = sim.p;
@@ -499,7 +499,7 @@ export class PowersView {
       else if ((s.kind === 'steam' || s.kind === 'bubble' || s.kind === 'glue' || s.kind === 'web') && li < this.blobs.length) {
         const m = this.blobs[li++], mat = m.material as THREE.MeshStandardMaterial; m.visible = true; m.position.set(s.x, s.y, s.z);
         if (s.kind === 'steam') { const a = s.ammo ?? 'steam'; mat.color.set(AMMO_COL[a]); mat.emissive.set(a === 'tar' ? '#0a1a10' : AMMO_GLOW[a]); mat.emissiveIntensity = a === 'steam' ? 0.35 : 0.15; mat.roughness = a === 'tar' ? 0.08 : 0.7; mat.opacity = a === 'tar' ? 0.95 : 0.75; m.scale.setScalar(s.r * 0.7 * (0.9 + 0.15 * Math.sin(t * 40))); this.fx.puff(s.x, s.y, s.z, 2, AMMO_COL[a], s.r * 1.3, 0.8, 0.5, a === 'steam' ? 0.8 : 0); }
-        else if (s.kind === 'bubble') { mat.color.set('#9dffc8'); mat.emissive.set('#2dffb0'); mat.emissiveIntensity = 0.7; mat.opacity = 0.55; mat.roughness = 0.05; m.scale.setScalar(s.r); }
+        else if (s.kind === 'bubble') { mat.color.set('#dcefff'); mat.emissive.set('#5fa8dc'); mat.emissiveIntensity = 0.3; mat.opacity = 0.38; mat.roughness = 0.02; m.scale.setScalar(s.r); } // (a soap-film bubble, not a green lamp)
         else { mat.color.set(GLUE); mat.emissive.set(GLUE); mat.emissiveIntensity = 1.2; mat.opacity = 0.9; m.scale.setScalar(s.r * 0.6); }
       }
       else if (s.kind === 'flask' && fi < this.flasks.length) { const m = this.flasks[fi++]; m.visible = true; m.position.set(s.x, s.y, s.z); m.rotation.set(s.age * 0.3, 0, s.age * 0.2); ((m.material as THREE.MeshStandardMaterial).emissive).set(AMMO_GLOW[s.ammo ?? 'steam']); }
@@ -549,7 +549,7 @@ export class PowersView {
         if (Math.random() < 0.35) this.fx.spark(z.x + rnd(-0.03, 0.03), rnd(0.01, 0.09), z.z + rnd(-0.03, 0.03), 1, '#f2fffb', 0.15, { size: 0.006, life: 0.5, g: -0.3 });
         if (k % 40 === 0) this.fx.ring(z.x, 0.02, z.z, 0.05, 0.5, '#ffd27a', 0.5, true); // the bait calls: a warm ring the foes read as a target
       }
-      else if (z.kind === 'tornado') { m.scale.set(1.0 * fadeIn, 1.4 * fadeIn, 1.0 * fadeIn); m.rotation.y -= dt * 6; this.funnelMat.uniforms.uK.value = fadeOut; }
+      else if (z.kind === 'tornado') { m.scale.set(1.0 * fadeIn, 1.4 * fadeIn, 1.0 * fadeIn); m.rotation.y -= dt * 6; const dIn = this.cam ? Math.hypot(this.cam.position.x - z.x, this.cam.position.z - z.z) : 9; this.funnelMat.uniforms.uK.value = fadeOut * Math.max(0.2, Math.min(1, (dIn - 1.5) / 2.5)); } // (a lens inside the funnel saw only its wall)
     }
     for (const [id, m] of this.zoneMeshes) if (!zl.has(id)) { this.root.remove(m); this.zoneMeshes.delete(id); dispose(m, true); }
     // enemy shells: foam (frozen), glue (stuck), set mud; tar drips and burning
@@ -559,7 +559,7 @@ export class PowersView {
       const locked = e.state === 'stuck' && e.sx.lock > 0 && e.sx.lockFx !== '';
       if (locked) {
         seen.add(e.id); let m = this.shells.get(e.id);
-        if (!m) { m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.5 })); { const pp = m.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < pp.count; i++) { const k = 0.85 + 0.25 * Math.abs(Math.sin(pp.getX(i) * 7 + pp.getY(i) * 5 + pp.getZ(i) * 3)); pp.setXYZ(i, pp.getX(i) * k, pp.getY(i) * k, pp.getZ(i) * k); } m.geometry.computeVertexNormals(); } this.shells.set(e.id, m); this.root.add(m); }
+        if (!m) { m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.5 })); { const pp = m.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < pp.count; i++) { const k = 0.85 + 0.25 * Math.abs(Math.sin(pp.getX(i) * 7 + pp.getY(i) * 5 + pp.getZ(i) * 3)); pp.setXYZ(i, pp.getX(i) * k, pp.getY(i) * k, pp.getZ(i) * k); } m.geometry.computeVertexNormals(); } this.shells.set(e.id, m); this.root.add(m); }
         const mat = m.material as THREE.MeshStandardMaterial, fxk = e.sx.lockFx;
         mat.color.set(fxk === 'foam' ? '#eef2e8' : fxk === 'glue' ? '#9dff70' : '#6a5a3a'); mat.opacity = fxk === 'foam' ? 0.88 : fxk === 'glue' ? 0.45 : 0.8;
         mat.emissive.set(fxk === 'glue' ? '#2a8a20' : '#000000'); mat.emissiveIntensity = fxk === 'glue' ? 0.5 : 0; mat.roughness = fxk === 'set' ? 0.15 : 0.6;
@@ -594,11 +594,11 @@ export class PowersView {
     (m.material as THREE.MeshBasicMaterial).color.set(color);
   }
   makeZone(kind: string, ammo?: string): THREE.Object3D {
-    if (kind === 'puddle') { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshStandardMaterial({ color: ammo === 'tar' ? '#0e0d0b' : ammo === 'foam' ? '#eef2e8' : '#3a4440', roughness: ammo === 'tar' ? 0.05 : 0.4, metalness: ammo === 'tar' ? 0.4 : 0, transparent: true, opacity: 0.9, emissive: ammo === 'steam' ? '#2a5a44' : '#000000', emissiveIntensity: 0.5, polygonOffset: true, polygonOffsetFactor: -3 })); m.rotation.x = -Math.PI / 2; m.userData.y = 0.03; m.renderOrder = 1; return m; }
-    if (kind === 'web') { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ map: this.webTex, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 })); m.rotation.x = -Math.PI / 2; m.userData.y = 0.04; return m; }
+    if (kind === 'puddle') { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshStandardMaterial({ color: ammo === 'tar' ? '#2a2119' : ammo === 'foam' ? '#eef2e8' : '#3a4440', roughness: ammo === 'tar' ? 0.14 : 0.4, metalness: 0, /* (a tar pool read as a black hole in daylight: warm dark pitch with a sheen) */ transparent: true, opacity: 0.9, emissive: ammo === 'steam' ? '#2a5a44' : '#000000', emissiveIntensity: 0.5, polygonOffset: true, polygonOffsetFactor: -3 })); m.rotation.x = -Math.PI / 2; m.userData.y = 0.03; m.renderOrder = 1; return m; }
+    if (kind === 'web') { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ map: this.webTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); m.rotation.x = -Math.PI / 2; m.userData.y = 0.04; return m; }
     if (kind === 'mist') {
       // a low fog bank: soft overlapping lobes, thick at the ground and thin at head height (PINTSIZE is at the bottom of it)
-      const g = new THREE.Group(), geo = new THREE.IcosahedronGeometry(1, 2);
+      const g = new THREE.Group(), geo = new THREE.IcosahedronGeometry(1, 4);
       for (let i = 0; i < 26; i++) {
         const a = i * 2.39996, r = 5.4 * Math.sqrt((i + 0.5) / 26), s = rnd(1.3, 2.4), o = rnd(0.07, 0.13);
         const mm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: i % 3 ? '#b9cfcb' : '#d9ece8', transparent: true, opacity: o, depthWrite: false, fog: true }));
@@ -608,7 +608,7 @@ export class PowersView {
     }
     if (kind === 'decoy') {
       // a figure of mist the size of PINTSIZE: a body, a head, the orb on its back, all of it drifting and glittering
-      const g = new THREE.Group(), geo = new THREE.IcosahedronGeometry(1, 2);
+      const g = new THREE.Group(), geo = new THREE.IcosahedronGeometry(1, 4);
       for (const [x, y, z, sx, sy] of [[0, 0.035, 0, 0.022, 0.035], [0, 0.072, 0, 0.016, 0.016], [0, 0.05, -0.03, 0.02, 0.02], [0.018, 0.02, 0, 0.008, 0.02], [-0.018, 0.02, 0, 0.008, 0.02]]) {
         const mm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#e8f6f3', transparent: true, opacity: 0.55, depthWrite: false })); mm.position.set(x, y, z); mm.scale.set(sx, sy, sx); mm.userData.o = 0.55; g.add(mm);
       }

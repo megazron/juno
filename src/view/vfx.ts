@@ -28,12 +28,14 @@ export const RECIPES: Record<string, string> = {
   b_AH: 'decal:crack:2.4 chunk:#4a443d:20:0.14 dust:#8a8076:16:0.7 ripple:0.8 shake:0.45', b_FIN: 'decal:crack:4 chunk:#5a4a3a:40:0.2 dust:#9c857a:34:1.2 ember:#7dff4a:20 ripple:1 chroma:0.2 shake:0.7 flash:3',
   b_SUP: 'decal:crack:6 chunk:#5a4a3a:60:0.24 dust:#9c857a:50:1.6 ember:#ff8a3a:40 ring:#7dff4a:5 ripple:1.2 zoom:1 chroma:0.3 shake:0.9 flash:3', b_HAND: 'dust:#8a8076:6:0.4 chunk:#4a443d:4:0.06', b_ENT: 'decal:crack:2 chunk:#4a443d:14:0.12 ring:#7dff4a:2 shake:0.3', b_ENTA: 'chunk:#4a443d:16:0.12 ring:#7dff4a:2.2 dust:#8a8076:10:0.6 shake:0.35',
   // ---- 1-2: bone knuckles, cavitation bubbles, mint shockwaves
-  o_L1: 'spark:#d8ffe6:5:5 wave:#2dffb0:0.5', o_L2: 'spark:#d8ffe6:6:5 wave:#2dffb0:0.6', o_L3: 'wave:#2dffb0:1.1 spark:#9dffc8:10:6 ripple:0.3', o_LLH: 'wave:#2dffb0:1.3 streak:#d8ffe6:5:1.1 spark:#9dffc8:12:7',
-  o_H1: 'wave:#d8ffe6:1.2 spark:#2dffb0:12:7 ripple:0.4 shake:0.15', o_H2: 'wave:#d8ffe6:1.4 spark:#2dffb0:14:8 ripple:0.5 shake:0.2', o_H3: 'wave:#d8ffe6:1.8 ring:#2dffb0:2 spark:#2dffb0:20:9 ripple:0.7 chroma:0.1 shake:0.3',
-  o_S: 'wave:#2dffb0:1 arc:#9dffc8:3:0.6', o_CTR: 'wave:#d8ffe6:2 spark:#d8ffe6:22:10 streak:#2dffb0:6:1.3 ripple:0.8 chroma:0.15 shake:0.35 flash:2', o_P2: 'wave:#9dffc8:0.7 spark:#2dffb0:6:3 streak:#9dffc8:3:1.6',
-  o_P3: 'wave:#2dffb0:2.4 ring:#9dffc8:2.6 spark:#d8ffe6:26:7 ripple:0.9 shake:0.35', o_P4: 'wave:#2dffb0:1 spark:#9dffc8:30:9 streak:#d8ffe6:8:1 shake:0.25', o_AL1: 'spark:#d8ffe6:5:5 wave:#2dffb0:0.45', o_AL2: 'spark:#d8ffe6:6:5 streak:#2dffb0:2:0.6', o_AL3: 'wave:#2dffb0:0.9 spark:#9dffc8:8:6',
-  o_AH: 'wave:#d8ffe6:1.6 decal:splash:1.6 spark:#2dffb0:16:7 ripple:0.6 shake:0.3', o_FIN: 'wave:#d8ffe6:3 ring:#2dffb0:3.2 spark:#d8ffe6:40:11 ripple:1.1 chroma:0.25 shake:0.6 flash:3',
-  o_SUP: 'wave:#d8ffe6:4 ring:#2dffb0:4.5 spark:#9dffc8:60:12 arc:#d8ffe6:8:2 ripple:1.2 zoom:0.9 chroma:0.3 shake:0.8 flash:3', o_HAND: 'spark:#d8ffe6:6:5 wave:#2dffb0:0.7', o_ENT: 'wave:#d8ffe6:1.4 spark:#2dffb0:14:8 ripple:0.5', o_ENTA: 'wave:#d8ffe6:1.5 streak:#2dffb0:4:1 ripple:0.5',
+  // (best-attacks reel on the GPU: every 1-2 move was the same glowing green orb) punches land warm white, the bubbles are
+  // pale water blue: green stays with the device and the glows
+  o_L1: 'spark:#fff3d6:5:5 wave:#9fd4ff:0.5', o_L2: 'spark:#fff3d6:6:5 wave:#9fd4ff:0.6', o_L3: 'wave:#9fd4ff:1.1 spark:#cfeaff:10:6 ripple:0.3', o_LLH: 'wave:#9fd4ff:1.3 streak:#fff3d6:5:1.1 spark:#cfeaff:12:7',
+  o_H1: 'wave:#fff3d6:1.2 spark:#9fd4ff:12:7 ripple:0.4 shake:0.15', o_H2: 'wave:#fff3d6:1.4 spark:#9fd4ff:14:8 ripple:0.5 shake:0.2', o_H3: 'wave:#fff3d6:1.8 ring:#9fd4ff:2 spark:#9fd4ff:20:9 ripple:0.7 chroma:0.1 shake:0.3',
+  o_S: 'wave:#9fd4ff:1 arc:#cfeaff:3:0.6', o_CTR: 'wave:#fff3d6:2 spark:#fff3d6:22:10 streak:#9fd4ff:6:1.3 ripple:0.8 chroma:0.15 shake:0.35 flash:2', o_P2: 'wave:#cfeaff:0.7 spark:#9fd4ff:6:3 streak:#cfeaff:3:1.6',
+  o_P3: 'wave:#9fd4ff:2.4 ring:#cfeaff:2.6 spark:#fff3d6:26:7 ripple:0.9 shake:0.35', o_P4: 'wave:#9fd4ff:1 spark:#cfeaff:30:9 streak:#fff3d6:8:1 shake:0.25', o_AL1: 'spark:#fff3d6:5:5 wave:#9fd4ff:0.45', o_AL2: 'spark:#fff3d6:6:5 streak:#9fd4ff:2:0.6', o_AL3: 'wave:#9fd4ff:0.9 spark:#cfeaff:8:6',
+  o_AH: 'wave:#fff3d6:1.6 decal:splash:1.6 spark:#9fd4ff:16:7 ripple:0.6 shake:0.3', o_FIN: 'wave:#fff3d6:3 ring:#9fd4ff:3.2 spark:#fff3d6:40:11 ripple:1.1 chroma:0.25 shake:0.6 flash:2',
+  o_SUP: 'wave:#fff3d6:2.5 ring:#9fd4ff:4.5 spark:#cfeaff:34:12 arc:#fff3d6:8:2 ripple:1.2 zoom:0.9 chroma:0.3 shake:0.8 flash:2', o_HAND: 'spark:#fff3d6:6:5 wave:#9fd4ff:0.7', o_ENT: 'wave:#fff3d6:1.4 spark:#9fd4ff:14:8 ripple:0.5', o_ENTA: 'wave:#fff3d6:1.5 streak:#9fd4ff:4:1 ripple:0.5',
   // ---- RUSH HOUR: glass shards, goo droplets, lime afterimage streaks
   r_L1: 'streak:#b6ff3a:3:0.7 spark:#e4ffb0:4:4', r_L2: 'streak:#b6ff3a:4:0.8 spark:#e4ffb0:5:5', r_L3: 'streak:#b6ff3a:5:0.9 spark:#e4ffb0:6:5 chunk:#2a2016:3:0.04', r_L4: 'streak:#b6ff3a:6:1 spark:#e4ffb0:8:6 chunk:#2a2016:4:0.04',
   r_L5: 'streak:#e4ffb0:8:1.3 spark:#b6ff3a:14:8 wave:#b6ff3a:1.2 ripple:0.5 shake:0.25', r_LLH: 'chunk:#3a2c18:10:0.06 spark:#e4ffb0:16:8 streak:#b6ff3a:6:1.2 ripple:0.5', r_H: 'decal:goo:2 chunk:#2a2016:14:0.08 dust:#5a4a2a:8:0.5 shake:0.3',
@@ -49,11 +51,11 @@ export const RECIPES: Record<string, string> = {
   u_S: 'dust:#e8f0ec:18:0.9 wave:#d8ffe6:1.4 ember:#ffb070:8 ripple:0.5 shake:0.2', u_SC: 'dust:#e8f0ec:36:1.4 wave:#d8ffe6:2.6 ember:#ffb070:18 streak:#d8ffe6:6:2 ripple:0.9 chroma:0.15 shake:0.45',
   u_P2: 'decal:splash:2.4 dust:#e8f0ec:10:0.6 spark:#3dffa0:10:4', u_P3: 'dust:#e8f0ec:14:0.8 streak:#d8ffe6:5:1.4 decal:scorch:1.2', u_P4: 'spark:#3dffa0:10:2 arc:#3dffa0:2:0.5',
   // ---- HANGTIME: glue, glass beads, line snaps
-  g_L1: 'spark:#b6ff3a:4:3 decal:glue:0.4', g_L2: 'spark:#b6ff3a:5:3 streak:#7dff4a:2:0.7', g_L3: 'spark:#d8ffe6:8:5 streak:#7dff4a:3:1 wave:#22e07a:0.8', g_LLH: 'arc:#b6ff3a:2:2 spark:#d8ffe6:10:6 streak:#7dff4a:4:1.2',
-  g_H: 'decal:glue:1.6 spark:#b6ff3a:14:5 streak:#7dff4a:6:1.6 shake:0.2', g_AL1: 'spark:#b6ff3a:4:3 streak:#22e07a:2:0.6', g_AL2: 'spark:#b6ff3a:5:4 decal:glue:0.5', g_AH: 'streak:#d8ffe6:5:1.4 spark:#b6ff3a:12:6 ripple:0.5 shake:0.25',
-  g_FIN: 'decal:glue:3 arc:#b6ff3a:8:2.4 spark:#d8ffe6:30:8 wave:#22e07a:3 ripple:1 chroma:0.2 shake:0.55 flash:3', g_SUP: 'arc:#b6ff3a:16:4 decal:glue:5 spark:#d8ffe6:50:9 wave:#22e07a:4.5 ripple:1.1 zoom:0.9 chroma:0.25 shake:0.75 flash:3',
-  g_HAND: 'spark:#b6ff3a:5:3 arc:#b6ff3a:1:1', g_ENT: 'arc:#b6ff3a:3:1.6 spark:#d8ffe6:10:6 ripple:0.4', g_ENTA: 'arc:#b6ff3a:3:1.8 streak:#7dff4a:4:1 ripple:0.4',
-  g_S: 'arc:#b6ff3a:2:3 spark:#b6ff3a:8:4', g_P2: 'arc:#b6ff3a:4:3 decal:glue:1.4 chunk:#2a3a20:6:0.05 shake:0.3', g_P3: 'decal:glue:2.6 spark:#b6ff3a:12:3', g_P4: 'wave:#b6ff3a:1.8 spark:#d8ffe6:16:2 ember:#b6ff3a:10',
+  g_L1: 'spark:#e0b04a:4:3 decal:glue:0.4', g_L2: 'spark:#e0b04a:5:3 streak:#c8902a:2:0.7', g_L3: 'spark:#d8ffe6:8:5 streak:#c8902a:3:1 wave:#22e07a:0.8', g_LLH: 'arc:#e0b04a:2:2 spark:#d8ffe6:10:6 streak:#c8902a:4:1.2',
+  g_H: 'decal:glue:1.6 spark:#e0b04a:14:5 streak:#c8902a:6:1.6 shake:0.2', g_AL1: 'spark:#e0b04a:4:3 streak:#22e07a:2:0.6', g_AL2: 'spark:#e0b04a:5:4 decal:glue:0.5', g_AH: 'streak:#d8ffe6:5:1.4 spark:#e0b04a:12:6 ripple:0.5 shake:0.25',
+  g_FIN: 'decal:glue:3 arc:#e0b04a:8:2.4 spark:#d8ffe6:30:8 wave:#22e07a:3 ripple:1 chroma:0.2 shake:0.55 flash:3', g_SUP: 'arc:#e0b04a:16:4 decal:glue:5 spark:#d8ffe6:50:9 wave:#22e07a:4.5 ripple:1.1 zoom:0.9 chroma:0.25 shake:0.75 flash:3',
+  g_HAND: 'spark:#e0b04a:5:3 arc:#e0b04a:1:1', g_ENT: 'arc:#e0b04a:3:1.6 spark:#d8ffe6:10:6 ripple:0.4', g_ENTA: 'arc:#e0b04a:3:1.8 streak:#c8902a:4:1 ripple:0.4',
+  g_S: 'arc:#e0b04a:2:3 spark:#e0b04a:8:4', g_P2: 'arc:#e0b04a:4:3 decal:glue:1.4 chunk:#2a3a20:6:0.05 shake:0.3', g_P3: 'decal:glue:2.6 spark:#e0b04a:12:3', g_P4: 'wave:#e0b04a:1.8 spark:#d8ffe6:16:2 ember:#e0b04a:10',
   // ---- AIRMAIL: wind streaks, sail-edge sparks, pressure
   a_L1: 'streak:#a8ffcf:3:1 dust:#cfd8d4:2:0.3', a_L2: 'streak:#a8ffcf:4:1.1 dust:#cfd8d4:3:0.3', a_L3: 'streak:#d8ffe6:8:1.4 wave:#a8ffcf:1.4 dust:#cfd8d4:6:0.5', a_LH: 'streak:#d8ffe6:6:1.8 wave:#a8ffcf:1.2 ripple:0.4',
   a_H: 'streak:#d8ffe6:10:2 dust:#cfd8d4:12:0.8 ripple:0.6 shake:0.3', a_AL1: 'streak:#a8ffcf:3:0.9 spark:#d8ffe6:3:3', a_AL2: 'streak:#a8ffcf:4:1 spark:#d8ffe6:4:3', a_AL3: 'streak:#d8ffe6:6:1.2 wave:#a8ffcf:0.9',
