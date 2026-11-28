@@ -9,7 +9,8 @@ import bl, bake
 import juno
 BUILDERS = {'human': juno.build}
 import brawn, onetwo, rush, uturn, hangtime, airmail, varnisher
-BUILDERS['brawn'] = brawn.build; BUILDERS['onetwo'] = onetwo.build; BUILDERS['rush'] = rush.build; BUILDERS['uturn'] = uturn.build
+import brawn_strata  # (quality reset) BRAWNSTONE as layered stone, not a fortress
+BUILDERS['brawn'] = brawn_strata.build; BUILDERS['brawn_keep'] = brawn.build; BUILDERS['onetwo'] = onetwo.build; BUILDERS['rush'] = rush.build; BUILDERS['uturn'] = uturn.build
 for _m in (hangtime, airmail, varnisher): BUILDERS[_m.__name__] = _m.build
 import hound, shell  # (enemies) my own modelled bodies, no MakeHuman
 for _m in (hound, shell): BUILDERS[_m.__name__] = _m.build

@@ -3,6 +3,7 @@
 // a slight warm lift in the highlights, vignette) -> ACES tone mapping and sRGB in the output pass.
 // Quality: 'mobile' blooms at half resolution with fewer mips and no MSAA; 'low' skips bloom.
 import * as THREE from 'three';
+import { CALM } from '../ui/look.ts';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -11,10 +12,10 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.18 }, uSat: { value: 0.95 }, uFlash: { value: 0 }, uInvert: { value: 0 }, uPunch: { value: 0 }, uPunchC: { value: new THREE.Vector2(0.5, 0.5) }, uAsp: { value: 1.78 } },
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.18 }, uSat: { value: 0.95 }, uFlash: { value: 0 }, uInvert: { value: 0 }, uPunch: { value: 0 }, uPunchC: { value: new THREE.Vector2(0.5, 0.5) }, uAsp: { value: 1.78 }, uCalm: { value: CALM ? 1 : 0 }, uTime: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uVig; uniform float uSat; uniform float uFlash; uniform float uInvert; uniform float uPunch; uniform vec2 uPunchC; uniform float uAsp; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uVig; uniform float uSat; uniform float uFlash; uniform float uInvert; uniform float uPunch; uniform vec2 uPunchC; uniform float uAsp; uniform float uCalm; uniform float uTime; varying vec2 vUv;
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb; if (!(c.r == c.r && c.g == c.g && c.b == c.b)) c = vec3(0.0);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -24,6 +25,16 @@ const GRADE = {
       float sh = 1.0 - smoothstep(0.0, 0.35, l);
       c = mix(vec3(l), c, mix(1.0, uSat, sh));
       c += vec3(0.006) * sh;
+      // (quality reset, LOOK.md) a film grade for the storm: shadows a little cooler and lower in saturation, highlights a
+      // little warm (the sodium lamps), an overall saturation trim so nothing reads as candy, and a fine grain so flat
+      // shaded areas break up like film rather than banding. Applied before the filmic tone curve (scene-linear).
+      if (uCalm > 0.5) {
+        float lo = 1.0 - smoothstep(0.0, 0.25, l), hi = smoothstep(0.35, 1.6, l);
+        c = mix(vec3(l), c, 0.82 - 0.12 * lo);
+        c *= mix(vec3(1.0), vec3(0.93, 0.99, 1.06), lo) * mix(vec3(1.0), vec3(1.05, 1.0, 0.92), hi);
+        float g = fract(sin(dot(vUv * 1024.0 + fract(uTime * 7.13) * 91.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        c += c * g * 0.06 + g * 0.0025;
+      }
       // vignette
       vec2 d = vUv - 0.5; c *= 1.0 - uVig * smoothstep(0.25, 0.85, dot(d, d) * 2.2);
       // impact frame: a hard 2-tone frame for 2-3 frames on the big hits and the transformation burst.
@@ -79,10 +90,10 @@ export class Post {
   private ripples: { x: number; y: number; t: number; life: number; r1: number; k: number }[] = [];
   private zoomT = 0; private zoomK = 0; private chromaT = 0;
   /** a shockwave ripple at screen point (0..1, 0..1; y up), growing to radius r1 (in screen heights) over life seconds */
-  ripple(x: number, y: number, k = 1, r1 = 0.35, life = 0.45) { if (this.ripples.length >= 4) this.ripples.shift(); this.ripples.push({ x, y, t: 0, life, r1, k }); }
+  ripple(x: number, y: number, k = 1, r1 = 0.35, life = 0.45) { if (CALM) return; if (this.ripples.length >= 4) this.ripples.shift(); this.ripples.push({ x, y, t: 0, life, r1, k }); }
   /** a radial zoom blur towards a screen point for `secs` (supers, finishers) */
-  zoom(secs: number, k = 1, x = 0.5, y = 0.5) { this.zoomT = Math.max(this.zoomT, secs); this.zoomK = k; this.distort?.uniforms.uZoomC.value.set(x, y); }
-  chroma(secs: number) { this.chromaT = Math.max(this.chromaT, secs); }
+  zoom(secs: number, k = 1, x = 0.5, y = 0.5) { if (CALM) return; this.zoomT = Math.max(this.zoomT, secs); this.zoomK = k; this.distort?.uniforms.uZoomC.value.set(x, y); }
+  chroma(secs: number) { if (CALM) return; this.chromaT = Math.max(this.chromaT, secs); }
   composer: EffectComposer | null = null;
   bloom: UnrealBloomPass | null = null;
   grade: ShaderPass | null = null; fxaa: ShaderPass | null = null;
@@ -91,7 +102,7 @@ export class Post {
   /** how a finisher or a super lands: 'ink' = the two-tone frame with speed lines, 'cine' = an exposure drop round the hit,
    *  a zoom blur and a colour split (`?impact=cine`) */
   style: 'ink' | 'cine' = 'ink';
-  private punchT = 0; private punchK = 0;
+  private punchT = 0; private punchK = 0; private clock = 0; private lastPunch = -1;
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, quality: string) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
     if (quality === 'low') return;
@@ -106,26 +117,32 @@ export class Post {
     this.composer.addPass(new ShaderPass(SANITIZE));
     if (!mobile || true) { this.distort = new ShaderPass(DISTORT); this.composer.addPass(this.distort); }
     // bloom is soft by nature: half resolution looks the same and costs a quarter (step-3 capture: 23 fps at full res)
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / (ultra ? 1 : 2), size.y / (ultra ? 1 : 2)), mobile ? 0.42 : 0.5, 0.45, 1.0);
+    // (quality reset) restrained bloom: only real light sources (lamps, lightning, the thread) are bright enough to reach it
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / (ultra ? 1 : 2), size.y / (ultra ? 1 : 2)), CALM ? 0.22 : mobile ? 0.42 : 0.5, CALM ? 0.65 : 0.45, CALM ? 1.6 : 1.0);
     if (mobile) (this.bloom as any).nMips = 3;
     this.composer.addPass(this.bloom);
-    this.grade = new ShaderPass(GRADE); this.composer.addPass(this.grade);
+    this.grade = new ShaderPass(GRADE); this.composer.addPass(this.grade); if (CALM) this.grade.uniforms.uVig.value = 0.32;
     this.composer.addPass(new OutputPass());
     if (!ultra) { this.fxaa = new ShaderPass(FXAAShader); this.composer.addPass(this.fxaa); this.setSize(size.x / renderer.getPixelRatio(), size.y / renderer.getPixelRatio()); }
   }
   setSize(w: number, h: number) { this.composer?.setSize(w, h); const pr = this.renderer.getPixelRatio(); this.fxaa?.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); }
   /** frames of the hard negative impact frame (2-3 is the anime beat) */
   impact(frames: number, x = 0.5, y = 0.5) {
+    if (CALM) return;
     if (this.style === 'ink') { this.invertT = Math.max(this.invertT, frames); return; }
+    // (q3a on the GPU: Cloudburst's rain of hits kept the exposure down for its whole second: a near-black frame) one punch,
+    // then a rest of 0.45 s before the next can land
+    if (this.lastPunch >= 0 && this.clock - this.lastPunch < 0.45) return; this.lastPunch = this.clock;
     this.punchT = Math.max(this.punchT, frames + 3); this.grade?.uniforms.uPunchC.value.set(x, y); this.zoom(0.3, 0.9, x, y); this.chroma(0.16);
   }
   render(dt: number) {
+    this.clock += dt;
     if (!this.composer) { this.renderer.render(this.scene, this.camera); return; }
     if (this.grade) {
       this.grade.uniforms.uInvert.value = this.invertT > 0 ? 1 : 0;
       this.punchT = Math.max(0, this.punchT - dt * 60); this.punchK = this.punchT > 0 ? 1 : this.punchK * Math.exp(-dt * 9);
       this.grade.uniforms.uPunch.value = this.punchK < 0.01 ? 0 : this.punchK;
-      const sz = this.renderer.getSize(new THREE.Vector2()); this.grade.uniforms.uAsp.value = sz.x / Math.max(1, sz.y);
+      const sz = this.renderer.getSize(new THREE.Vector2()); this.grade.uniforms.uAsp.value = sz.x / Math.max(1, sz.y); this.grade.uniforms.uTime.value = this.clock;
     }
     if (this.distort) {
       const u = this.distort.uniforms; const sz = this.renderer.getSize(new THREE.Vector2()); u.uAsp.value = sz.x / Math.max(1, sz.y);

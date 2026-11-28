@@ -3,6 +3,8 @@ const N2 = (s: Sfx, ty: BiquadFilterType, f0: number, f1: number, q: number, d: 
 // A hit is three layers (body thump, material crack, sweetener click) plus a sub-bass on heavies and finishers.
 import type { FormId, HitKind } from '../sim/moves.ts';
 import { Score } from './score/conductor.ts';
+import { Samples } from './samples.ts';
+import { CALM } from '../ui/look.ts';
 
 /** the music bus level (the score is mixed to about -16 LUFS on its own; this sits it under the effects) */
 const MUSIC = 0.5;
@@ -11,7 +13,9 @@ export class Sfx {
   ctx: AudioContext | null = null;
   master!: GainNode; bus!: DynamicsCompressorNode; tap!: MediaStreamAudioDestinationNode; musicG!: GainNode;
   noiseBuf!: AudioBuffer; lastSuper = -9;
-  muted = false; started = false;
+  muted = false; started = false; rec: Samples | null = null;
+  /** the surface under the player's feet, set by the level (steel deck, grating, wood, stone) */
+  surface = 'steel';
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const C = (window.AudioContext || (window as any).webkitAudioContext) as typeof AudioContext;
@@ -26,6 +30,7 @@ export class Sfx {
     this.musicG = this.ctx.createGain(); this.musicG.gain.value = MUSIC; this.musicG.connect(this.master);
     const n = this.ctx.sampleRate; this.noiseBuf = this.ctx.createBuffer(1, n, n);
     const d = this.noiseBuf.getChannelData(0); let s = 1; for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; d[i] = (s / 2147483647) * 2 - 1; }
+    this.rec = new Samples(this.ctx, this.bus);
     this.started = true;
     this.music();
   }
@@ -34,6 +39,9 @@ export class Sfx {
 
   private env(g: GainNode, t: number, a: number, peak: number, dec: number) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
   osc(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, at = 0, dest: AudioNode = this.bus, attack = 0.002) {
+    // (quality reset) no bleeps: in the calm mix a pitched tone above the body range becomes a short band of noise at
+    // that pitch (the transient stays, the beep goes); low sines stay, they are the weight of a hit or a step
+    if (CALM && dest === this.bus && (f0 > 260 || (type !== 'sine' && f0 > 140))) { this.noise('bandpass', f0, f1, 2.2, Math.min(dur, 0.12), vol * 0.45, at, attack); return; }
     const c = this.ctx!, t = this.t + at, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     this.env(g, t, attack, vol, dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + attack + dur + 0.05);
@@ -59,6 +67,8 @@ export class Sfx {
   }
   hit(kind: HitKind, mat: Mat, glance = false) {
     if (!this.ok()) return;
+    { const big0 = kind === 'finisher' || kind === 'super', hv = big0 || kind === 'heavy' || kind === 'launcher' || kind === 'spike';
+      if (this.rec?.play(`hit.${hv ? 'heavy' : 'light'}.${mat}`, hv ? 1 : 0.8) ) { if (big0) this.duck(6, 0.6); else if (hv) this.duck(2.5, 0.25); this.score?.activity(big0 ? 0.5 : hv ? 0.25 : 0.08); if (hv) this.rec.play('hit.tail', 0.6); return; } }
     const big = kind === 'finisher' || kind === 'super', heavy = big || kind === 'heavy' || kind === 'launcher' || kind === 'spike';
     if (big) this.duck(6, 0.6); else if (heavy) this.duck(2.5, 0.25);
     this.score?.activity(big ? 0.5 : heavy ? 0.25 : 0.08);
@@ -95,6 +105,9 @@ export class Sfx {
   /** (campaign 1-1) the storm bed: rain hiss on the deck and a gusting wind, looped under everything */
   rainBed() {
     if (!this.ctx) return; const c = this.ctx;
+    // recorded beds when present: rain on steel, the sea against the hull, wind in the rigging
+    if (this.rec && !this.rec.ready) { setTimeout(() => this.rainBed(), 250); return; }
+    if (this.rec?.ready && this.rec.has('bed.rain')) { this.rec.loop('bed.rain', 0.5); this.rec.loop('bed.sea', 0.4); this.rec.loop('bed.wind', 0.35); return; }
     const mk = (type: BiquadFilterType, f: number, q: number, v: number) => { const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noiseBuf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = v; s.connect(fl); fl.connect(g); g.connect(this.bus); s.start(0, Math.random()); return g; };
     mk('highpass', 2400, 0.5, 0.05); mk('bandpass', 900, 0.6, 0.035);
     const wind = mk('bandpass', 320, 1.4, 0.0), lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.13; lg.gain.value = 0.045; lfo.connect(lg); lg.connect(wind.gain); wind.gain.value = 0.05; lfo.start();
@@ -102,6 +115,7 @@ export class Sfx {
   /** (campaign 1-1) thunder after a lightning strike d metres away: a crack (near) and a long low roll, late with distance */
   thunder(d: number, k: number) {
     if (!this.ok()) return;
+    if (this.rec?.play(d < 160 ? 'thunder.near' : 'thunder.far', 0.9 * k, { at: Math.min(2.6, d / 340 * 1.4), jitter: 0.05 })) return;
     const at = Math.min(2.6, d / 340 * 1.4), near = d < 160;
     if (near) { this.noise('highpass', 2500, 900, 0.7, 0.35, 0.35 * k, at, 0.002); this.noise('lowpass', 1800, 200, 0.8, 0.5, 0.55 * k, at + 0.02); }
     this.noise('lowpass', 260, 50, 0.9, 3.8, 0.85 * k, at + 0.1, 0.25);
@@ -114,6 +128,7 @@ export class Sfx {
   guardBreak() { if (!this.ok()) return; this.shieldClang(); this.noise('lowpass', 1500, 100, 1, 0.5, 0.7, 0.03); this.osc('sawtooth', 200, 60, 0.5, 0.25, 0.03); }
   telegraph(unblockable: boolean) {
     if (!this.ok()) return;
+    if (this.rec?.play(unblockable ? 'voice.foe.roar' : 'voice.foe.snarl', 0.9, { jitter: 0.08 })) return;
     if (unblockable) { this.osc('sawtooth', 380, 300, 0.25, 0.22); this.osc('sawtooth', 570, 450, 0.25, 0.16); this.osc('sawtooth', 380, 300, 0.25, 0.22, 0.28); this.osc('sawtooth', 570, 450, 0.25, 0.16, 0.28); }
     else this.osc('sine', 2900, 3100, 0.12, 0.12);
   }
@@ -122,6 +137,7 @@ export class Sfx {
   dodge(perfect: boolean) { if (!this.ok()) return; this.noise('bandpass', 1200, 400, 1, 0.16, 0.22); if (perfect) { this.osc('sine', 880, 1320, 0.3, 0.25); this.osc('sine', 1320, 1760, 0.3, 0.15, 0.05); } }
   step(form: FormId) {
     if (!this.ok()) return;
+    if (this.rec?.play(`step.${form === 'brawn' ? 'brawn' : 'foot'}.${this.surface}`, form === 'brawn' ? 1 : 0.6, { jitter: 0.06 })) return;
     if (form === 'brawn') { this.osc('sine', 90, 40, 0.18, 0.5); this.noise('lowpass', 500, 120, 1, 0.12, 0.3); }
     else if (form === 'rush') this.noise('bandpass', 900, 1600, 2, 0.05, 0.08);
     else this.noise('bandpass', 1800, 900, 1.5, 0.03, 0.05);

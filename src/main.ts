@@ -43,6 +43,8 @@ import { parseCheat, jumpTo, ffStep, FF_KEEP, CHEAT_WORD } from './sim/cheats.ts
 import type { CheatOpts } from './sim/cheats.ts';
 import { CheatMenu, CodeWatcher, cornerTaps } from './ui/cheat_menu.ts';
 import { Hitboxes, FreeCam } from './view/debug_draw.ts';
+import { t as tr } from './ui/i18n.ts';
+import { CALM } from './ui/look.ts';
 
 const Q = new URLSearchParams(location.search);
 // (test cheats) `?cheat=<word>` (src/sim/cheats.ts) starts a test session: it is marked on screen and keeps its own save keys
@@ -56,7 +58,7 @@ const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'ultra' ? 2 : quality === 'mobile' ? 1 : 1.25));
 renderer.shadowMap.enabled = quality !== 'low'; renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = new URLSearchParams(location.search).get('ui') === 'full' ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping; // (quality reset) AgX: highlights roll off to white instead of skewing to saturated yellow and cyan renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.5;
@@ -85,6 +87,7 @@ const hud = new Hud();
 const input = new Input(canvas);
 const clock = new Clock(sim);
 const opts = { reduceShake: Q.get('shake') === '0', reduceFlash: false };
+{ const go = document.querySelector('#title .go'); if (go?.textContent) go.textContent = tr(go.textContent); } // (the title prompt in the chosen language)
 // (powers) the world furniture and effects of every power; RUSH HOUR's afterimages are aura-only copies of its model
 const pview = new PowersView(scene, sim, fx, sfx, hud, () => { if (!gltfs.has('rush')) return null; const v = new CharView(RIGS.rush, {}); skinView(v, 'rush'); return v.skin ? v : null; }, (k) => { cam.trauma = Math.min(1, cam.trauma + k * (opts.reduceShake ? 0.3 : 1)); });
 
@@ -118,7 +121,8 @@ const artReady = useArt ? Promise.all([...FORMS, 'hound', 'varnisher', 'shell', 
 const cine = new TransformCine({ renderer, post, sfx, quality, env: scene.environment, name: (f) => FORM_NAME[f as FormId] ?? f.toUpperCase(),
   make: (key, rig) => { if (!gltfs.has(key)) return null; const v = new CharView(PERSON_RIG[key] ?? RIGS[rig as FormId] ?? RIGS.human, {}); skinView(v, key); return v.skin ? v : null; } });
 let cinePending: string | null = null;
-const cineOk = (to: string) => Q.get('cine') !== '0' && (input.script === null || Q.get('cine') === '1') && gltfs.has(to) && gltfs.has('human') && cine.wants(to);
+// (quality reset) the calm look plays the transformation in the world, in the storm, without the stylised film (?cine=1 brings it back)
+const cineOk = (to: string) => Q.get('cine') !== '0' && (!CALM || Q.get('cine') === '1') && (input.script === null || Q.get('cine') === '1') && gltfs.has(to) && gltfs.has('human') && cine.wants(to);
 const anim: AnimCtx = ctx0('human');
 let lastRootSay = -9999;
 let shownForm: FormId = 'human', popT = 1, runPhase = 0, lastStepPhase = 0;
@@ -136,7 +140,7 @@ function syncEnemies() {
     // readability next to a 3.4 m form: a warm rim light and a thicker ink line on the dark Lacquer bodies, and a ground ring
     const v = new CharView(ENEMY_RIGS[e.kind], e.kind === 'shell' ? { rim: '#bff3ee', rimK: 0.35, outlineW: 0.024, xray: '#bff3ee' } : { rim: '#ffcf7a', rimK: 0.75, outlineW: 0.03, xray: '#ffcf7a' });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: 0.14, depthWrite: false, toneMapped: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.scale.setScalar(e.b.r * 1.25); ring.renderOrder = 2; v.root.add(ring); (v as any).ring = ring;
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.scale.setScalar(e.b.r * 1.25); ring.renderOrder = 2; ring.visible = !CALM; v.root.add(ring); (v as any).ring = ring;
     skinView(v, e.boss && MODELS[e.boss] ? e.boss : e.kind); if (e.kind === 'statue') lacquerView(v);
     scene.add(v.root); ev.set(e.id, { v, phase: Math.random() * 6, glint: false, fade: 1 });
   }
@@ -145,8 +149,9 @@ function syncEnemies() {
 syncEnemies();
 
 // bubbles (1-2), globs (Varnisher), set-mud traps (RUSH HOUR): drawn straight from sim state
-const bubbleMat = new THREE.MeshBasicMaterial({ color: '#9dffc8', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-const bubbleRim = new THREE.MeshBasicMaterial({ color: '#2dffb0', transparent: true, opacity: 0.8, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+// (q3a on the GPU: 1-2's bubbles were still mint glowing balls) a lit soap film: pale water, a thin-film sheen, a faint back face
+const bubbleMat = new THREE.MeshPhysicalMaterial({ color: '#d6ecff', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22, iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessRange: [180, 520], clearcoat: 1, clearcoatRoughness: 0.03, emissive: '#5f8fb8', emissiveIntensity: 0.12, depthWrite: false });
+const bubbleRim = new THREE.MeshBasicMaterial({ color: '#8fc4ff', transparent: true, opacity: 0.12, side: THREE.BackSide, depthWrite: false });
 const bubbles: THREE.Mesh[] = []; for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), bubbleMat); m.add(new THREE.Mesh(new THREE.SphereGeometry(1.08, 16, 12), bubbleRim)); m.visible = false; scene.add(m); bubbles.push(m); }
 const globMat = new THREE.MeshStandardMaterial({ color: '#2a0d10', roughness: 0.1, emissive: '#c0303a', emissiveIntensity: 0.6 });
 const globs: THREE.Mesh[] = []; for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), globMat); m.visible = false; scene.add(m); globs.push(m); }
@@ -230,9 +235,11 @@ function onEvent(e: SimEvent) {
       // (GPU look) the generic hit burst is sized for people: on PINTSIZE's hits, seen from its 0.44 m camera, the pale ring
       // and the sparks covered the lower frame. Its own hits get the same scale as its moves' effects
       const vs = e.form === 'pintsize' ? PINT_VFX(e.move) : 1;
-      fx.spark(e.x, e.y, e.z, Math.ceil((heavy ? 26 : 12) * Math.max(0.4, vs)), FORM_SPARK[e.form as FormId], (heavy ? 11 : 7) * Math.max(0.4, vs), { dir, spread: 0.9, size: (heavy ? 0.05 : 0.035) * Math.max(0.4, vs), stretch: 1.5 });
-      fx.spark(e.x, e.y, e.z, heavy ? 10 : 5, '#fff3d6', (heavy ? 14 : 9) * Math.max(0.4, vs), { dir, spread: 0.5, size: 0.025 * Math.max(0.5, vs), life: 0.18 });
-      fx.ring(e.x, e.y, e.z, 0.15 * vs, (heavy ? 1.4 : 0.7) * vs, '#d8ffe6', heavy ? 0.22 : 0.14, false, camera);
+      if (!CALM) fx.spark(e.x, e.y, e.z, Math.ceil((heavy ? 26 : 12) * Math.max(0.4, vs)), FORM_SPARK[e.form as FormId], (heavy ? 11 : 7) * Math.max(0.4, vs), { dir, spread: 0.9, size: (heavy ? 0.05 : 0.035) * Math.max(0.4, vs), stretch: 1.5 });
+      if (!CALM) fx.spark(e.x, e.y, e.z, heavy ? 10 : 5, '#fff3d6', (heavy ? 14 : 9) * Math.max(0.4, vs), { dir, spread: 0.5, size: 0.025 * Math.max(0.5, vs), life: 0.18 });
+      // (quality reset) a hit throws rain water off the body instead of a ring and coloured sparks
+      if (CALM) fx.spark(e.x, e.y, e.z, heavy ? 14 : 6, '#9aa4a8', heavy ? 4 : 2.5, { dir, spread: 1.2, size: 0.012, life: 0.35, g: 9 });
+      else fx.ring(e.x, e.y, e.z, 0.15 * vs, (heavy ? 1.4 : 0.7) * vs, '#d8ffe6', heavy ? 0.22 : 0.14, false, camera);
       if (e.form === 'brawn' && heavy) brawnHeat = 1;
       if (e.form === 'onetwo' && big) oneFan = 1;
       if (e.form === 'brawn') fx.chunk(e.x, e.y, e.z, heavy ? 9 : 4, '#3a3835', heavy ? 5 : 3, 0.14, [e.dx, e.dz]);
@@ -240,7 +247,7 @@ function onEvent(e: SimEvent) {
       if (e.enemy === 'hound' || e.enemy === 'varnisher') fx.chunk(e.x, e.y, e.z, heavy ? 4 : 2, '#1a0f10', 3, 0.07);
       addKick(kind, e.x, e.y, e.z);
       const gs = e.form === 'pintsize' ? 0.2 : 1; // (PINTSIZE's ground ring at full size swept its low lens as green bands)
-      if (big) { if (!opts.reduceFlash) { const sp = project(e.x, e.y, e.z); if (post.style === 'ink') hud.impact(kind === 'super' ? 'invert' : 'white', 2, sp.x, sp.y); post.impact(2, sp.x / innerWidth, 1 - sp.y / innerHeight); } if (post.style === 'ink') hud.speedLines(0.3); fx.ring(e.x, 0.05, e.z, 0.5 * gs, 6 * gs, '#b6ff3a', 0.45, true); fx.puff(e.x, 0.1, e.z, 14, '#e8cfa8', 0.8 * gs, 5 * gs, 0.7, 0.4); }
+      if (big && !CALM) { if (!opts.reduceFlash) { const sp = project(e.x, e.y, e.z); if (post.style === 'ink') hud.impact(kind === 'super' ? 'invert' : 'white', 2, sp.x, sp.y); post.impact(2, sp.x / innerWidth, 1 - sp.y / innerHeight); } if (post.style === 'ink') hud.speedLines(0.3); fx.ring(e.x, 0.05, e.z, 0.5 * gs, 6 * gs, HERO[shownForm], 0.45, true); fx.puff(e.x, 0.1, e.z, 14, '#e8cfa8', 0.8 * gs, 5 * gs, 0.7, 0.4); }
       else if (kind === 'launcher') { fx.puff(e.x, 0.1, e.z, 8, '#e8cfa8', 0.5 * gs, 2.5 * gs, 0.5, 1.2); }
       if (e.rtFin) hud.say('RETHREAD FINISHER', '#b6ff3a', 1.0);
       else if (kind === 'finisher') hud.say('FINISHER', '#b6ff3a', 0.9);
@@ -289,7 +296,7 @@ function onEvent(e: SimEvent) {
     case 'dizzy': hud.say('STAGGERED', '#b6ff3a', 0.5); break;
     case 'ko': sfx.ko(); fx.chunk(e.x, e.y + 0.6, e.z, 18, e.kind === 'shell' ? '#3b4046' : '#1a0f10', 5, 0.11); fx.spark(e.x, e.y + 0.6, e.z, 20, '#c9a14a', 7); break;
     case 'pko': hud.say('KNOCKED DOWN', '#ff5a4a', 1.4); break;
-    case 'pop': sfx.pop(e.big); fx.ring(e.x, e.y, e.z, 0.1, e.big ? 1.6 : 0.6, '#9dffc8', 0.18, false, camera); fx.spark(e.x, e.y, e.z, e.big ? 16 : 6, '#2dffb0', 6, { size: 0.025 }); break;
+    case 'pop': sfx.pop(e.big); fx.ring(e.x, e.y, e.z, 0.1, e.big ? 1.6 : 0.6, '#cfeaff', 0.18, false, camera); fx.spark(e.x, e.y, e.z, e.big ? 16 : 6, '#9fd4ff', 6, { size: 0.025 }); break;
     // (powers) the big area supers get a wide, high shot instead of the orbit (the orbit swung the camera into the tower)
     case 'super': cam.orbit = 0; if (WIDE_SUPER.has(e.form)) { cam.orbitDur = 0; cam.wide = 2.6; } else cam.orbitDur = 1.1; hud.say('SUPER', HERO[e.form as FormId], 1.0); break;
     case 'superhit': cam.trauma = Math.min(1, cam.trauma + 0.4); break;
@@ -487,7 +494,7 @@ function render(dt: number, alpha: number) {
     if (brawnHeat > 0.5 && Math.random() < 0.5) for (const sx of [1, -1]) { const c = v.joints.chest.localToWorld(new THREE.Vector3(sx * 0.7, 1.7, -0.2)); fx.spark(c.x, c.y, c.z, 1, '#ff8a3a', 2, { up: 2, size: 0.04, life: 0.5, g: -2 }); fx.puff(c.x, c.y, c.z, 1, '#c9b6a0', 0.35, 0.5, 0.8, 1.5); } }
   // (PINTSIZE) the orb's glow is the ammo count; the dew beads pulse while it harvests; the lance tip lights while a shot winds up
   if (shownForm === 'pintsize') { const hv = p.move?.id === 'p_P2', aim = !!p.move && (p.move.id === 'p_S' || p.move.id === 'p_SC' || p.move.id === 'p_H'); v.glow('orb', 0.1 + 0.05 * p.pw.orb + (hv ? 0.35 * Math.sin(tAcc * 18) ** 2 : 0)); v.glow('bead', hv ? 1.6 + Math.sin(tAcc * 22) : 0.5); v.glow('eye', 1.0); v.glow('tip', aim ? 2.6 : 0.3); }
-  if (shownForm === 'onetwo' && sk) { const mood = p.combo > 6 ? '#d8ffe6' : p.combo > 2 ? '#b6ff3a' : '#2dffb0'; v.glow('mood', 0.6 + Math.min(1.2, p.combo * 0.1), mood); v.glow('eye', 1.0); v.glow('fan', 0.4 + oneFan * 2); for (let i = 0; i < 5; i++) sk.pose('fan' + i, -0.25 * oneFan, 0, (i - 2) * 0.2 * oneFan); }
+  if (shownForm === 'onetwo' && sk) { const mood = p.combo > 6 ? '#ffffff' : p.combo > 2 ? '#cfeaff' : '#8fc4ff'; v.glow('mood', 0.6 + Math.min(1.2, p.combo * 0.1), mood); v.glow('eye', 1.0); v.glow('fan', 0.4 + oneFan * 2); for (let i = 0; i < 5; i++) sk.pose('fan' + i, -0.25 * oneFan, 0, (i - 2) * 0.2 * oneFan); }
   if (shownForm === 'onetwo') { const hot = p.move && p.mf >= p.move.startup - 3 && p.mf < p.move.startup + p.move.active + 4; v.glow('knuckle', p.overheat > 0 ? 1.2 : hot ? 2.2 : 0.5, p.overheat > 0 ? '#ff3a1a' : '#d8ffe6'); if (p.overheat > 0 && Math.random() < 0.3) fx.puff(cur.x, cur.y + 1.1, cur.z, 1, '#f1e9da', 0.18, 0.5, 0.6, 1.2); }
   if (shownForm === 'rush' && sk) { sk.u.uSpeed.value = p.speed; sk.u.uMelt.value = Math.max(0, 1 - p.speed * 2.5) * (hs < 0.5 ? 1 : 0.4); v.glow('eye', 0.8 + p.speed); v.glow('stripe', 0.3 + 2.4 * p.speed); const sw = Math.sin(tAcc * 7) * (0.2 + 0.3 * Math.min(1, hs / 8)); sk.pose('tail2', -0.3 * Math.min(1, hs / 8), sw, 0); sk.pose('tail3', -0.4 * Math.min(1, hs / 8), sw * 1.3, 0); }
   if (shownForm === 'rush') { v.glow('core', 0.5 + 2.5 * p.speed); for (const m of v.mats) if ((m.m as THREE.MeshStandardMaterial).roughness !== undefined) (m.m as THREE.MeshStandardMaterial).roughness = 0.85 - 0.75 * p.speed; if (p.speed > 0.6 && Math.random() < p.speed * 0.6) fx.spark(cur.x, cur.y + 0.9, cur.z, 1, '#c8d8c0', 3, { dir: [-Math.sin(b.yaw), 0.2, -Math.cos(b.yaw)], spread: 0.3, size: 0.02, g: 4 }); }
@@ -506,7 +513,7 @@ function render(dt: number, alpha: number) {
     const pts = [jv.handL.localToWorld(new THREE.Vector3(0, -0.08, 0)), jv.handR.localToWorld(new THREE.Vector3(0, -0.08, 0)), jv.footL.localToWorld(new THREE.Vector3(0, 0.05, 0.1)), jv.footR.localToWorld(new THREE.Vector3(0, 0.05, 0.1))];
     const wts = pts.map((q, i) => { const sp = smearPrev[i].distanceTo(q) / Math.max(1e-3, dt); smearPrev[i].copy(q); return Math.min(1, Math.max(0, sp - 3) / 6); });
     smear.width = STATS[shownForm].height * 0.07; smear.tail.set(MODELS[shownForm]?.aura || '#39ff88');
-    smear.update(pts, live && p.freeze <= 0 ? 1 : 0, camera, undefined, wts);
+    smear.update(pts, live && p.freeze <= 0 && !CALM ? 1 : 0, camera, undefined, wts); // (quality reset) no drawn smears
   }
   // (powers) U-TURN's tanks glow with the loaded reagent and its barrels with heat; HANGTIME's glue glands while a line is out;
   // AIRMAIL's sail edges while it flies
@@ -519,11 +526,12 @@ function render(dt: number, alpha: number) {
     const tfing = p.state === 'transform' || p.state === 'cocoon', mk = p.move?.kind;
     const ak = tfing ? 1.7 : popT < 1 ? 1.4 * (1 - popT) + 0.3 : mk === 'super' ? 1.3 : mk === 'finisher' ? 0.8 : p.spark >= p.sparkMax ? 0.35 : 0;
     // (step 5) the realistic models keep the shell aura for the transformation only; in play it is a faint edge
-    sk.setAura(sk.pbr && !tfing ? ak * 0.3 : ak, MODELS[(p.tf?.to || shownForm) as string]?.aura || '#39ff88');
+    sk.setAura(CALM ? (tfing ? ak * 0.4 : 0) : sk.pbr && !tfing ? ak * 0.3 : ak, MODELS[(p.tf?.to || shownForm) as string]?.aura || '#39ff88');
   }
   // the transformation: the old body fades into the cocoon's light, the new one bursts out with a flash
   const tfCol = HERO[(p.tf?.to || p.rt?.to || rtTo || shownForm) as FormId];
-  if (sk) v.flash(Math.max(tfx.cover() * 1.0, tfx.bodyFlash() * 0.8), tfCol); else v.flash(p.state === 'transform' || p.state === 'cocoon' ? 0.6 : 0, tfCol);
+  // (was 1.0/0.8: with the cocoon's shell the body glowed white under the bloom)
+  if (sk) v.flash(CALM ? tfx.cover() * 0.12 : Math.max(tfx.cover() * 0.55, tfx.bodyFlash() * 0.5), CALM ? '#7dffb0' : tfCol); else v.flash(p.state === 'transform' || p.state === 'cocoon' ? 0.6 : 0, tfCol);
   if (p.state === 'dodge' && Math.random() < 0.7) fx.puff(cur.x, cur.y + STATS[shownForm].height * 0.5, cur.z, 1, HERO[shownForm], 0.25 * Math.min(1, STATS[shownForm].height / 1.7), 0.2, 0.25, 0); // (sized by the body: PINTSIZE's dodge trail was a teal cloud over its 0.44 m lens, the cyan cloud seen on the GPU)
 
   // enemies
@@ -600,7 +608,8 @@ function render(dt: number, alpha: number) {
   cam.focus.lerp(target, Math.min(1, dt * 10));
   const distForm = comingForm;
   cam.wide = Math.max(0, cam.wide - dt); cam.wideK += ((cam.wide > 0 ? 1 : 0) - cam.wideK) * Math.min(1, dt * 3);
-  cam.dist += (DIST[distForm] + extra + (cam.orbitDur > 0 ? -0.8 : 0) + cam.wideK * 4.5 - cam.dist) * Math.min(1, dt * (distForm !== shownForm ? 10 : 3));
+  // (q3a on the GPU: Cloudburst was a near-black frame) the orbit pull-in of 0.8 m took PINTSIZE's 0.44 m lens through its body to the far side: the pull-in and the wide shot scale with the form's own distance
+  cam.dist += (DIST[distForm] + extra + (cam.orbitDur > 0 ? -0.8 * Math.min(1, DIST[distForm] / 4) : 0) + cam.wideK * 4.5 * Math.min(1, DIST[distForm] / 3) - cam.dist) * Math.min(1, dt * (distForm !== shownForm ? 10 : 3));
   // (step 6) the transformation is the one moment the hero stands still and the player has no control: the view (not the
   // input yaw) swings round to a three-quarter front view so the new form's face reads, then swings back behind
   const tfView = p.state === 'transform' || p.state === 'cocoon' || (p.rt !== null && p.rt.phase !== 'hand');
@@ -671,14 +680,20 @@ function render(dt: number, alpha: number) {
   // (powers) never leave the smoothed camera inside a box (a wall it is swinging past): lift it out over the top
   // (review of the 1-1 clip) only over a box it can still look across from (a top-down frame as play started: the camera
   // had been lifted onto a 5 m wall beside Juno); out of a taller one it comes forward along its line of sight instead
-  for (const x of sim.boxes) if (x.kind !== 'stone' && x.kind !== 'ramp' && cam.pos.x > x.x0 - 0.2 && cam.pos.x < x.x1 + 0.2 && cam.pos.z > x.z0 - 0.2 && cam.pos.z < x.z1 + 0.2 && cam.pos.y < x.top + 0.3 && cam.pos.y > (x.bottom ?? 0) - 0.3 && x.top < 6) {
-    if (x.top + 0.3 <= cam.look.y + 1.6) cam.pos.y = x.top + 0.3;
-    else { const k = rayBoxes1(cam.look, cam.pos, x); if (k < 1) cam.pos.lerpVectors(cam.look, cam.pos, Math.max(0.15, k - 0.06)); }
-  }
   // (review of the Brack fight) the camera hangs off the form's root, and a big form's moves throw its body far from its root: in
   // BRAWNSTONE's finisher the lens ended inside his back. The lens keeps a body's width from his chest, head and hips, and most of one from his fists (seen on the GPU: a Fault Slam swung them through the lens).
   if (!tiny && !(story?.cut)) { const R0 = Math.max(0.5, STATS[shownForm].height * (shownForm === 'brawn' ? 0.5 : 0.3));
     for (const j of ['chest', 'head', 'hips', 'handL', 'handR'] as const) { const w = pv[shownForm].joints[j].getWorldPosition(tmpV), d = cam.pos.distanceTo(w), R = j.startsWith('hand') ? R0 * 0.62 : R0; if (d < R && d > 1e-3) cam.pos.addScaledVector(tmpCur.copy(cam.pos).sub(w).divideScalar(d), (R - d) * Math.min(1, dt * 20)); } }
+  // (moved after the body push: in q3a that push shoved the lens into the lifeboat beside BRAWNSTONE, the red deck prop) the lens
+  // never ends inside a prop of any height: over a low one it lifts, otherwise it comes forward along its line of sight to the
+  // prop's face; a power's walls and ramps are left to the see-through fade
+  for (const x of sim.boxes) if (x.kind !== 'stone' && x.kind !== 'ramp' && cam.pos.x > x.x0 - 0.2 && cam.pos.x < x.x1 + 0.2 && cam.pos.z > x.z0 - 0.2 && cam.pos.z < x.z1 + 0.2 && cam.pos.y < x.top + 0.3 && cam.pos.y > (x.bottom ?? 0) - 0.3) {
+    if (x.top + 0.3 <= cam.look.y + 1.6) { cam.pos.y = x.top + 0.3; continue; }
+    const k = rayBoxes1(cam.look, cam.pos, x);
+    if (k < 1 && k > 0.02) cam.pos.lerpVectors(cam.look, cam.pos, Math.max(0.05, k - 0.06));
+    else { const cx = (x.x0 + x.x1) / 2, cz = (x.z0 + x.z1) / 2, hx = (x.x1 - x.x0) / 2 + 0.25, hz = (x.z1 - x.z0) / 2 + 0.25, dx = cam.pos.x - cx, dz = cam.pos.z - cz;
+      if (hx - Math.abs(dx) < hz - Math.abs(dz)) cam.pos.x = cx + Math.sign(dx || 1) * hx; else cam.pos.z = cz + Math.sign(dz || 1) * hz; }
+  }
   cam.look.lerp(look, Math.min(1, dt * 14));
   // kicks decay: push over ~6 f, roll over ~10 f, tilt follows the launch then eases back
   cam.kick.multiplyScalar(Math.exp(-dt * 16)); cam.roll *= Math.exp(-dt * 9); cam.tilt *= Math.exp(-dt * 3);

@@ -7,12 +7,13 @@ export const HERO_RIM = '#9dffc8';
 export const MODELS: Record<string, ModelDef> = {
   human: { file: 'human', pbr: true, channels: { spindle: 1, notch: 2, accent: 3, eye: 4 }, colors: { 1: '#39ff88', 2: '#b6ff3a', 3: '#39ff88', 4: '#9dffc8' }, outlineW: 0.009, aura: '#39ff88' },
   // (step 4) the sapient redesign: glows are greens on black (channel tags kept, so the game drives them as before)
-  brawn: { file: 'brawn', pbr: true, channels: { window: 1, door: 2, chimney: 3, seam: 4 }, colors: { 1: '#39ff88', 2: '#b6ff3a', 3: '#7dff4a', 4: '#2dffb0' }, outlineW: 0.02, aura: '#7dff4a', ps: 1.6, albedo: 0.6 },
-  onetwo: { file: 'onetwo', pbr: true, channels: { knuckle: 1, mood: 2, eye: 3, fan: 4 }, colors: { 1: '#d8ffe6', 2: '#2dffb0', 3: '#9dffc8', 4: '#2dffb0' }, outlineW: 0.011, aura: '#2dffb0', spec: 0.6 },
-  rush: { file: 'rush', pbr: true, channels: { core: 1, stripe: 2, eye: 3 }, colors: { 1: '#b6ff3a', 2: '#b6ff3a', 3: '#e4ffb0' }, outlineW: 0.011, aura: '#b6ff3a', inner: '#7dff3a' },
-  uturn: { file: 'uturn', pbr: true, channels: { tank: 1, pipe: 2, eye: 3, jet: 4 }, colors: { 1: '#3dffa0', 2: '#7dff4a', 3: '#9dffc8', 4: '#d8ffe6' }, outlineW: 0.011, aura: '#3dffa0' },
-  hangtime: { file: 'hangtime', pbr: true, channels: { spots: 1, glue: 2, eye: 3 }, colors: { 1: '#39ff88', 2: '#b6ff3a', 3: '#9dffc8' }, outlineW: 0.01, aura: '#22e07a' },
-  airmail: { file: 'airmail', pbr: true, channels: { edge: 1, spark: 2, eye: 3 }, colors: { 1: '#9dffc8', 2: '#d8ffe6', 3: '#d8ffe6' }, outlineW: 0.01, aura: '#a8ffcf' },
+  // (quality reset) the strata build (tools/art/real/brawn_strata.py): channel 1 is the thread vein at his right wrist, 4 his eyes' glint
+  brawn: { file: 'brawn', pbr: true, channels: { window: 1, thread: 1, door: 2, chimney: 3, seam: 4 }, colors: { 1: '#7dffb0', 2: '#ffcf6a', 3: '#ff8a3a', 4: '#ffb070' }, outlineW: 0.02, aura: '#ff8a3a', ps: 1.6, albedo: 0.85 },
+  onetwo: { file: 'onetwo', pbr: true, channels: { knuckle: 1, mood: 2, eye: 3, fan: 4 }, colors: { 1: '#eef4ff', 2: '#8fc4ff', 3: '#9dffc8', 4: '#8fc4ff' }, outlineW: 0.011, aura: '#8fc4ff', spec: 0.6 },
+  rush: { file: 'rush', pbr: true, channels: { core: 1, stripe: 2, eye: 3 }, colors: { 1: '#ffd84a', 2: '#ffd84a', 3: '#c8ffd8' }, outlineW: 0.011, aura: '#ffd84a', inner: '#ffb43a' },
+  uturn: { file: 'uturn', pbr: true, channels: { tank: 1, pipe: 2, eye: 3, jet: 4 }, colors: { 1: '#e8a070', 2: '#ffb878', 3: '#9dffc8', 4: '#f0ece6' }, outlineW: 0.011, aura: '#e8a070' },
+  hangtime: { file: 'hangtime', pbr: true, channels: { spots: 1, glue: 2, eye: 3 }, colors: { 1: '#ffc85a', 2: '#ffb43a', 3: '#9dffc8' }, outlineW: 0.01, aura: '#ffb43a' },
+  airmail: { file: 'airmail', pbr: true, channels: { edge: 1, spark: 2, eye: 3 }, colors: { 1: '#c8e4ff', 2: '#eef6ff', 3: '#d8ffe6' }, outlineW: 0.01, aura: '#c8e4ff' },
   pintsize: { file: 'pintsize', pbr: true, channels: { orb: 1, bead: 2, eye: 3, tip: 4 }, colors: { 1: '#7fe8d8', 2: '#b6fff0', 3: '#d8ffe6', 4: '#e8fff8' }, outlineW: 0.011, aura: '#7fe8d8' },
   hound: { file: 'hound', pbr: true, channels: { edge: 1, eye: 2 }, colors: { 1: '#d8a84a', 2: '#ffb347' }, outlineW: 0.014, spec: 0.9 },
   varnisher: { file: 'varnisher', pbr: true, channels: { edge: 1, eye: 2, tank: 3, nozzle: 4 }, colors: { 1: '#c9a14a', 2: '#ffd27a', 3: '#c0303a', 4: '#ff5a3a' }, outlineW: 0.013 },

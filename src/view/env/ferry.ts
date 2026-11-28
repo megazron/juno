@@ -2,6 +2,7 @@
 // evening. Painted steel deck with rust, bulwarks and railings at the play boundary, the superstructure with the
 // wheelhouse, funnel and lifeboats ahead; the harbour round it: moving water, the quay with cranes, the Old Ferry
 // terraces up the hill and Heron Bridge across the water; gulls and rain. Sky: Poly Haven "kloppenheim_01_puresky" (CC0).
+import { CALM } from '../../ui/look.ts';
 import * as THREE from 'three';
 import { ARENA } from '../../sim/sim.ts';
 import { storm } from './storm.ts';
@@ -27,15 +28,18 @@ export function ferry(ctx: Ctx): World {
   });
 
   // ---------------------------------------------------------------- materials
-  const deck = pbr('concrete', { tile: 4, color: '#56606a', normalScale: 1.2, roughFixed: 0.72 });
-  const white = pbr('paint_white', { tile: 2.5, color: '#cfcbc3', roughFixed: 0.6, noCol: true, normalScale: 0.5 });
+  // (quality reset, LOOK.md) wet steel: a real floor-plate scan (Poly Haven, CC0) under rain, its roughness map kept and
+  // lowered (water fills the pores) so the deck lamps lie on it as long streaks; the superstructure is old painted steel
+  // with rust coming through, not clean white boxes
+  const deck = CALM ? pbr('deck_steel', { tile: 3, color: '#8a9096', normalScale: 1.0, roughness: 0.42, metalness: 1, envMapIntensity: 1.6 }) : pbr('concrete', { tile: 4, color: '#56606a', normalScale: 1.2, roughFixed: 0.72 });
+  const white = CALM ? pbr('paint_rust', { tile: 2.2, color: '#c4c0b6', roughness: 0.7, normalScale: 0.9 }) : pbr('paint_white', { tile: 2.5, color: '#cfcbc3', roughFixed: 0.6, noCol: true, normalScale: 0.5 });
   const hull = pbr('hull_blue', { tile: 3, color: '#3c4658' });
   const rust = pbr('rust', { tile: 2 });
   const planks = pbr('planks', { tile: 1.2, color: '#b49c84', roughFixed: 0.8 });
   const concrete = pbr('concrete', { tile: 4, color: '#9c9a96', roughFixed: 0.9 });
   const roof = pbr('roof_tiles', { tile: 2.4, color: '#a58a7c', roughFixed: 0.75 });
-  const steel = plain('#4b5157', 0.45, 0.75), dark = plain('#202427', 0.6, 0.3);
-  const lane = plain('#d1b04a', 0.7, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const steel = plain('#4b5157', CALM ? 0.32 : 0.45, 0.75), dark = plain('#202427', 0.6, 0.3);
+  const lane = plain(CALM ? '#7d6a36' : '#d1b04a', CALM ? 0.4 : 0.7, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const orange = plain('#d9672a', 0.6), canopy = plain('#e8e4da', 0.8);
   const funnelM = plain('#2b2f33', 0.6, 0.2), funnelBand = plain('#d9a032', 0.55);
   const plasters = ['#e6dccb', '#cfa77d', '#b9c3c8', '#c98f73', '#ddd2a8'].map((c) => pbr('plaster', { tile: 3, color: c, roughFixed: 0.85 }));

@@ -122,3 +122,11 @@ generator.
   Juno himself should be commissioned (docs/ARTIST_BRIEF.md).
 - The kilns, chimneys, ferry ship and walls are still my procedural geometry (with CC0 textures).
 - Mocap beyond CMU (100STYLE) is recommended, not done.
+
+## Quality reset (2026-11-28, docs/LOOK.md)
+- Poly Haven textures (CC0, 2K JPG, raw downloads kept outside the repo, shipped as WebP by tools/env/ph_tex.py):
+  metal_plate (deck_steel), rusty_painted_metal (paint_rust), dark_rock_02 (strata_dark), rock_06 (strata_pale).
+- Sound: the Sonniss #GameAudioGDC bundles are the planned source of recorded sound (rain, sea, wind, thunder, footsteps
+  by surface, punches and body falls, stone impacts, glass and ice cracks for the lacquer, dog and creature layers for
+  the Gloss Hounds). The official site refuses scripted downloads, so the owner downloads the packs himself; nothing is
+  taken from third-party mirrors. Freesound needs an account to download, so none is used yet.

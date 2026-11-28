@@ -1,4 +1,5 @@
 // Effects: thread-burst sparks, debris chunks, puffs, rings, the knitting cocoon. Pooled; nothing allocates per hit.
+import { CALM } from '../ui/look.ts';
 import * as THREE from 'three';
 import { toonGradient } from './character.ts';
 
@@ -118,6 +119,7 @@ export class FX {
     }
   }
   ring(x: number, y: number, z: number, r0: number, r1: number, color: string, life = 0.3, flat = true, cam?: THREE.Camera) {
+    if (CALM) return; // (quality reset) no drawn shock rings
     const r = this.rings.find((q) => q.life <= 0) || this.rings[0];
     r.life = life; r.max = life; r.r0 = r0; r.r1 = r1; r.flat = flat;
     r.m.position.set(x, y, z); (r.m.material as THREE.MeshBasicMaterial).color.set(color);

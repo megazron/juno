@@ -3,6 +3,7 @@
 // free camera, no HUD, hitboxes. Opened by the word in src/sim/cheats.ts typed on the title or in pause, the pad
 // sequence there, five taps in the top-left corner on touch, or `?cheat=<word>` in the URL. A cheat session is marked
 // on screen and never writes the real save (Knots and the seen cinematics go to separate keys).
+import { CALM } from './look.ts';
 import { CHEAT_KEYS, CHEAT_PAD, allLevels, checkpoints, cutIndex, trialIndex, cheatQuery } from '../sim/cheats.ts';
 import type { CheatOpts } from '../sim/cheats.ts';
 
@@ -58,6 +59,7 @@ export class CheatMenu {
     this.badge = document.createElement('div');
     this.badge.style.cssText = 'position:fixed;right:1vw;top:1vh;z-index:94;font:700 11px system-ui;letter-spacing:.2em;color:#ffcf7a;background:rgba(0,0,0,.5);padding:3px 8px;pointer-events:none;display:none';
     this.badge.textContent = 'TEST SESSION: NOT SAVED'; document.body.appendChild(this.badge);
+    if (CALM) this.badge.style.cssText += ';opacity:.35;font-size:10px;letter-spacing:.2em;background:none;border:0;color:#bdb6aa'; // (quality reset) quiet
     addEventListener('keydown', (e) => { if (this.open && e.code === 'Escape') { e.stopImmediatePropagation(); this.toggle(false); } }, true);
   }
   markSession() { this.badge.style.display = 'block'; }

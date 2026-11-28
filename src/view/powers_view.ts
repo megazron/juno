@@ -3,6 +3,8 @@
 // steam / foam / tar, bubbles, glue, flasks, webs), pools and nets, updrafts and the tornado, glue lines and the
 // Spindle cord, frozen / glued / set shells on enemies, RUSH HOUR's afterimages and BRAWNSTONE's falling tower.
 // It also turns the power events into particles (fx.ts) and synthesized sound (sfx.ts). Pooled: nothing allocates per hit.
+import { CALM } from '../ui/look.ts';
+import { pbr } from './env/common.ts';
 import * as THREE from 'three';
 import type { Sim, SimEvent, Box, Enemy } from '../sim/sim.ts';
 import type { FX } from './fx.ts';
@@ -37,7 +39,7 @@ function stoneTextures() {
   });
   const glow = canvasTex(256, 256, (c) => {
     c.fillStyle = '#000'; c.fillRect(0, 0, 256, 256);
-    c.strokeStyle = '#39ff88'; c.lineWidth = 1.4; c.shadowColor = '#39ff88'; c.shadowBlur = 6;
+    c.strokeStyle = '#ff8a3a'; c.lineWidth = 1.4; c.shadowColor = '#ff8a3a'; c.shadowBlur = 6; // (BRAWNSTONE's stone glows magma in its seams: green is the thread's)
     for (const [a, b, x, y] of cracks) { c.beginPath(); c.moveTo(a, b); c.lineTo(x, y); c.stroke(); }
   });
   return { col, glow };
@@ -96,6 +98,8 @@ export class PowersView {
     scene.add(this.root);
     const st = stoneTextures();
     this.stoneMat = new THREE.MeshStandardMaterial({ map: st.col, emissiveMap: st.glow, emissive: '#ffffff', emissiveIntensity: 0.9, roughness: 0.92, metalness: 0.02 });
+    // (quality reset) BRAWNSTONE's walls are his own bedded rock (a real rock scan, Poly Haven CC0), wet in the rain, no glowing seams
+    if (CALM) this.stoneMat = pbr('strata_dark', { tile: 2.2, color: '#a39a8e', roughness: 0.8 });
     this.brickMat = new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95 });
     this.foamMat = new THREE.MeshStandardMaterial({ color: '#eef2e8', roughness: 0.55, emissive: '#cfe8d8', emissiveIntensity: 0.12 });
     this.ironMat = new THREE.MeshStandardMaterial({ color: '#2b2d2f', roughness: 0.55, metalness: 0.75 });
@@ -111,7 +115,7 @@ export class PowersView {
     this.crackTex = canvasTex(256, 64, (c) => {
       c.clearRect(0, 0, 256, 64); const g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(12,10,8,0.95)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = g; for (let x = 0; x < 256; x += 4) { const h = 10 + Math.random() * 22; c.fillRect(x, 32 - h / 2, 5, h); }
-      c.strokeStyle = 'rgba(80,255,140,1)'; c.lineWidth = 2; c.shadowColor = '#39ff88'; c.shadowBlur = 8; c.beginPath(); let y = 32; c.moveTo(0, y); for (let x = 0; x <= 256; x += 8) { y = 32 + (Math.random() - 0.5) * 14; c.lineTo(x, y); } c.stroke();
+      c.strokeStyle = 'rgba(255,150,70,1)'; c.lineWidth = 2; c.shadowColor = '#ff8a3a'; c.shadowBlur = 8; c.beginPath(); let y = 32; c.moveTo(0, y); for (let x = 0; x <= 256; x += 8) { y = 32 + (Math.random() - 0.5) * 14; c.lineTo(x, y); } c.stroke();
     });
     // a funnel of turning wind: a lathe from a narrow foot to a wide mouth, streaked by a scrolling shader
     const vs = `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`;
@@ -296,7 +300,7 @@ export class PowersView {
       case 'nowarmth': this.hud.say('NOT ENOUGH WARMTH', '#c9c9c9', 0.5); break;
       case 'noanchor': this.hud.say('NO HOOK IN REACH', '#c9c9c9', 0.5); break;
       // stone
-      case 'slam': fx.ring(e.x, 0.06, e.z, 0.4, e.big ? 5 : 3.6, '#b6ff3a', 0.45, true); fx.chunk(e.x, 0.2, e.z, e.big ? 22 : 14, '#3a3835', 6, 0.16); fx.puff(e.x, 0.15, e.z, 16, '#b9ab98', 0.9, 4, 0.8, 0.5); this.shake(0.35); break;
+      case 'slam': fx.ring(e.x, 0.06, e.z, 0.4, e.big ? 5 : 3.6, '#ff8a3a', 0.45, true); fx.chunk(e.x, 0.2, e.z, e.big ? 22 : 14, '#3a3835', 6, 0.16); fx.puff(e.x, 0.15, e.z, 16, '#b9ab98', 0.9, 4, 0.8, 0.5); this.shake(0.35); break;
       case 'quaketrail': { fx.chunk(e.x, 0.1, e.z, 3, '#34322f', 5, 0.15); fx.puff(e.x, 0.1, e.z, 2, '#a89a88', 0.6, 1.4, 0.6, 0.6); this.decal(e.x, e.z, Math.atan2(e.dx, e.dz), 1.3); break; }
       case 'wall': fx.puff(e.x, 0.2, e.z, 18, '#a89a88', 0.9, 3, 0.9, 1.0); fx.chunk(e.x, 0.5, e.z, 10, '#34322f', 5, 0.14); this.shake(0.2); break;
       case 'ramp': fx.puff(e.x, 0.3, e.z, 22, '#a89a88', 0.9, 3, 1.0, 1.2); this.shake(0.25); break;
@@ -306,21 +310,21 @@ export class PowersView {
         for (let i = 0; i < (big ? 4 : 2); i++) fx.chunk(e.x + rnd(-e.w / 2, e.w / 2), rnd(0.3, e.h), e.z + rnd(-e.d / 2, e.d / 2), big ? 9 : 5, col, big ? 7 : 2.5, big ? 0.2 : 0.14);
         fx.puff(e.x, 0.4, e.z, big ? 20 : 10, '#a89a88', 1.0, big ? 4 : 2, 1.0, 0.8); if (big) this.shake(0.3); break;
       }
-      case 'fortressblock': fx.spark(e.x, e.y, e.z, 14, '#b6ff3a', 7, { size: 0.04 }); fx.chunk(e.x, e.y, e.z, 4, '#34322f', 3, 0.1); break;
-      case 'rampart': fx.ring(e.x, 0.08, e.z, 0.6, 3.4, '#7dff4a', 0.4, true); fx.chunk(e.x, 0.3, e.z, 14, '#34322f', 6, 0.15); fx.puff(e.x, 0.2, e.z, 14, '#a89a88', 0.9, 3.5, 0.7, 0.6); this.shake(0.3); break;
+      case 'fortressblock': fx.spark(e.x, e.y, e.z, 14, '#ffb070', 7, { size: 0.04 }); fx.chunk(e.x, e.y, e.z, 4, '#34322f', 3, 0.1); break;
+      case 'rampart': fx.ring(e.x, 0.08, e.z, 0.6, 3.4, '#ff8a3a', 0.4, true); fx.chunk(e.x, 0.3, e.z, 14, '#34322f', 6, 0.15); fx.puff(e.x, 0.2, e.z, 14, '#a89a88', 0.9, 3.5, 0.7, 0.6); this.shake(0.3); break;
       case 'tower': this.towerT = 0; this.towerLand = e.land; this.towerAt.set(e.x, 0, e.z); this.tower.visible = true; this.hud.say('DEMOLITION DAY', HERO.brawn, 1.2); break;
-      case 'towerland': fx.ring(e.x, 0.08, e.z, 1, 8, '#b6ff3a', 0.6, true); fx.ring(e.x, 0.1, e.z, 0.5, 5, '#ffffff', 0.35, true); for (let i = 0; i < 6; i++) fx.chunk(e.x + rnd(-1.2, 1.2), rnd(1, 6), e.z + rnd(-1.2, 1.2), 10, '#34322f', 8, 0.24); fx.puff(e.x, 0.3, e.z, 40, '#b9ab98', 1.6, 7, 1.4, 1.2); this.shake(1.0); break;
+      case 'towerland': fx.ring(e.x, 0.08, e.z, 1, 8, '#ff8a3a', 0.6, true); fx.ring(e.x, 0.1, e.z, 0.5, 5, '#ffffff', 0.35, true); for (let i = 0; i < 6; i++) fx.chunk(e.x + rnd(-1.2, 1.2), rnd(1, 6), e.z + rnd(-1.2, 1.2), 10, '#34322f', 8, 0.24); fx.puff(e.x, 0.3, e.z, 40, '#b9ab98', 1.6, 7, 1.4, 1.2); this.shake(1.0); break;
       case 'wallstop': fx.chunk(e.x, e.y, e.z, 8, '#34322f', 4, 0.12); this.shake(0.3); break;
       case 'hurl': break;
       case 'shotend': this.shotBurst(e); break;
       // bubbles
-      case 'stick': fx.ring(e.x, e.y, e.z, 0.05, 0.4, '#9dffc8', 0.15, false, this.cam); break;
+      case 'stick': fx.ring(e.x, e.y, e.z, 0.05, 0.4, '#bfe4ff', 0.15, false, this.cam); break;
       case 'clap': fx.ring(e.x, e.y, e.z, 0.2, 2.4, '#d8ffe6', 0.25, true); fx.spark(e.x, e.y, e.z, 20, '#d8ffe6', 9, { size: 0.03 }); break;
       case 'counter': this.hud.say('COUNTER', HERO.onetwo, 0.5); break;
       case 'bubblestep': fx.ring(e.x, e.y, e.z, 0.1, 1.0, '#cfeaff', 0.25, true); fx.spark(e.x, e.y, e.z, 10, '#cfeaff', 5, { size: 0.025 }); break;
       // speed
-      case 'afterimage': this.ghost(e.x, e.y, e.z, e.yaw, pv, e.ring ? 0.35 : 0.45, e.ring ? '#7dff3a' : '#b6ff3a'); break;
-      case 'echo': this.ghost(e.x, e.y, e.z, e.yaw, pv, 0.35, '#e4ffb0', true); fx.spark(e.x, e.y + 1, e.z, 16, '#b6ff3a', 9, { size: 0.035 }); break;
+      case 'afterimage': this.ghost(e.x, e.y, e.z, e.yaw, pv, e.ring ? 0.35 : 0.45, e.ring ? '#ffb43a' : '#ffd84a'); break;
+      case 'echo': this.ghost(e.x, e.y, e.z, e.yaw, pv, 0.35, '#fff2c0', true); fx.spark(e.x, e.y + 1, e.z, 16, '#ffd84a', 9, { size: 0.035 }); break;
       case 'cyclone': for (let i = 0; i < 2; i++) { const a = Math.random() * Math.PI * 2, r = rnd(0.8, 3.2); fx.puff(e.x + Math.cos(a) * r, rnd(0.1, 2.2), e.z + Math.sin(a) * r, 1, '#b9ab98', 0.5, 2.5, 0.5, 1.5); fx.spark(e.x + Math.cos(a) * r, rnd(0.3, 2.5), e.z + Math.sin(a) * r, 2, '#e4ffb0', 9, { dir: [-Math.sin(a), 0.3, Math.cos(a)], spread: 0.15, size: 0.025, life: 0.25, g: -2, stretch: 4 }); } break;
       case 'overclock': this.hud.say('OVERCLOCK', HERO.rush, 0.9); this.shake(0.15); break; // (no drawn speed lines: a cartoon device over a realistic picture, seen in the reel)
       case 'glass': this.hud.say(e.on ? 'GLASS' : 'GOO', HERO.rush, 0.5); fx.spark(cur.x, cur.y + 1, cur.z, 26, e.on ? '#e4ffb0' : '#7dff3a', 4, { size: 0.03, life: 0.4 }); break;

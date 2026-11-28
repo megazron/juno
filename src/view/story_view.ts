@@ -3,6 +3,8 @@
 // the hint, the boss bar and the level result. It also fires the music and narrator hooks (HANDOFF.md "Story hooks"):
 //   window.__junoMusic?.cue(name, data)   and   window.dispatchEvent(new CustomEvent('juno:cue', { detail }))
 //   window.__junoNarrator?.(hook, data)   hooks: 'level_intro', 'level_outro', 'region_end'
+import { t as tr } from '../ui/i18n.ts';
+import { CALM, StuckHint } from '../ui/look.ts';
 import { fireTex } from './env/kilnworks.ts';
 import { visemes } from './visemes.ts';
 import type { Visemes } from './visemes.ts';
@@ -47,7 +49,7 @@ export class StoryView {
   pickMeshes = new Map<object, THREE.Object3D>();
   npc: CharView | null = null; npcForm: FormId | null = null; npcKey = ''; ennis: CharView | null = null;
   chimney: THREE.Group | null = null;
-  hatch: THREE.Group | null = null; cover: THREE.Mesh | null = null; shut: THREE.Group | null = null; marks: THREE.Group = new THREE.Group(); pipEl: HTMLElement | null = null; pipT = 0;
+  hatch: THREE.Group | null = null; cover: THREE.Mesh | null = null; shut: THREE.Group | null = null; marks: THREE.Group = new THREE.Group(); pipEl: HTMLElement | null = null; pipT = 0; stuck = new StuckHint(); goalT = 0; calmPip = '';
   // DOM
   barTop: HTMLElement; barBot: HTMLElement; cap: HTMLElement; capWho: HTMLElement; capText: HTMLElement; goalEl: HTMLElement; hintEl: HTMLElement;
   bossEl: HTMLElement; bossName: HTMLElement; bossFill: HTMLElement; bossPhase: HTMLElement; memory: HTMLElement; card: HTMLElement; title: HTMLElement;
@@ -66,7 +68,7 @@ export class StoryView {
     M.brick = pbr('brick_red', { tile: 1.25, roughFixed: 0.88 }); M.brickD = pbr('brick_red', { tile: 1.25, color: '#7a6560', roughFixed: 0.9 });
     M.clay = pbr('clay', { tile: 3, color: '#9c857a', roughFixed: 0.92 }); M.concrete = pbr('concrete', { tile: 3, color: '#9c9a96', roughFixed: 0.9 });
     M.dark = plain('#202427', 0.6, 0.3); M.lamp = glow('#ffd9a8', 0.45); M.green = glow('#39ff88', 2.5); M.ember = new THREE.MeshBasicMaterial({ map: fireTex(), color: new THREE.Color('#ffffff').multiplyScalar(1.5) }); // (a firebed, not a flat orange tile)
-    M.page = new THREE.MeshBasicMaterial({ color: '#f4efe2', side: THREE.DoubleSide }); M.knot = new THREE.MeshBasicMaterial({ color: new THREE.Color('#b6ff3a').multiplyScalar(2), toneMapped: true });
+    M.page = new THREE.MeshBasicMaterial({ color: '#f4efe2', side: THREE.DoubleSide }); M.knot = new THREE.MeshBasicMaterial({ color: new THREE.Color('#b6ff3a').multiplyScalar(2), toneMapped: true }); if (CALM) M.knot = new THREE.MeshStandardMaterial({ color: '#2c3a30', emissive: '#7dffb0', emissiveIntensity: 0.25, roughness: 0.4, metalness: 0.3 }) as any; // (quality reset) a knot of thread lying on the deck, not a glowing orb
     // DOM: letterbox, captions, goal, hint, boss bar, memory tint, result card, level title
     this.barTop = div('position:fixed;left:0;right:0;top:0;height:0;background:#000;z-index:30;pointer-events:none');
     this.barBot = div('position:fixed;left:0;right:0;bottom:0;height:0;background:#000;z-index:30;pointer-events:none');
@@ -82,6 +84,7 @@ export class StoryView {
     this.memory = div('position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse at center,rgba(60,255,150,0) 40%,rgba(20,80,50,.45) 100%);mix-blend-mode:screen');
     this.card = div('position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;display:none;min-width:34vw;padding:3vh 3vw;background:rgba(5,7,6,.9);border:1px solid #39ff88;color:#eef6f0;font:600 2vh/1.7 system-ui,sans-serif;clip-path:polygon(3% 0,100% 0,97% 100%,0 100%)');
     this.title = div('position:fixed;left:6vw;bottom:20vh;z-index:32;pointer-events:none;opacity:0;transition:opacity .6s;color:#eef6f0;text-shadow:0 2px 8px #000');
+    if (CALM) this.calmStyle();
     this.buildStage();
     this.makeLight();
     // the level title shows when the hold card lifts (main.ts), or after the cold open
@@ -91,7 +94,11 @@ export class StoryView {
 
   showTitle() {
     const lv = this.r.lv;
-    this.title.innerHTML = `<div style="font:700 1.6vh system-ui;letter-spacing:.3em;color:#39ff88">REGION 1 &middot; ${lv.region.toUpperCase()} &middot; ${lv.id}</div><div style="font:900 6vh system-ui;letter-spacing:.06em">${lv.name.toUpperCase()}</div><div style="font:600 1.9vh system-ui;color:#c9d8cf">${lv.goal}</div>`;
+    if (CALM) { // a quiet chapter card: place and name, no region code, no goal paragraph
+      this.title.innerHTML = `<div style="font:500 1.4vh Inter,'Segoe UI',system-ui;letter-spacing:.4em;color:rgba(232,226,214,.6)">${tr(lv.region).toUpperCase()}</div><div style="font:300 4.6vh Inter,'Segoe UI',system-ui;letter-spacing:.18em;color:#ece6da;margin-top:.6vh">${tr(lv.name).toUpperCase()}</div>`;
+      this.titleT = 3.6; this.titleLevel = true; return;
+    }
+    this.title.innerHTML = `<div style="font:700 1.6vh system-ui;letter-spacing:.3em;color:#39ff88">REGION 1 &middot; ${lv.region.toUpperCase()} &middot; ${lv.id}</div><div style="font:900 6vh system-ui;letter-spacing:.06em">${tr(lv.name).toUpperCase()}</div><div style="font:600 1.9vh system-ui;color:#c9d8cf">${tr(lv.goal)}</div>`;
     this.titleT = 3.6; this.titleLevel = true;
   }
 
@@ -175,7 +182,7 @@ export class StoryView {
     switch (e.t) {
       case 'stage': this.buildStage(); this.onStage(); break;
       case 'line': this.say(e.line as Line, e.f as number | undefined); break;
-      case 'goal': this.goalEl.textContent = (e.text as string).toUpperCase(); break;
+      case 'goal': this.goalEl.textContent = CALM ? tr(e.text as string) : tr(e.text as string).toUpperCase(); this.goalT = 6; break;
       case 'cue': {
         if (e.name === 'cut_end' && e.id === 'cold_open') this.showTitle();
         if (e.name === 'cut_start' && e.id === 'brand') this.broadcast(true); if (e.name === 'cut_end' && e.id === 'brand') this.broadcast(false);
@@ -197,7 +204,7 @@ export class StoryView {
       }
       case 'npc': if (e.on) { this.setNpc(e.form as FormId, e.person as string); if (this.r.npc) this.fx.spark(this.r.npc.x, 1.2, this.r.npc.z, 40, '#9dffc8', 3, { up: 2, size: 0.05, life: 1.2 }); } else this.setNpc(null); break;
       case 'unlockform': this.banner(`${FORM_NAME[e.form as FormId]} UNLOCKED`, `the thread of ${e.person}`); this.sfx.power('trial'); break;
-      case 'boss': { this.bossEl.style.display = 'block'; this.bossName.textContent = e.name as string; this.bossPhase.textContent = `PHASE ${(e.phase as number) + 1}: ${e.phaseName}`; if ((e.phase as number) > 0) this.banner(`PHASE ${(e.phase as number) + 1}`, e.phaseName as string); break; }
+      case 'boss': { this.bossEl.style.display = 'block'; this.bossName.textContent = e.name as string; this.bossPhase.textContent = tr(`PHASE ${(e.phase as number) + 1}: ${tr(e.phaseName as string)}`); if ((e.phase as number) > 0) this.banner(`PHASE ${(e.phase as number) + 1}`, tr(e.phaseName as string)); break; }
       case 'bossdown': this.bossEl.style.display = 'none'; break;
       case 'pickup': { const k = [...this.pickMeshes.keys()].find((q: any) => q.x === e.x && q.z === e.z); if (k) { this.pickG.remove(this.pickMeshes.get(k)!); this.pickMeshes.delete(k); } this.fx.spark(e.x as number, (e.y as number) + 0.9, e.z as number, 18, e.kind === 'page' ? '#f4efe2' : '#b6ff3a', 5, { up: 3, size: 0.04, life: 0.6 }); if (e.kind === 'page') this.banner("PIP'S PAGE", `${e.n} of ${this.r.lv.pages.length}`); break; }
       case 'freed': this.fx.chunk(e.x as number, 1, e.z as number, 22, '#3a0d10', 6, 0.1); this.fx.spark(e.x as number, 1.2, e.z as number, 26, '#e0b25a', 7); this.banner('FREED', 'the lacquer breaks'); break;
@@ -218,17 +225,31 @@ export class StoryView {
   }
   /** Pip's notebook: a hint in his crayon voice, on a paper card, after a while stuck on a puzzle */
   pip(text: string) {
+    if (CALM) { this.calmPip = tr(text).replace(/^PIP: /i, ''); this.pipT = 8; return; }
     if (!this.pipEl) this.pipEl = div('position:fixed;right:2vw;top:24vh;width:24vw;z-index:22;pointer-events:none;background:#f2ead6;color:#2a2a3a;padding:1.4vh 1.2vw;transform:rotate(-1.5deg);box-shadow:0 6px 18px rgba(0,0,0,.6);font:600 1.8vh/1.4 "Comic Sans MS","Segoe Print",cursive;transition:opacity .4s;opacity:0;border-left:6px solid #39ff88');
-    this.pipEl.innerHTML = `<div style="font:800 1.3vh system-ui;letter-spacing:.2em;color:#3a7a52;margin-bottom:.6vh">PIP'S NOTEBOOK</div>${text.replace(/^PIP: /, '')}`;
+    this.pipEl.innerHTML = `<div style="font:800 1.3vh system-ui;letter-spacing:.2em;color:#3a7a52;margin-bottom:.6vh">${tr("PIP'S NOTEBOOK")}</div>${tr(text).replace(/^PIP: /i, '')}`;
     this.pipT = 9; (this.sfx as any).pop?.();
   }
+  /** (quality reset) quiet type: no green chrome, no slanted panels; the boss bar is a hairline */
+  calmStyle() {
+    const f = 'font-family:Inter,"Segoe UI",system-ui,sans-serif';
+    this.goalEl.style.cssText = `position:fixed;left:3.2vw;bottom:8vh;z-index:20;pointer-events:none;${f};font-weight:500;font-size:1.5vh;color:rgba(232,226,214,.78);letter-spacing:.04em;text-shadow:0 1px 3px #000;transition:opacity .8s;opacity:0`;
+    this.hintEl.style.cssText = `position:fixed;left:50%;bottom:13vh;transform:translateX(-50%);z-index:20;pointer-events:none;${f};font-weight:500;font-size:1.6vh;color:rgba(236,232,222,.85);text-shadow:0 1px 4px #000;opacity:0;transition:opacity .8s`;
+    this.cap.style.font = '500 2.2vh/1.4 Inter,"Segoe UI",system-ui,sans-serif'; this.capWho.style.cssText = 'font:600 1.3vh Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:.2em;margin-bottom:.4vh;opacity:.7';
+    this.bossEl.style.top = '4vh'; this.bossEl.style.width = '34vw';
+    this.bossName.style.cssText = `${f};font-weight:500;font-size:1.4vh;letter-spacing:.3em;color:rgba(232,226,214,.8);text-align:center;text-shadow:0 1px 3px #000`;
+    const bar = this.bossFill.parentElement!; bar.style.cssText = 'height:2px;margin-top:.8vh;background:rgba(255,255,255,.15)';
+    this.bossFill.style.background = '#c9bfae'; this.bossPhase.style.display = 'none';
+    this.memory.style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,.5) 100%)'; this.memory.style.mixBlendMode = 'normal';
+  }
   banner(a: string, b: string) {
-    this.title.innerHTML = `<div style="font:900 4vh system-ui;letter-spacing:.08em;color:#d8ffe6">${a}</div><div style="font:600 1.8vh system-ui;color:#9dffc8;letter-spacing:.12em">${b.toUpperCase()}</div>`;
+    if (CALM) return;
+    this.title.innerHTML = `<div style="font:900 4vh system-ui;letter-spacing:.08em;color:#d8ffe6">${tr(a)}</div><div style="font:600 1.8vh system-ui;color:#9dffc8;letter-spacing:.12em">${tr(b).toUpperCase()}</div>`;
     this.titleT = 2.2; this.titleLevel = false;
   }
   say(l: Line, frames?: number) {
     const sp = SPEAKERS[l.who] ?? { name: l.who.toUpperCase(), color: '#fff', voice: l.who };
-    this.capWho.textContent = sp.name; this.capWho.style.color = sp.color; this.capText.textContent = l.text;
+    this.capWho.textContent = sp.name; this.capWho.style.color = sp.color; this.capText.textContent = tr(l.text);
     this.capT = Math.max(2.4, (frames ?? 150) / 60 - 0.1);
     this.speaking = SPEAKS[l.who] ?? null;
     // (voice cast) Juno heard while he is in a form: <id>.<form>.mp3 if the cast recorded it, else his own voice
@@ -459,6 +480,7 @@ export class StoryView {
     // (puzzles) the cover drops when the lever is pulled; the shutter rides its counterweight; Pip's card fades
     if (this.cover) { const on = this.sim.props.some((q) => q.kind === 'lever' && q.on); if (on) { this.cover.visible = true; this.cover.position.y = Math.max(0.08, this.cover.position.y - dt * 14); } }
     if (this.shut) { const sb = this.sim.boxes.find((x) => x.name === 'shutter'); const want = sb?.bottom ? sb.bottom : 0; this.shut.position.y += (want - this.shut.position.y) * Math.min(1, dt * (want > 0 ? 3 : 9)); }
+    if (CALM) this.pipT -= dt;
     if (this.pipEl) { this.pipT -= dt; this.pipEl.style.opacity = this.pipT > 0 && !r.cut ? '1' : '0'; }
     this.markProps(t);
     this.stepSevh(dt, t);
@@ -469,8 +491,15 @@ export class StoryView {
     // (review of the 1-1 clip) the level title never sits over a fight or a cutscene: a foe within 14 m or a cut takes it down
     if (this.titleT > 0 && this.titleLevel && (r.cut || this.sim.enemies.some((e) => e.state !== 'dead' && e.kind !== 'statue' && Math.hypot(e.b.x - player.x, e.b.z - player.z) < 14))) this.titleT = 0;
     this.titleT -= dt; this.title.style.opacity = this.titleT > 0 ? '1' : '0';
+    if (CALM) {
+      // (quality reset) the goal shows for a few seconds when it changes; a hint only when the player is stuck
+      if (!r.cut) this.goalT -= dt; this.goalEl.style.opacity = !r.cut && this.goalT > 0 ? '1' : '0';
+      let hint = r.cut ? '' : this.stuck.update(tr(r.hint), dt); if (!r.cut && this.pipT > 0 && this.calmPip) hint = this.calmPip;
+      if (hint && this.hintEl.textContent !== hint) this.hintEl.textContent = hint; this.hintEl.style.opacity = hint ? '1' : '0';
+    } else {
     this.goalEl.style.opacity = r.cut ? '0' : '1'; // cutscenes are clean frames
-    const hint = r.cut ? '' : r.hint; if (this.hintEl.textContent !== hint) this.hintEl.textContent = hint; this.hintEl.style.opacity = hint ? '1' : '0';
+    const hint = r.cut ? '' : tr(r.hint); if (this.hintEl.textContent !== hint) this.hintEl.textContent = hint; this.hintEl.style.opacity = hint ? '1' : '0';
+    }
     if (r.boss && r.boss.state !== 'dead') this.bossFill.style.width = `${Math.max(0, r.boss.hp / r.boss.hpMax) * 100}%`;
     // letterbox
     this.letter += ((r.cut ? 1 : 0) - this.letter) * Math.min(1, dt * 4);
@@ -561,9 +590,9 @@ export class StoryView {
   onResult: ((res: { knots: number }) => void) | null = null;
   showResult(res: { level: string; frames: number; knots: number; pages: number; pagesOf: number; rank: string; deaths: number; freed: number }) {
     const m = Math.floor(res.frames / 3600), s = Math.floor(res.frames / 60) % 60;
-    this.card.innerHTML = `<div style="font:800 1.5vh system-ui;letter-spacing:.3em;color:#39ff88">LEVEL ${res.level} CLEAR</div><div style="font:900 4.2vh system-ui;margin:.6vh 0 1.4vh">${this.r.lv.name.toUpperCase()}</div>
-      <div>Style rank <b style="color:#b6ff3a">${res.rank}</b></div><div>Time ${m}:${String(s).padStart(2, '0')}</div><div>Knots earned <b>${res.knots}</b></div><div>Pip's pages ${res.pages} / ${res.pagesOf}</div>${res.freed ? `<div>People freed ${res.freed}</div>` : ''}
-      <div style="margin-top:1.4vh;font-size:1.5vh;color:#9dbfa9">Next: ${nextName(res.level)}</div><div style="margin-top:.6vh;font-size:1.4vh;color:#b6ff3a;letter-spacing:.1em">T: SPEND YOUR KNOTS ON THE SPINDLE TREE</div>`;
+    this.card.innerHTML = `<div style="font:800 1.5vh system-ui;letter-spacing:.3em;color:#39ff88">${tr(`LEVEL ${res.level} CLEAR`)}</div><div style="font:900 4.2vh system-ui;margin:.6vh 0 1.4vh">${tr(this.r.lv.name).toUpperCase()}</div>
+      <div>${tr('Style rank')} <b style="color:#b6ff3a">${res.rank}</b></div><div>${tr('Time')} ${m}:${String(s).padStart(2, '0')}</div><div>${tr('Knots earned')} <b>${res.knots}</b></div><div>${tr("Pip's pages")} ${res.pages} / ${res.pagesOf}</div>${res.freed ? `<div>${tr('People freed')} ${res.freed}</div>` : ''}
+      <div style="margin-top:1.4vh;font-size:1.5vh;color:#9dbfa9">${tr('Next:')} ${nextName(res.level)}</div><div style="margin-top:.6vh;font-size:1.4vh;color:#b6ff3a;letter-spacing:.1em">${tr('T: SPEND YOUR KNOTS ON THE SPINDLE TREE')}</div>`;
     this.card.style.display = 'block';
     this.bossEl.style.display = 'none';
   }

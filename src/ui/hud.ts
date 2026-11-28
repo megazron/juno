@@ -5,6 +5,8 @@ import type { FormId } from '../sim/moves.ts';
 import type { Sim } from '../sim/sim.ts';
 import { BUFFER, STRING_WINDOW } from '../sim/sim.ts';
 import { KEY_HELP, POWER_KEYS } from '../input/input.ts';
+import { t, getLang, setLang, LANGS, type Lang } from './i18n.ts';
+import { CALM, CALM_CSS } from './look.ts';
 
 /** (step 4) each form's signature green (its aura); the old brick red, magenta and orange are gone */
 export const HERO: Record<FormId, string> = perForm((f) => FORM_DEFS[f].colour);
@@ -57,24 +59,26 @@ export class Hud {
 .hud .pstat u{text-decoration:none;padding:0 5px;margin:0 2px;border:1px solid rgba(255,255,255,0.25)}.hud .pstat u.on{border-color:#d8ffe6;background:rgba(57,255,136,0.25);color:#fff}
 .hud .phint{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);font-size:13px;color:#d8ffe6;background:rgba(6,14,10,0.7);padding:5px 12px;border:1px solid rgba(57,255,136,0.45);opacity:0;transition:opacity .2s;z-index:6;letter-spacing:0.04em}
 .hud .trial{position:fixed;right:18px;top:14px;font-size:12px;color:#b6ffd0;background:rgba(6,14,10,0.6);padding:4px 10px;border:1px solid rgba(57,255,136,0.4);letter-spacing:0.06em;z-index:6}`;
+    if (CALM) { css.textContent += CALM_CSS; this.root.classList.add('calm'); }
     document.head.appendChild(css);
     this.frame.style.display = 'none'; this.panel.style.display = 'none';
   }
   /** one callout at a time: a shorter (less important) one does not cut off a longer one still showing (boss fights flickered
    *  between four callouts a second) */
-  say(text: string, color = '#f1e9da', secs = 0.8) { if (text !== this.banner.textContent && this.bannerT > 0.3 && secs < this.bannerS) return; this.bannerS = secs; this.banner.textContent = text; this.banner.style.color = color; this.bannerT = secs; this.banner.style.opacity = '1'; this.banner.style.transform = 'translate(-50%,0) scale(1.25)'; }
-  stick(name: string, color: string) { this.sticker.textContent = name + '!'; this.sticker.style.setProperty('--c', color); this.stickerT = 1.1; this.sticker.style.opacity = '1'; this.sticker.style.transform = `translate(-50%,0) rotate(${(Math.random() * 8 - 4).toFixed(1)}deg) scale(1.3)`; }
+  say(text: string, color = '#f1e9da', secs = 0.8) { if (CALM) return; text = t(text); if (text !== this.banner.textContent && this.bannerT > 0.3 && secs < this.bannerS) return; this.bannerS = secs; this.banner.textContent = text; this.banner.style.color = color; this.bannerT = secs; this.banner.style.opacity = '1'; this.banner.style.transform = 'translate(-50%,0) scale(1.25)'; }
+  stick(name: string, color: string) { if (CALM) return; this.sticker.textContent = name + '!'; this.sticker.style.setProperty('--c', color); this.stickerT = 1.1; this.sticker.style.opacity = '1'; this.sticker.style.transform = `translate(-50%,0) rotate(${(Math.random() * 8 - 4).toFixed(1)}deg) scale(1.3)`; }
   /** the impact frame: a warm burst centred on the hit (not a full-screen white), held `frames`, then faded over 6 f.
    *  Peak strength is kept low (the Phase 0 flash was too strong); "Reduce flashing" turns it off. */
   flashPeak = 0; flashHold = 0;
   impact(kind: 'invert' | 'white', frames: number, sx = innerWidth / 2, sy = innerHeight / 2) {
+    if (CALM) return;
     this.flash.className = 'impact ' + kind;
     if (kind === 'white') this.flash.style.background = `radial-gradient(circle at ${sx}px ${sy}px, rgba(255,246,220,0.95) 0%, rgba(255,214,150,0.55) 18%, rgba(255,214,150,0) 55%)`;
     else this.flash.style.background = '';
     this.flashPeak = kind === 'white' ? 0.42 : 0.5; this.flashHold = frames / 60; this.flashT = frames / 60 + 0.1; this.flash.style.opacity = String(this.flashPeak);
   }
   hurt() { this.vigT = 0.35; }
-  speedLines(secs: number) { this.linesT = secs; }
+  speedLines(secs: number) { if (!CALM) this.linesT = secs; }
 
   update(sim: Sim, dt: number, project: (x: number, y: number, z: number) => { x: number; y: number; vis: boolean }) {
     const p = sim.p;
@@ -169,12 +173,16 @@ export class Hud {
     for (let i = 0; i < 70; i++) { const a = Math.random() * Math.PI * 2, r0 = 120 + Math.random() * 60; c.lineWidth = 1 + Math.random() * 2.5; c.beginPath(); c.moveTo(256 + Math.cos(a) * r0, 144 + Math.sin(a) * r0 * 0.6); c.lineTo(256 + Math.cos(a) * 400, 144 + Math.sin(a) * 240); c.stroke(); }
   }
   buildPanel(sim: Sim, actions: Record<string, () => void>, toggles: Record<string, { get: () => boolean; set: (v: boolean) => void }>) {
-    this.panel.innerHTML = '<h3>Training yard</h3>';
+    this.panel.innerHTML = `<h3>${t('Training yard')}</h3>`;
+    // the language of the words on screen (voices stay English); the panel is built again in the new language
+    const lg = el('label', 'tg', t('Language') + ' '); const sel = document.createElement('select');
+    for (const o of LANGS) { const op = document.createElement('option'); op.value = o.id; op.textContent = o.label; op.selected = o.id === getLang(); sel.appendChild(op); }
+    sel.onchange = () => { setLang(sel.value as Lang); this.buildPanel(sim, actions, toggles); }; sel.onkeydown = (ev) => ev.stopPropagation(); lg.appendChild(sel); this.panel.appendChild(lg);
     const row = el('div', 'row');
     for (const [k, fn] of Object.entries(actions)) { const b = el('button', '', k); b.onclick = (ev) => { ev.stopPropagation(); fn(); }; row.appendChild(b); }
     this.panel.appendChild(row);
-    for (const [k, t] of Object.entries(toggles)) {
-      const l = el('label', 'tg'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = t.get(); i.onchange = () => t.set(i.checked); l.append(i, document.createTextNode(' ' + k)); this.panel.appendChild(l);
+    for (const [k, tg] of Object.entries(toggles)) {
+      const l = el('label', 'tg'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = tg.get(); i.onchange = () => tg.set(i.checked); l.append(i, document.createTextNode(' ' + t(k))); this.panel.appendChild(l);
     }
     const pw = el('label', 'tg', 'Parry window '); const r = document.createElement('input'); r.type = 'range'; r.min = '6'; r.max = '14'; r.value = String(sim.settings.parryWindow);
     const v = el('span', '', ` ${sim.settings.parryWindow} f`); r.oninput = () => { sim.settings.parryWindow = +r.value; v.textContent = ` ${r.value} f`; }; pw.append(r, v); this.panel.appendChild(pw);

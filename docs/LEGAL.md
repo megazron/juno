@@ -61,6 +61,10 @@
 | Poly Haven model Street Lamp 01 (glTF, 1k textures) | polyhaven.com/a/street_lamp_01 | Josh Dean | CC0 1.0 | (art swap, 2026-11-26) Kilnworks apron corners, ferry quay. Packed by tools/assets/pack.sh into public/env/kit/street_lamp_01.glb (meshopt, KTX2), placed by src/view/env/kit.ts. |
 | Poly Haven model Dutch Ship Medium (glTF, 1k textures) | polyhaven.com/a/dutch_ship_medium | James Ray Cock, Rico Cilliers, Nicolo Zubbini | CC0 1.0 | (art swap, 2026-11-26) Ferry: the three-master at the quay. Packed by tools/assets/pack.sh into public/env/kit/dutch_ship_medium.glb (meshopt, KTX2), placed by src/view/env/kit.ts. |
 | Poly Haven model Ocean Buoy (glTF, 1k textures) | polyhaven.com/a/ocean_buoy | Mateusz Sadek | CC0 1.0 | (art swap, 2026-11-26) Ferry: channel buoys. Packed by tools/assets/pack.sh into public/env/kit/ocean_buoy.glb (meshopt, KTX2), placed by src/view/env/kit.ts. |
+| Poly Haven texture Metal Plate (2K JPG: diffuse, normal GL, ARM) | polyhaven.com/a/metal_plate | Rob Tuytel | CC0 1.0 | (quality reset, 2026-11-28) the ferry's wet steel deck: shipped as public/env/tex/deck_steel/ (WebP 1024 + 512) by tools/env/ph_tex.py |
+| Poly Haven texture Rusty Painted Metal (2K JPG) | polyhaven.com/a/rusty_painted_metal | Amal Kumar | CC0 1.0 | (quality reset) the ferry's superstructure and deckhouses: public/env/tex/paint_rust/ |
+| Poly Haven texture Dark Rock 02 (2K JPG) | polyhaven.com/a/dark_rock_02 | Amal Kumar | CC0 1.0 | (quality reset) BRAWNSTONE's raised walls and boulders (stratified rock): public/env/tex/strata_dark/ |
+| Poly Haven texture Rock 06 (2K JPG) | polyhaven.com/a/rock_06 | Rob Tuytel | CC0 1.0 | (quality reset) pale striated rock, reference and spare set: public/env/tex/strata_pale/ |
 
 (Art swap, 2026-11-26: I found the game looked machine-made. The rows marked "art swap" are artist-made Poly Haven models that replace some of my generated buildings and props; docs/ASSET_SOURCES.md has the survey and the shortlist. Step 6, 2026-11-26: the level environments use the CC0 ambientCG textures and Poly Haven skies listed above. Apart from the art-swap models, every building, kiln, chimney, ship, crane, bridge, lighthouse, prop, sign, window, water, smoke, gull and rain effect is built by my own three.js code in src/view/env/, and the sign texts are original.)
 
@@ -86,3 +90,13 @@ Everything else is still mine: the garments, armour, stone blocks, chitin, horns
 
 Before release: run a trademark and app-store search on the final title and form names, and fill in the asset register above.
 
+
+## Recorded sound (quality reset, 2026-11-28)
+
+The game's sound effects are still synthesized by src/audio/sfx.ts. From the quality reset on, src/audio/samples.ts plays
+recorded clips listed in public/audio/sfx/manifest.json in place of the synthesized ones; the manifest is empty for now.
+Planned sources: the Sonniss #GameAudioGDC bundles (royalty-free licence: use and modify in commercial and personal
+projects without attribution; the sounds may not be sold as they come; no AI training) downloaded from the official
+site only, and Freesound CC0. No third-party mirror of the Sonniss bundles is used: I read only the public file lists of
+such mirrors to choose packs, downloaded no audio from them, and deleted the lists. Each clip will be logged here (pack,
+file, what it became in the game) before it ships.
