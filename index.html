@@ -14,6 +14,14 @@
   #title .disc { max-width: 720px; font-size: 13px; line-height: 1.5; opacity: 0.85; margin-top: 26px; }
   #title .phase { font-size: 14px; opacity: 0.8; }
   @keyframes pulse { 50% { transform: scale(1.06); } }
+  /* MegaZroN's cold open (src/narrator/gate.ts): first the title is only a gate, then it lies over the film's last frame */
+  #title.mz-gate { background: #030806 !important; }
+  #title.mz-gate h1, #title.mz-gate h2, #title.mz-gate .phase, #title.mz-gate .disc { visibility: hidden; }
+  #title.mz-over { background: transparent !important; z-index: 95; justify-content: flex-end; padding-bottom: 8vh; }
+  #title.mz-over h1, #title.mz-over h2 { display: none; }
+  #title.mz-over .phase, #title.mz-over .disc { animation: mzUp 1.2s ease-out both; }
+  #title.mz-over .go { animation: mzUp 1.2s ease-out both, pulse 1.4s 1.2s infinite; }
+  @keyframes mzUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
   .topleft { position: absolute; left: 18px; top: 14px; width: 260px; }
   .lbl { font-size: 10px; letter-spacing: 0.14em; opacity: 0.8; margin-top: 6px; font-weight: 700; }

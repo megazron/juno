@@ -7,6 +7,8 @@ cap/
 cap/
 *.mp4
 *.webm
+# MegaZroN's film ships with the game
+!public/narrator/*.mp4
 __pycache__/
 
 # private working notes: kept on my machine only, never in this repo

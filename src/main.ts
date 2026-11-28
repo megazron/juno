@@ -1,4 +1,5 @@
 // JUNO: Destroyer of the Universe. Phase 0 grey-box combat prototype: the training yard.
+import { narratorGate } from './narrator/gate';
 import * as THREE from 'three';
 import { FORM_DEFS } from './sim/formdefs.ts';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -332,7 +333,8 @@ let paused = false;
 // start the word waits a moment before it starts the game
 const watcher = new CodeWatcher(() => { clearTimeout(titleWait); cheatMenu?.toggle(true); });
 let titleWait = 0;
-const startGame = () => { if (story) storyHold(); else begin(); };
+const narratorFirst = narratorGate(document.getElementById('title')!, Q); // MegaZroN's cold open before the title on a first visit
+const startGame = () => { if (narratorFirst()) return; if (story) storyHold(); else begin(); };
 input.onKey = (code) => {
   if (cheatMenu?.open) return;
   if (!started || paused) { if (watcher.push(code)) return; }
