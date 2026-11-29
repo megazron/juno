@@ -88,3 +88,12 @@ No AI-generated assets. Every asset is logged in docs/LEGAL.md before it ships.
 This is a browser game on WebGL2. It will not match an offline-rendered film or a console engine with hours of artist
 time per asset: no ray-traced reflections, limited real volumetrics, a few shadowed lights, small texture budgets. The
 aim inside that ceiling is a picture that is grounded and consistent, where nothing looks like a toy.
+
+## 10. Look test: the painterly look (`?look=paint`)
+A switchable test, not the default: this bible's realistic rules (sections 2-4) still rule the game until a look is chosen.
+The painterly look renders the same models, levels and motion as a painting: light in 2-3 bands with soft edges, the
+shade pushed green, painted (softened, stepped, brush-broken) textures, a thin bright rim (red on Juno's forms, green on
+the Lacquer's side), a thin dark line on character silhouettes only, green haze and depth of field, characters animated on
+twos (12 poses a second, `twos=0` to turn it off) with smears on fast limbs. Ink is kept for impact frames: two tones,
+screentone, splatter and radial lines for three frames on a finisher or a super, the move's name brush-lettered across the
+frame, shards held in the air, a low tilted camera. Code: src/view/paint.ts, the PAINT branches in post.ts, skin.ts and main.ts.

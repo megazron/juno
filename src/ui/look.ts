@@ -3,6 +3,12 @@
 // only when the player is stuck. ?ui=full brings the old arcade HUD back (debugging, training).
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 export const CALM = Q.get('ui') !== 'full';
+/** (look test) `?look=paint`: the painterly look, a test beside the reset look (which stays the default until a look
+ *  chooses). Lit like a painting: banded light with soft edges, a painted albedo, a thin bright rim, green haze and depth of
+ *  field, characters animated on twos (`twos=0` turns that off), and an ink treatment kept for impact frames and finishers.
+ *  The calm screen (CALM) stays on with it. */
+export const PAINT = Q.get('look') === 'paint';
+export const TWOS = PAINT && Q.get('twos') !== '0';
 
 export const CALM_CSS = `
 .hud.calm .combo,.hud.calm .sticker,.hud.calm .banner,.hud.calm .prompts,.hud.calm .wheel,.hud.calm .powers,.hud.calm .phint,

@@ -4,7 +4,9 @@
 // Shader: toon ramp + rim light + a stylised highlight, procedural surface patterns, and glow channels: each vertex
 // belongs to a channel (UV0.x) the game drives from state (BRAWNSTONE windows = Spark, RUSH HOUR core = speed ...).
 import * as THREE from 'three';
-import { CALM } from '../ui/look.ts';
+import { CALM, PAINT } from '../ui/look.ts';
+/** (painterly look) the hero's bodies: a red rim from the threat's side; foes get a green one from Juno's side */
+const HERO_FILES = new Set(['human', 'brawn', 'onetwo', 'rush', 'uturn', 'hangtime', 'airmail', 'pintsize']);
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -327,6 +329,10 @@ export class SkinModel {
     if (fm) { (u.uFaceM.value as THREE.Vector4).set(fm[0], fm[1], fm[2], fm[3]); (u.uFaceR.value as THREE.Vector4).set(fm[4], fm[5], (faceSeed = (faceSeed * 1.618 + 0.37) % 7.0), 1); this.hasFace = fm[5]; this.jawGain = JAW_GAIN[String(gltf.userData.file ?? '')] ?? 1; u.uLidRest.value = LID_REST[String(gltf.userData.file ?? '')] ?? 0;
       const ey = EYES[String(gltf.userData.file ?? '')]; if (ey) { (u.uIris.value as THREE.Color).set(ey[0]); (u.uWhite.value as THREE.Color).set(ey[1]); (u.uEye.value as THREE.Vector4).w = ey[2]; }
       const ec = o.channels.eye; if (ec >= 1 && ec <= 4 && !GEO_EYES.has(String(gltf.userData.file ?? ''))) (u.uEyeM.value as THREE.Vector4).setComponent(ec - 1, 1); }
+    // (painterly look) rim colour by side, a lacquer-red cast on foes, glowing slit eyes on the forms and on foes
+    { const file = String(gltf.userData.file ?? ''), hero = !!o.mark || HERO_FILES.has(file), foe = !!o.xray;
+      u.uFoe = { value: PAINT && foe ? 1 : 0 }; u.uSlit = { value: PAINT && file !== 'human' && (hero || foe) ? 1 : 0 };
+      if (PAINT) { (u.uRimCol.value as THREE.Color).set(foe ? '#8dff3a' : hero ? '#ff2d6a' : '#a9c4cf'); if (foe) (u.uIris.value as THREE.Color).set('#ff3a2a'); } }
     const vis = common(u); this.u.uVis = vis.uVis;
     const tex = gltf.userData.tex as PbrTex | undefined;
     this.pbr = !!tex;
@@ -358,7 +364,7 @@ export class SkinModel {
     // (step 3) tapered like a brush stroke: thin on the side facing the key light, heavy on the shadow side
     const og = outlineGeometry(geo);
     const om = new THREE.MeshBasicMaterial({ color: o.outline, side: THREE.BackSide });
-    const ow = { value: o.outlineW };
+    const ow = { value: PAINT && tex ? o.outlineW * 0.5 : o.outlineW };
     om.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, vis, { uOW: ow });
       sh.vertexShader = VERT_HEAD + 'uniform float uOW;\nattribute vec3 sNormal;\n' + sh.vertexShader
@@ -371,7 +377,9 @@ export class SkinModel {
     this.outline = new THREE.SkinnedMesh(og, om); this.outline.bind(skel, sm.bindMatrix); this.outline.frustumCulled = false;
     this.mesh.parent!.add(this.outline);
     // (step 5) realistic models have no ink line
-    if (tex) this.outline.visible = false;
+    // (painterly look) they get a thin dark line on the silhouette back
+    if (tex) this.outline.visible = PAINT;
+    if (tex && PAINT) om.color.set('#040605');
     // (step 3 style) an energy aura: a wider additive hull, bright at the silhouette and flickering upward like heat;
     // hidden (no draw) unless aura() turns it on: transformations, supers, full Spark
     const am = new THREE.ShaderMaterial({
@@ -590,6 +598,7 @@ function pbrMat(t: PbrTex, u: Record<string, THREE.IUniform>) {
 uniform sampler2D uGlowMap; uniform vec3 uGlowCol[${NCH}]; uniform float uGlowK[${NCH}];
 uniform vec3 uRimCol; uniform float uRimK; uniform float uFlash; uniform vec3 uFlashCol; uniform float uSil; uniform float uFace; uniform vec4 uCalmK;
 uniform vec4 uFaceM; uniform vec4 uFaceR; uniform vec4 uEye; uniform vec3 uIris; uniform vec3 uWhite; uniform float uTime; uniform vec4 uEyeM;
+uniform float uFoe; uniform float uSlit;
 varying float vCh; varying float vGs; varying float vPat; varying float vPv; varying vec3 vObjP; varying vec3 vObjN;
 ` + VERT_HEAD.slice(VERT_HEAD.indexOf('// (eyes)')) + sh.fragmentShader
       // (eyes) the eyeballs were one glowing disc each: blank, so every face read dead whatever the lids did. The ball is
@@ -619,8 +628,33 @@ varying float vCh; varying float vGs; varying float vPat; varying float vPv; var
       eyeK = 1.0; eyeIris = (1.0 - smoothstep(iri - 0.05, iri, ea)) * smoothstep(pup, pup + 0.04, ea);
       eyeSpot = smoothstep(0.9935, 0.9975, dot(en, normalize(eg + vec3(0.2, 0.3, 0.0)))) + 0.4 * smoothstep(0.9975, 0.9992, dot(en, normalize(eg + vec3(-0.17, -0.2, 0.0))));
       if (EYE_DBG) eyeDbg.z = 1.0;
+      if (${PAINT ? 'true' : 'false'}) {
+        // (painterly look) eyes as hard shapes: a glowing slit with its outer corner raised (forms, foes), or for people a
+        // flat iris disc with a hard edge, one sharp highlight and an ink line under the upper lid
+        vec2 dd = en.xy - eg.xy; float side = sign(vObjP.x - uFaceM.x);
+        if (uSlit > 0.5) {
+          float hh = 0.22 * (1.0 - pow(clamp(abs(dd.x) / 0.7, 0.0, 1.0), 2.0)); float yy = dd.y - 0.3 * side * dd.x;
+          float slit = step(abs(yy), hh);
+          ec = mix(vec3(0.008, 0.01, 0.009), uIris * 0.5, slit); eyeIris = slit * 2.2; eyeSpot = 0.0;
+        } else {
+          ec = mix(uIris * 0.45, uWhite * 0.78, step(0.52, ea)); ec = mix(vec3(0.01), ec, step(0.19 * uEye.z, ea));
+          ec = mix(ec, vec3(0.006), step(0.4, en.y));
+          eyeIris = 0.0; eyeSpot = step(0.9965, dot(en, normalize(eg + vec3(0.2, 0.3, 0.0))));
+        }
+      }
       diffuseColor.rgb = ec; diffuseColor.a = 1.0; // (an eyeball that was never baked has alpha 0: the cut-out test threw it away and left a hole into the head)
     }
+  }
+  if (${PAINT ? 'true' : 'false'}) {
+    // (painterly look) brows as hard angled planes of ink over the brow, rising outward from the nose; foes take a lacquer-red cast
+    if (uFaceR.w > 0.5 && uFaceR.y < 1.5 && vPv > 0.5 && eyeK < 0.5 && uSlit < 0.5) {
+      vec3 bq = vObjP - uFaceM.xyz; float R = uFaceR.x, bx = abs(bq.x) - uFaceM.w;
+      float t = clamp((bx + 1.4 * R) / (3.3 * R), 0.0, 1.0);
+      float yc = R * (1.7 + 0.6 * t), th = R * (0.5 - 0.32 * t);
+      float onB = step(abs(bq.y - yc), th) * step(-1.4 * R, bx) * step(bx, 1.9 * R) * step(-0.6 * R, bq.z);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.016, 0.013, 0.012), onB);
+    }
+    if (uFoe > 0.5 && eyeK < 0.5) { float fl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(diffuseColor.rgb, fl * vec3(2.1, 0.32, 0.38), 0.6); }
   }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   roughnessFactor = mix(roughnessFactor, 0.24, eyeK);`)
@@ -663,7 +697,9 @@ varying float vCh; varying float vGs; varying float vPat; varying float vPv; var
     float away = 0.45 + 0.55 * clamp(-dot(nv, normalize(vec3(-0.45, 0.75, 0.5))) + 0.35, 0.0, 1.0);
     // (step 5b) the rim stays nearly white: a green rim tinted whole bodies (green belongs to glows, eyes and the device)
     vec3 rimC = mix(vec3(dot(uRimCol, vec3(0.299, 0.587, 0.114))), uRimCol, 0.3);
-    outgoingLight += rimC * pow(f, 3.2) * uRimK * away * ${CALM ? '0.12' : '1.1'}; // (quality reset) a faint sky edge, not a drawn line
+    outgoingLight += rimC * pow(f, 3.2) * uRimK * away * ${PAINT ? '0.0' : CALM ? '0.12' : '1.1'}; // (quality reset) a faint sky edge, not a drawn line
+    // (painterly look) a thin bright rim line, strongest on the side away from the key, in the side's colour (no grey mix)
+    if (${PAINT ? 'true' : 'false'}) outgoingLight += uRimCol * smoothstep(0.72, 0.8, f) * (0.3 + 0.7 * away) * 1.4;
     // (step 5b) a soft fill from the camera side so dark materials keep their mid-tones; stronger on the head (vPv = 1
     // there, set at export), so a face reads in play without a light rig per shot
     float facing = max(dot(nv, vv), 0.0);

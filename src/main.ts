@@ -44,7 +44,9 @@ import type { CheatOpts } from './sim/cheats.ts';
 import { CheatMenu, CodeWatcher, cornerTaps } from './ui/cheat_menu.ts';
 import { Hitboxes, FreeCam } from './view/debug_draw.ts';
 import { t as tr } from './ui/i18n.ts';
-import { CALM } from './ui/look.ts';
+import { CALM, PAINT, TWOS } from './ui/look.ts';
+import { HAZE } from './view/paint.ts';
+import { BrushTitle } from './ui/brush_title.ts';
 
 const Q = new URLSearchParams(location.search);
 // (test cheats) `?cheat=<word>` (src/sim/cheats.ts) starts a test session: it is marked on screen and keeps its own save keys
@@ -236,6 +238,9 @@ function addKick(kind: HitKind, hx: number, hy: number, hz: number) {
 
 // ------------------------------------------------------------------ events: sound, effects, camera
 let rtTo: string | null = null, brawnHeat = 0, oneFan = 0;
+// (painterly look) finishers: the brush title, debris held in the air (fxHang s), a low tilted camera (paintLow, decays) on heavy blows
+const brush = PAINT ? new BrushTitle() : null;
+let fxHang = 0, paintLow = 0, paintSide = 1, lastTwo = -1;
 const FORM_SPARK: Record<FormId, string> = perForm((f) => FORM_DEFS[f].colour);
 /** (review of the trial clip) an 8 cm form's sparks and streaks are sized for it: at a person's size, 60 cm from a lens on the
  *  cobbles, one Dew Lance was three white bars across the whole frame. Its big moves (the super, the flood, the finisher) are half size. */
@@ -245,7 +250,7 @@ function onEvent(e: SimEvent) {
   const p = sim.p;
   if (e.t === 'power' && MOVES[e.move] && MOVES[e.move].hits.length === 0) vfx.play(e.move, p.b.x, p.b.y + STATS[p.form].height * 0.5, p.b.z, [Math.sin(p.b.yaw), Math.cos(p.b.yaw)], p.form === 'pintsize' ? PINT_VFX(e.move) : 1);
   switch (e.t) {
-    case 'swing': sfx.whoosh(e.kind, e.form); break;
+    case 'swing': sfx.whoosh(e.kind, e.form); if (PAINT && ((MOVES[e.move]?.lunge ?? 0) >= 0.8 || e.kind === 'finisher' || e.kind === 'super')) post.speed(0.25); break;
     case 'hit': {
       const kind = e.kind as HitKind;
       if (!e.glance) vfx.play(e.move, e.x, e.y, e.z, [e.dx ?? 0, e.dz ?? 1], e.form === 'pintsize' ? PINT_VFX(e.move) : 1);
@@ -270,13 +275,27 @@ function onEvent(e: SimEvent) {
       const gs = e.form === 'pintsize' ? 0.2 : 1; // (PINTSIZE's ground ring at full size swept its low lens as green bands)
       if (big && !CALM) { if (!opts.reduceFlash) { const sp = project(e.x, e.y, e.z); if (post.style === 'ink') hud.impact(kind === 'super' ? 'invert' : 'white', 2, sp.x, sp.y); post.impact(2, sp.x / innerWidth, 1 - sp.y / innerHeight); } if (post.style === 'ink') hud.speedLines(0.3); fx.ring(e.x, 0.05, e.z, 0.5 * gs, 6 * gs, HERO[shownForm], 0.45, true); fx.puff(e.x, 0.1, e.z, 14, '#e8cfa8', 0.8 * gs, 5 * gs, 0.7, 0.4); }
       else if (kind === 'launcher') { fx.puff(e.x, 0.1, e.z, 8, '#e8cfa8', 0.5 * gs, 2.5 * gs, 0.5, 1.2); }
+      if (PAINT && heavy) {
+        // (painterly look) heavy blows drop the lens low and tilt it; finishers and supers also get the ink impact frames,
+        // the move's name slashed across the frame, and shards that hang in the air for a moment
+        paintLow = big ? 1 : Math.max(paintLow, 0.55); paintSide = Math.random() < 0.5 ? -1 : 1;
+        if (big) {
+          const sp = project(e.x, e.y, e.z);
+          if (!opts.reduceFlash) post.ink(3, sp.x / innerWidth, 1 - sp.y / innerHeight);
+          post.speed(0.35); fxHang = 0.4;
+          const nm = MOVES[e.move]?.name; if (nm) brush?.show(nm.toUpperCase(), '#b6ff3a');
+          const foeLacq = e.enemy === 'hound' || e.enemy === 'varnisher';
+          fx.chunk(e.x, e.y, e.z, 16, foeLacq ? '#5a0a10' : '#3a3835', 7, 0.11, [e.dx, e.dz]);
+          fx.spark(e.x, e.y, e.z, 10, '#d8ffe6', 7, { dir, spread: 1.0, size: 0.02, life: 0.5 });
+        }
+      }
       if (e.rtFin) hud.say('RETHREAD FINISHER', '#b6ff3a', 1.0);
       else if (kind === 'finisher') hud.say('FINISHER', '#b6ff3a', 0.9);
       break;
     }
     case 'crack': sfx.crack(); fx.chunk(e.x, e.y, e.z, 16, '#1a0f10', 5, 0.1); fx.spark(e.x, e.y, e.z, 14, '#c9a14a', 8); hud.say('COAT CRACKED', '#ffd27a', 0.7); break;
     case 'block': sfx.shieldClang(); fx.spark(e.x, e.y, e.z, 12, '#8a9096', 8, { size: 0.03 }); cam.trauma += 0.05; break;
-    case 'guardbreak': sfx.guardBreak(); fx.chunk(e.x, e.y, e.z, 14, '#3b4046', 6, 0.14); fx.ring(e.x, e.y, e.z, 0.2, 2.2, '#9fc9c2', 0.3, false, camera); hud.say('GUARD BREAK', '#9fc9c2', 0.9); cam.trauma += 0.2; break;
+    case 'guardbreak': if (PAINT && !opts.reduceFlash) { const sp = project(e.x, e.y, e.z); post.ink(2, sp.x / innerWidth, 1 - sp.y / innerHeight); } sfx.guardBreak(); fx.chunk(e.x, e.y, e.z, 14, '#3b4046', 6, 0.14); fx.ring(e.x, e.y, e.z, 0.2, 2.2, '#9fc9c2', 0.3, false, camera); hud.say('GUARD BREAK', '#9fc9c2', 0.9); cam.trauma += 0.2; break;
     case 'bounce': case 'wallbounce': case 'wallsplat': sfx.land('brawn', 12); fx.puff(e.x, Math.max(0.1, e.y), e.z, 10, '#e8cfa8', 0.6, 3, 0.5, 0.6); cam.trauma += 0.08; if (e.t === 'wallbounce') hud.say('WALL BOUNCE', '#f1e9da', 0.5); break;
     case 'land': fx.puff(e.x, 0.1, e.z, 8, '#e8cfa8', 0.55, 2.5, 0.5, 0.3); sfx.land('brawn', 8); break;
     case 'parry': sfx.parry(e.perfect); fx.ring(e.x, e.y, e.z, 0.2, e.perfect ? 2.4 : 1.2, e.perfect ? '#d8ffe6' : '#b6ff3a', 0.3, false, camera); fx.spark(e.x, e.y, e.z, e.perfect ? 30 : 14, '#b6ff3a', 10); hud.say(e.perfect ? 'PERFECT PARRY' : 'PARRY', '#b6ff3a', e.perfect ? 1.0 : 0.6); cam.trauma += 0.12; break;
@@ -285,7 +304,7 @@ function onEvent(e: SimEvent) {
     case 'bankspend': hud.say('BANKED SNAP', '#2dffb0', 0.5); break;
     case 'set': sfx.parry(false); hud.say('SET!', '#b6ff3a', 0.6); fx.spark(e.x, e.y, e.z, 16, '#b6ff3a', 8); break;
     case 'perfectdodge': sfx.dodge(true); hud.say('PERFECT DODGE', '#9dffc8', 0.8); break;
-    case 'dodge': sfx.dodge(false); fx.puff(p.b.x, 0.1, p.b.z, 4, '#e8cfa8', 0.3, 1.5, 0.3, 0.2); break;
+    case 'dodge': if (PAINT) post.speed(0.18); sfx.dodge(false); fx.puff(p.b.x, 0.1, p.b.z, 4, '#e8cfa8', 0.3, 1.5, 0.3, 0.2); break;
     case 'slide': sfx.dodge(false); break;
     case 'jump': case 'walljump': sfx.jump(); fx.puff(p.b.x, p.b.y + 0.05, p.b.z, 4, '#e8cfa8', 0.3, 1.2, 0.3, 0.2); break;
     case 'pland': sfx.land(e.form, e.v); if (e.v < -6) fx.puff(p.b.x, p.b.y + 0.05, p.b.z, e.form === 'brawn' ? 12 : 5, '#e8cfa8', e.form === 'brawn' ? 0.8 : 0.35, 2.5, 0.4, 0.2); if (e.form === 'brawn' && e.v < -6) cam.trauma += 0.15; break;
@@ -534,7 +553,7 @@ function render(dt: number, alpha: number) {
     const pts = [jv.handL.localToWorld(new THREE.Vector3(0, -0.08, 0)), jv.handR.localToWorld(new THREE.Vector3(0, -0.08, 0)), jv.footL.localToWorld(new THREE.Vector3(0, 0.05, 0.1)), jv.footR.localToWorld(new THREE.Vector3(0, 0.05, 0.1))];
     const wts = pts.map((q, i) => { const sp = smearPrev[i].distanceTo(q) / Math.max(1e-3, dt); smearPrev[i].copy(q); return Math.min(1, Math.max(0, sp - 3) / 6); });
     smear.width = STATS[shownForm].height * 0.07; smear.tail.set(MODELS[shownForm]?.aura || '#39ff88');
-    smear.update(pts, live && p.freeze <= 0 && !CALM ? 1 : 0, camera, undefined, wts); // (quality reset) no drawn smears
+    smear.update(pts, live && p.freeze <= 0 && (!CALM || PAINT) ? 1 : 0, camera, undefined, wts); // (quality reset) no drawn smears
   }
   // (powers) U-TURN's tanks glow with the loaded reagent and its barrels with heat; HANGTIME's glue glands while a line is out;
   // AIRMAIL's sail edges while it flies
@@ -647,7 +666,8 @@ function render(dt: number, alpha: number) {
   const fx_ = Math.sin(vyaw), fz_ = Math.cos(vyaw), rx_ = -fz_, rz_ = fx_;
   // (review of the 1-2 and 1-3 clips) BRAWNSTONE was seen from above his own head for whole levels: at 6.6 m back the base pitch
   // alone puts the lens 1.5 m over the focus. A giant is shot from below his shoulders: the base pitch drops by 0.11 rad for him
-  const pitch = cam.pitch + cam.tilt * 0.5 + (shownForm === 'brawn' ? -0.11 : 0) + cam.wideK * 0.32;
+  paintLow = Math.max(0, paintLow - dt * 1.6);
+  const pitch = cam.pitch + cam.tilt * 0.5 + (shownForm === 'brawn' ? -0.11 : 0) + cam.wideK * 0.32 - (PAINT ? 0.2 * paintLow * paintLow : 0);
   const shoulder = SHOULDER[shownForm];
   const look = cam.focus.clone().add(new THREE.Vector3(rx_ * shoulder * 0.5, 0, rz_ * shoulder * 0.5));
   const want3 = new THREE.Vector3(look.x - fx_ * cam.dist * Math.cos(pitch) + rx_ * shoulder * 0.5, look.y + cam.dist * Math.sin(pitch), look.z - fz_ * cam.dist * Math.cos(pitch) + rz_ * shoulder * 0.5);
@@ -730,11 +750,11 @@ function render(dt: number, alpha: number) {
   cam.look.lerp(look, Math.min(1, dt * 14));
   // kicks decay: push over ~6 f, roll over ~10 f, tilt follows the launch then eases back
   cam.kick.multiplyScalar(Math.exp(-dt * 16)); cam.roll *= Math.exp(-dt * 9); cam.tilt *= Math.exp(-dt * 3);
-  cam.trauma = Math.max(0, cam.trauma - dt * 1.8);
-  const sh = cam.trauma * cam.trauma * (opts.reduceShake ? 0.25 : 1) * 0.35;
+  cam.trauma = Math.max(0, cam.trauma - dt * (PAINT ? 2.6 : 1.8)); // (painterly look) shorter, sharper shakes
+  const sh = cam.trauma * cam.trauma * (opts.reduceShake ? 0.25 : 1) * (PAINT ? 0.28 : 0.35);
   camera.position.copy(cam.pos).add(cam.kick).add(new THREE.Vector3((Math.random() * 2 - 1) * sh, (Math.random() * 2 - 1) * sh, (Math.random() * 2 - 1) * sh));
   camera.lookAt(cam.look.x, cam.look.y + cam.tilt * 2, cam.look.z);
-  camera.rotateZ(cam.roll);
+  camera.rotateZ(cam.roll + (PAINT && !opts.reduceShake ? paintSide * 0.11 * paintLow * paintLow : 0));
   let fovOff = 0;
   if (cam.fovT >= 0) { cam.fovT += dt * 60; const k = cam.fovK; fovOff = cam.fovT < k.inF ? k.deg * (cam.fovT / k.inF) : k.deg * Math.max(0, 1 - (cam.fovT - k.inF) / k.outF); if (cam.fovT > k.inF + k.outF) cam.fovT = -1; }
   camera.fov = 55 + fovOff; camera.updateProjectionMatrix();
@@ -747,7 +767,8 @@ function render(dt: number, alpha: number) {
   canvas.style.filter = sim.slowmo > 0 ? 'saturate(0.55) contrast(1.08)' : sim.eSlow > 0 ? 'saturate(0.6) contrast(1.12) hue-rotate(-14deg) brightness(0.95)' : '';
   world.update(dt, cur); // (step 6) the level's key light follows the player; water, smoke, gulls and fire animate
   tfx.update(dt, new THREE.Vector3(cur.x, cur.y, cur.z));
-  fx.update(dt * (sim.slowmo > 0 ? Math.max(0.35, sim.slowScale) : 1), new THREE.Vector3(cur.x, cur.y, cur.z));
+  fxHang = Math.max(0, fxHang - dt);
+  fx.update(dt * (fxHang > 0 ? 0.03 : sim.slowmo > 0 ? Math.max(0.35, sim.slowScale) : 1), new THREE.Vector3(cur.x, cur.y, cur.z));
   vfx.update(dt);
   hud.update(sim, dt, project);
   // (test cheats) hitboxes, the free camera, no HUD
@@ -756,6 +777,13 @@ function render(dt: number, alpha: number) {
   if (cheat.hud === false) hudVis(false);
   // (step 5) count every pass of the frame (the post chain renders several), not just the last one
   renderer.info.autoReset = false; renderer.info.reset();
+  if (PAINT) {
+    // (painterly look) green haze in the scene's own fog too, focus on the hero, characters on twos (12 poses a second)
+    if (scene.fog) (scene.fog as THREE.Fog).color.copy(HAZE);
+    if (scene.background instanceof THREE.Color) scene.background.copy(HAZE).multiplyScalar(0.8);
+    post.focus(camera.position.distanceTo(tmpV.set(cur.x, cur.y + STATS[shownForm].height * 0.6, cur.z)));
+    if (TWOS) { const k = Math.floor(tAcc * 12), key = k !== lastTwo; lastTwo = k; for (const cv of CharView.all) cv.hold(key); }
+  }
   post.render(dt);
 }
 // (campaign) the story view: stage dressing, cutscenes, captions, voices, music and narrator hooks

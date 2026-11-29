@@ -83,6 +83,7 @@ export class CharView {
   skin: SkinModel | null = null;
   opts: { rim?: string; rimK?: number; outlineW?: number; mark?: boolean; xray?: string };
   constructor(rig: Rig, o: { rim?: string; rimK?: number; outlineW?: number; mark?: boolean; xray?: string } = {}) {
+    CharView.all.push(this);
     this.rig = rig; this.opts = o;
     this.root.add(this.shakeG); this.shakeG.add(this.lift);
     if (rig.scale) this.shakeG.scale.setScalar(rig.scale); // (PINTSIZE) posed big, drawn small
@@ -129,4 +130,19 @@ export class CharView {
   }
   glow(tag: string, k: number, color?: string) { if (this.skin) { this.skin.glow(tag, k, color); return; } for (const r of this.tags.get(tag) || []) { r.m.emissiveIntensity = k; r.ei = k; if (color) { r.m.emissive.set(color); r.e.set(color); } } }
   setVisible(v: boolean) { this.root.visible = v; }
+  /** (painterly look) every character view, for animation on twos */
+  static all: CharView[] = [];
+  private held: { q: THREE.Quaternion[]; hp: THREE.Vector3; lr: THREE.Quaternion; lp: THREE.Vector3 } | null = null;
+  /** (painterly look, on twos) on a key beat keep this frame's pose; between beats put the kept pose back, so the body moves
+   *  at 12 poses a second while its root, the camera and everything else move every frame */
+  hold(key: boolean) {
+    let o: THREE.Object3D | null = this.root; while (o) { if (!o.visible) { this.held = null; return; } o = o.parent; }
+    if (key || !this.held) {
+      const h = this.held ?? (this.held = { q: JOINTS.map(() => new THREE.Quaternion()), hp: new THREE.Vector3(), lr: new THREE.Quaternion(), lp: new THREE.Vector3() });
+      JOINTS.forEach((j, i) => h.q[i].copy(this.joints[j].quaternion)); h.hp.copy(this.joints.hips.position); h.lr.copy(this.lift.quaternion); h.lp.copy(this.lift.position);
+      return;
+    }
+    const h = this.held;
+    JOINTS.forEach((j, i) => this.joints[j].quaternion.copy(h.q[i])); this.joints.hips.position.copy(h.hp); this.lift.quaternion.copy(h.lr); this.lift.position.copy(h.lp);
+  }
 }
