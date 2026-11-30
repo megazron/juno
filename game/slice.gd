@@ -47,6 +47,20 @@ var cam_focus_s := Vector3.INF      # smoothed fight framing
 var cam_dist_s := 6.0
 var cam_free_s := 1.0
 var cam_up_s := 0.0
+var cam_p := Vector3.INF            # the lens (after the follow)
+var cam_pv := Vector3.ZERO
+var cam_l := Vector3.INF            # the aim point (after the follow)
+var cam_lv := Vector3.ZERO
+var last_aim := Vector3.ZERO
+var cam_lock_id := -1               # the fight camera's locked foe
+var cam_lock_hold := 0.0
+var cam_tgt_s := Vector3.INF        # the locked foe's position, smoothed
+var cam_lockw := 0.0                # 0 nothing to frame .. 1 framing the player and the locked foe
+var cam_side := 1.0                 # which side of the fight line the lens stands on
+var cam_side_s := 1.0
+var cam_side_hold := 0.0
+var cam_lift := 0.0                 # extra crane height (radians of pitch) when the wanted spot is walled in
+var cam_extra := 0.0                # extra swing off the fight line when the wanted spot is walled in
 var cam_prev_shot := ""
 var alpha_rig: Rig
 var prewarm_f := 0
@@ -55,6 +69,11 @@ var end_card_t := -1.0
 var web_report := false              # the browser build tells the page when it is up and when the run is over
 var frames_drawn := 0
 var finished := false
+var boot_t := {}                       # how long each part of the start took (ms since the engine started)
+var no_glow := false                  # --no-glow: environment glow off (renderer diagnosis)
+var key_noshadow := false             # --key-noshadow: the key light casts no shadow (renderer diagnosis)
+var no_sky := false                   # --no-sky: a plain background (renderer diagnosis)
+var post_debug := 0                   # --post-debug=N: the post pass's debug view (1 = the scene before the post pass)
 
 var env: Environment
 var key: DirectionalLight3D
@@ -80,15 +99,19 @@ var players: Dictionary = {}
 var noise := FastNoiseLite.new()
 
 var cam_yaw := PI * 0.5
-var fight_side := 1.0               # which side of the fight line the camera swings to (the side with more room)
 var cam_pitch := 0.24
 var cam_manual := Vector2.ZERO
 var cam_manual_t := 0.0
 var shake := 0.0
 var flash := 0.0
 var ink_left := 0
+var pending_title: Array = []
+var ink_drawn := false                # this frame is an ink impact frame (the name waits for the first plain frame)
 var ink_uv := Vector2(0.5, 0.5)
 var pose_tick := -1
+var cut_tick := -1
+var omni_n := 0
+var plant_cache: Dictionary = {}       # cold-open hound: pose name -> solved leg angles and lift
 var pl_dist := 0.0
 var last_pl_pos := Vector3.ZERO
 var fall_t := -1.0
@@ -113,6 +136,12 @@ func _ready() -> void:
 		elif s.begins_with("--jump="): jump = s.substr(7)
 		elif s.begins_with("--stills="):
 			stills_dir = s.substr(9); fixed_step = true
+		elif s.begins_with("--post-debug="): post_debug = int(s.substr(13))
+		elif s == "--no-post": post_debug = -1
+		elif s == "--no-sky": no_sky = true
+		elif s == "--key-noshadow": key_noshadow = true
+		elif s == "--no-glow": no_glow = true
+		elif s.begins_with("--shade-debug="): RenderingServer.global_shader_parameter_set("shade_debug", int(s.substr(14)))
 		elif s.begins_with("--at="):
 			for x in s.substr(5).split(","):
 				still_frames.append(x)
@@ -127,12 +156,14 @@ func _ready() -> void:
 			perf = true
 	if OS.has_feature("movie") or Engine.get_write_movie_path() != "":
 		fixed_step = true
+	boot_mark("engine")
 	Controls.setup()
 	noise.seed = 7
 	noise.frequency = 0.9
 	RenderingServer.global_shader_parameter_set("key_dir", KEY_DIR.normalized())
 	RenderingServer.global_shader_parameter_set("ink_amount", 0.0)
 	data = JunoData.load_all()
+	boot_mark("data")
 	if jump != "":
 		sim = Pilot.jump_to(jump, data)
 		if sim == null:
@@ -149,7 +180,9 @@ func _ready() -> void:
 	still_frames = sf
 	if jump != "":
 		print("[jump] %s reached at sim frame %d" % [jump, sim.frame])
+	boot_mark("sim")
 	_build()
+	boot_mark("build")
 	if nodepth:
 		_depth_fallback()
 	print("[slice] adapter: %s | %s | renderer %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(),
@@ -167,21 +200,29 @@ func _build() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.07, 0.15, 0.14)
+	var al := env.ambient_light_color.srgb_to_linear()
+	RenderingServer.global_shader_parameter_set("amb_col", Vector3(al.r, al.g, al.b))
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.05
 	env.tonemap_white = 6.0
-	env.glow_enabled = true
+	env.glow_enabled = not no_glow
 	env.glow_intensity = 0.7
 	env.glow_hdr_threshold = 1.15
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.set_glow_level(0, 0.0); env.set_glow_level(1, 0.6); env.set_glow_level(2, 0.8); env.set_glow_level(3, 0.6); env.set_glow_level(4, 0.3)
+	if no_sky:
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.2, 0.0, 0.2)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	key = DirectionalLight3D.new()
 	key.light_color = Color(0.8, 0.92, 0.9)
 	key.light_energy = key_energy
-	key.shadow_enabled = true
+	# the browser renderer (Compatibility) shades nearly every surface as if in the key light's shadow (its shadow
+	# lookup came back near zero everywhere, the light bands went dark and only the facet edges showed): there the
+	# key light casts no shadow, so the bands come back
+	key.shadow_enabled = not key_noshadow and RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	key.directional_shadow_max_distance = 40.0
 	key.shadow_blur = 1.5
@@ -194,6 +235,7 @@ func _build() -> void:
 	_omni(Vector3(24.0, 3.0, 3.5), Color(0.2, 1.0, 0.75), 1.1, 12.0)
 	world = SliceWorld.new()
 	add_child(world)
+	boot_mark("set")
 	juno = Characters.juno(HERO_RIM)
 	brawn = Characters.brawnstone(HERO_RIM)
 	cut_hound = Characters.hound(FOE_RIM)
@@ -208,6 +250,7 @@ func _build() -> void:
 	alpha_rig = Characters.alpha(FOE_RIM)
 	alpha_rig.visible = false
 	add_child(alpha_rig)
+	boot_mark("rigs")
 	_build_assembly()
 	for pr in [[brawn, B_IDLE], [juno, J_IDLE], [alpha_rig, A_IDLE]]:
 		(pr[0] as Rig).apply_pose(pr[1])
@@ -232,6 +275,13 @@ func _build() -> void:
 	post_mat = ShaderMaterial.new()
 	post_mat.shader = load("res://look/shaders/post.gdshader")
 	post_mat.render_priority = 100
+	post_mat.set_shader_parameter("debug_view", maxi(post_debug, 0))
+	q.visible = post_debug >= 0
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		post_mat.set_shader_parameter("compat_lum", 0.25 if env.glow_enabled else 1.0)
+		post_mat.set_shader_parameter("compat_exposure", env.tonemap_exposure)
+		# the surfaces haze themselves there (look/shaders/paint_common.gdshaderinc), so the post pass does not
+		post_mat.set_shader_parameter("depth_ok", false)
 	q.material_override = post_mat
 	q.custom_aabb = AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -281,7 +331,7 @@ func _build() -> void:
 	cl2.layer = 11
 	add_child(cl2)
 	hud = Hud.new()
-	if check and get_viewport().get_visible_rect().size.x < 640.0:
+	if check and (DisplayServer.get_name() == "headless" or get_viewport().get_visible_rect().size.x < 640.0):
 		hud.virtual_size = Vector2(1920, 1080)
 	hud.sim = sim
 	hud.ctl = ctl
@@ -296,6 +346,11 @@ func _omni(p: Vector3, c: Color, e: float, r: float) -> void:
 	o.omni_range = r
 	o.omni_attenuation = 1.2
 	add_child(o)
+	# the same lamp for the browser build's own shading (look/shaders/paint_common.gdshaderinc)
+	var lc := c.srgb_to_linear()
+	RenderingServer.global_shader_parameter_set("omni_p%d" % omni_n, Vector4(p.x, p.y, p.z, r))
+	RenderingServer.global_shader_parameter_set("omni_c%d" % omni_n, Vector3(lc.r, lc.g, lc.b) * e)
+	omni_n += 1
 
 func _depth_fallback() -> void:
 	post_mat.set_shader_parameter("depth_ok", false)
@@ -380,8 +435,10 @@ func _process(delta: float) -> void:
 		perf_info.append([sim.frame, sim.beat_name(), sim.cut])
 	_prewarm()
 	frames_drawn += 1
+	if frames_drawn == 3:
+		boot_mark("frame3")
 	if frames_drawn == 3 and OS.has_feature("web"):
-		JavaScriptBridge.eval("window.__juno = window.__juno || {}; window.__juno.ready = true; window.__juno.t_ready = performance.now();", true)
+		JavaScriptBridge.eval("window.__juno = window.__juno || {}; window.__juno.ready = true; window.__juno.t_ready = performance.now(); window.__juno.boot = '%s';" % JSON.stringify(boot_t).replace("'", ""), true)
 	ctl.poll_presses()
 	if hud.menu_kind == "" and Input.is_action_just_pressed("pause") and sim.cut != "":
 		ctl.pressed["skip"] = true
@@ -419,6 +476,7 @@ func _process(delta: float) -> void:
 			set(v, x + dt_vis)
 	_thread()
 	_light(dt_vis)
+	_title_flush()
 	title.step(dt_vis)
 	hud.update(dt_vis)
 	if check:
@@ -453,6 +511,12 @@ func _finish() -> void:
 					if n_h <= 40:
 						print("[hitch] %.1fms render_frame=%d sim_frame=%d beat=%s cut=%s" % [dtf * 1000.0, i, perf_info[i][0], perf_info[i][1], perf_info[i][2]])
 			print("[perf] hitches over 25 ms: %d" % n_h)
+			var hl: Array = []
+			for i in range(60, perf_dt.size()):
+				if float(perf_dt[i]) > 0.025 and hl.size() < 60:
+					hl.append("%.0f@%d/%s/%s" % [float(perf_dt[i]) * 1000.0, perf_info[i][0], perf_info[i][1], perf_info[i][2]])
+			if OS.has_feature("web"):
+				JavaScriptBridge.eval("window.__juno.hitches = '%s';" % " ".join(hl), true)
 			if OS.has_feature("web"):
 				JavaScriptBridge.eval("window.__juno.perf = '%s';" % ("frames=%d median=%.2fms 1%%low=%.2fms worst=%.2fms hitches=%d" % [a.size(), med * 1000.0, p99 * 1000.0, (a[a.size() - 1] as float) * 1000.0, n_h]), true)
 	if check:
@@ -549,17 +613,33 @@ func _on_event(e: Dictionary) -> void:
 			end_t = 0.0
 		"sweep": _sfx("whoosh", -5.0)
 
-func _title(src: String, scale_k: float) -> void:
-	var names := {"K": "SET IN STONE", "b_S": "FAULT SLAM", "b_P2": "MASONRY HURL", "b_P3": "FORTRESS", "b_P4": "GATE CHARGE",
+const TITLE_NAMES := {"K": "SET IN STONE", "b_S": "FAULT SLAM", "b_P2": "MASONRY HURL", "b_P3": "FORTRESS", "b_P4": "GATE CHARGE",
 		"b_H": "HAYMAKER", "b_H2": "FRESH-BRICK HAYMAKER", "b_L3": "OVERHEAD CLAP", "b_LLH": "GROUND SCOOP", "b_P2_burst": "MASONRY HURL"}
-	var text: String = names.get(src, "")
+
+func _title_spec(src: String, scale_k: float) -> Array:
+	var text: String = TITLE_NAMES.get(src, "")
 	if text == "":
 		var r := sim.move_row(src)
 		text = r.move_name.to_upper() if r else ""
+	var at := Vector2(0.52, 0.42) if scale_k >= 0.8 else Vector2(0.74, 0.3)
+	return [text, at]
+
+func _title(src: String, scale_k: float) -> void:
+	var sp := _title_spec(src, scale_k)
+	var text: String = sp[0]
+	var at: Vector2 = sp[1]
 	if text == "":
 		return
-	var at := Vector2(0.52, 0.42) if scale_k >= 0.8 else Vector2(0.74, 0.3)
-	title.show_title(text, Color("#a8ff3e"), at, scale_k)
+	# the ink impact frames come first and alone: the name is painted on after them (it used to wipe in during them,
+	# so the boldest frames showed half a name)
+	pending_title = [text, at, scale_k]
+	_title_flush()
+
+func _title_flush() -> void:
+	if pending_title.is_empty() or ink_left > 0 or ink_drawn:
+		return
+	title.show_title(pending_title[0], Color("#a8ff3e"), pending_title[1], pending_title[2])
+	pending_title = []
 
 func _ink(world_p: Vector3, frames: int) -> void:
 	ink_left = frames
@@ -603,6 +683,8 @@ func _light(dt: float) -> void:
 		fl = maxf(fl, 0.8 * (exp(-storm * 9.0) + 0.6 * exp(-absf(storm - 0.16) * 30.0)))
 	flash = fl
 	key.light_energy = key_energy * (1.0 + fl * 1.6)
+	var kl := key.light_color.srgb_to_linear()
+	RenderingServer.global_shader_parameter_set("key_col", Vector3(kl.r, kl.g, kl.b) * key.light_energy)
 	sky_mat.set_shader_parameter("flash", fl)
 	post_mat.set_shader_parameter("flash", fl * 0.35)
 	var fade := 0.0
@@ -613,6 +695,7 @@ func _light(dt: float) -> void:
 	post_mat.set_shader_parameter("fade", fade)
 	# the ink impact frame: whole rendered frames, held through the hit-stop's first frames
 	var ink_on := ink_left > 0
+	ink_drawn = ink_on
 	RenderingServer.global_shader_parameter_set("ink_amount", 1.0 if ink_on else 0.0)
 	post_mat.set_shader_parameter("ink_mode", 1 if ink_left <= 2 else 0)
 	post_mat.set_shader_parameter("ink_seed", float(ink_left) * 1.7)
@@ -988,9 +1071,12 @@ static func _gait(dist: float, amp: float, gallop: bool) -> Dictionary:
 
 ## the cold open's hound: falls out of the storm (5.4 s), lands where the fight starts (5.9 s), crouches low and
 ## turns its head to Juno. Low and coiled, never standing tall: it is about to spring.
+const HOUND_LEGS := [["fs_l", "fe_l", "fp_l"], ["fs_r", "fe_r", "fp_r"], ["bs_l", "be_l", "bp_l"], ["bs_r", "be_r", "bp_r"]]
 const CO_FALL := 5.4
 const CO_LAND := 5.9
 func _cut_hound() -> void:
+	if prewarm_f <= 4:
+		return          # (drawn once in front of the lens during the black start: its first draw used to be a hitch)
 	cut_hound.visible = false
 	if sim.cut != "cold_open":
 		return
@@ -1003,13 +1089,47 @@ func _cut_hound() -> void:
 	cut_hound.position = land + Vector3(-3.0, 14.0, -2.0) * (1.0 - u * u)
 	cut_hound.rotation = Vector3(0, -PI * 0.5 + 0.5 * clampf((ct - 7.6) / 0.8, 0.0, 1.0), 0)
 	var tick := int(floor(t * 12.0))
-	if tick != pose_tick:
+	# its own tick: the shared pose tick was often already taken this tick by the player's pose, so the landed
+	# hound kept its mid-air leap pose (legs stretched out) for seconds
+	if tick != cut_tick:
+		cut_tick = tick
 		var low := Rig.add_pose(H_CROUCH, {"fs_l": Vector3(-14, 0, 12), "fs_r": Vector3(-14, 0, -12), "fe_l": Vector3(26, 0, 0), "fe_r": Vector3(26, 0, 0), "fp_l": Vector3(-12, 0, 0), "fp_r": Vector3(-12, 0, 0),
 			"bs_l": Vector3(-14, 0, 8), "bs_r": Vector3(-14, 0, -8), "be_l": Vector3(26, 0, 0), "be_r": Vector3(26, 0, 0), "bp_l": Vector3(-12, 0, 0), "bp_r": Vector3(-12, 0, 0), "jaw": Vector3(sin(ct * 9.0) * 10.0, 0, 0), "head": Vector3(-8.0 * clampf(ct - 7.8, 0.0, 1.0), 0, 0)})
-		var impact := Rig.add_pose(low, {"body@": Vector3(0, -0.16, 0), "fe_l": Vector3(20, 0, 0), "fe_r": Vector3(20, 0, 0), "neck": Vector3(16, 0, 0)})
-		cut_hound.apply_pose(H_LEAP if u < 1.0 else (impact if ct < CO_LAND + 0.25 else low))
-		if u >= 1.0:
-			cut_hound.lift = cut_hound.lowest()
+		# landed: the body is set low (a stalking crouch, chest down) and every paw is planted by folding its leg; the
+		# old lift from the lowest paw left the hind paws floating and the legs long
+		low["body@"] = Vector3(0, -0.42, 0)
+		low["body"] = Vector3(4, 0, 0)
+		var impact := Rig.add_pose(low, {"body@": Vector3(0, -0.05, 0), "neck": Vector3(16, 0, 0)})
+		var which := "leap" if u < 1.0 else ("impact" if ct < CO_LAND + 0.25 else "low")
+		cut_hound.apply_pose(H_LEAP if which == "leap" else (impact if which == "impact" else low))
+		if u >= 1.0 and plant_cache.has(which):
+			# the legs of a pose are solved once (the search is slow in the browser build); later ticks reuse them
+			var pc: Array = plant_cache[which]
+			for k in HOUND_LEGS.size():
+				(cut_hound.joints[HOUND_LEGS[k][0]] as Node3D).rotation.x = pc[k][0]
+				(cut_hound.joints[HOUND_LEGS[k][1]] as Node3D).rotation.x = pc[k][1]
+			cut_hound.lift = float(pc[HOUND_LEGS.size()])
+		elif u >= 1.0:
+			cut_hound.lift = 0.0
+			# a leg that cannot reach even straightened: the whole body comes down by that much and every leg is set again
+			var short := cut_hound.plant_feet(0.0, HOUND_LEGS)
+			if short > 0.005:
+				cut_hound.lift = short
+				cut_hound.position.y -= short
+				cut_hound.plant_feet(0.0, HOUND_LEGS)
+				cut_hound.position.y += short          # (the lift is applied below, every frame)
+			var sol: Array = []
+			for lg in HOUND_LEGS:
+				sol.append([(cut_hound.joints[lg[0]] as Node3D).rotation.x, (cut_hound.joints[lg[1]] as Node3D).rotation.x])
+			sol.append(cut_hound.lift)
+			plant_cache[which] = sol
+			if check:
+				var lows: Array = []
+				cut_hound.position.y -= cut_hound.lift
+				for lg in HOUND_LEGS:
+					lows.append("%.3f" % cut_hound.joint_low(lg[2]))
+				cut_hound.position.y += cut_hound.lift
+				print("[houndplant] ct=%.2f tick=%d short=%.3f paws=%s" % [ct, tick, short, str(lows)])
 	if u >= 1.0:
 		cut_hound.position.y -= cut_hound.lift
 
@@ -1064,76 +1184,52 @@ func _camera(dt: float) -> void:
 	var fov := 50.0
 	var roll := 0.0
 	var focus_d := 6.0
+	var omega_p := 14.0
+	var omega_l := 16.0
 	if sim.cut != "":
 		var r := _cut_camera()
 		pos = r[0]; look = r[1]; fov = r[2]; roll = r[3]
 		shot = sim.cut + ":" + str(r[4])
+		if check and sim.cut_f % 15 == 0 and sim.cut in ["alpha_down", "alpha_intro"]:
+			print("[cutcam] %s f=%d want=%s look=%s alpha=%s player=%s" % [shot, sim.cut_f, str(pos.snapped(Vector3.ONE * 0.1)), str(look.snapped(Vector3.ONE * 0.1)),
+				str(_foe_pos("alpha").snapped(Vector3.ONE * 0.1)), str((sim.pl["pos"] as Vector3).snapped(Vector3.ONE * 0.1))])
 		pos = _cam_clear(look, pos, dt, shot != cam_prev_shot)
+		pos = _cam_unbody(pos)
 		focus_d = pos.distance_to(look)
 	else:
-		var form: String = sim.pl["form"]
-		var ppos: Vector3 = sim.pl["pos"]
-		var h := 1.35 if form == "human" else 2.5
-		var dist := 4.4 if form == "human" else 7.2
-		var turn := ctl.cam_turn(dt) if not auto else Vector2.ZERO
-		if turn.length() > 0.0001:
-			cam_manual += Vector2(-turn.x, turn.y)
-			cam_manual_t = 2.0
-		cam_manual_t -= dt
-		# frame the fight: look past the player at the nearest foe; otherwise along the way forward
-		var target_yaw := PI * 0.5
-		var best := 14.0
-		var foe_p := ppos
-		for f in sim.live_foes():
-			if f["state"] == "wait":
-				continue
-			var d: Vector3 = (f["pos"] as Vector3) - ppos
-			if d.length() < best:
-				best = d.length()
-				target_yaw = atan2(d.x, d.z)
-				foe_p = f["pos"]
-		var fighting := best < 14.0
-		if not fighting:
-			target_yaw = _objective_yaw(ppos)
-		else:
-			# three-quarter on the fight: swing off the line so the foe is never hidden behind the player
-			target_yaw += 0.6 * fight_side
-			dist += minf(best, 8.0) * 0.35
-		if cam_manual_t <= 0.0:
-			cam_manual = cam_manual.lerp(Vector2.ZERO, 1.0 - exp(-dt * 1.2))
-		if fighting:
-			var right0 := Vector3(-cos(target_yaw), 0, sin(target_yaw))
-			fight_side = move_toward(fight_side, -1.0 if right0.z * ppos.z > 0.0 else 1.0, dt * 0.8)
-		cam_yaw = lerp_angle(cam_yaw, target_yaw, 1.0 - exp(-dt * 2.2))
-		var yaw := cam_yaw + cam_manual.x
-		var pitch := clampf(cam_pitch + cam_manual.y, -0.1, 0.9)
-		var f3 := SliceSim.fwd(yaw)
-		var right := Vector3(-cos(yaw), 0, sin(yaw))
-		var focus_t := ppos.lerp(foe_p, 0.35 if fighting else 0.0) + Vector3(0, h, 0)
-		# the framing follows the fight smoothly: a new nearest foe or a foe flung across the deck never jerks the lens
-		var fresh := cam_prev_shot != "play" or cam_focus_s == Vector3.INF
-		cam_focus_s = focus_t if fresh else cam_focus_s.lerp(focus_t, 1.0 - exp(-dt * 4.0))
-		cam_dist_s = dist if fresh else lerpf(cam_dist_s, dist, 1.0 - exp(-dt * 2.5))
-		var focus := cam_focus_s
-		dist = cam_dist_s
-		pos = focus - f3 * dist * cos(pitch) + Vector3(0, dist * sin(pitch), 0) + right * (0.5 if form == "human" else 1.0)
-		pos.z = clampf(pos.z, -4.2, 4.2)
-		pos.x = clampf(pos.x, -10.3, SliceSim.X_MAX - 0.2)
-		pos.y = maxf(pos.y, 0.45)
-		pos = _cam_clear(focus, pos, dt, fresh)
-		# pulled in close behind a big body: rise and look down over the shoulder instead of sitting in his back
-		var hd := Vector2(pos.x - ppos.x, pos.z - ppos.z).length()
-		var body_r := 0.5 if form == "human" else 1.35
-		var want_up := 0.0
-		if hd < body_r + 0.9:
-			want_up = maxf(0.0, ppos.y + h + lerpf(1.6, 0.6, clampf((hd - body_r) / 0.9, 0.0, 1.0)) - pos.y)
-		cam_up_s = want_up if fresh else move_toward(cam_up_s, want_up, dt * 3.0)
-		pos.y += cam_up_s
-		look = focus + f3 * 2.0
+		var rr := _fight_camera(dt)
+		pos = rr[0]; look = rr[1]; fov = rr[2]; focus_d = rr[3]
 		shot = "play"
-		fov = 52.0 if form == "brawn" else 56.0
-		focus_d = pos.distance_to(focus)
-	pos = _cam_unbody(pos)
+		omega_p = 6.5
+		omega_l = 8.0
+	# the lens itself never jumps inside a shot: a critically damped follow on position and aim, with a speed limit
+	# (a change of shot is a cut and starts clean)
+	var fresh := shot != cam_prev_shot or cam_p == Vector3.INF
+	if fresh:
+		cam_p = pos; cam_pv = Vector3.ZERO; cam_l = look; cam_lv = Vector3.ZERO
+	else:
+		var sp := _spring(cam_p, cam_pv, pos, omega_p, dt)
+		var lim_p := 0.32 * dt * 60.0
+		var step: Vector3 = (sp[0] as Vector3) - cam_p
+		if step.length() > lim_p:
+			step = step.normalized() * lim_p
+		cam_p += step
+		cam_pv = sp[1]
+		var sl := _spring(cam_l, cam_lv, look, omega_l, dt)
+		cam_l = sl[0]; cam_lv = sl[1]
+		# aim: never more than a few degrees a frame
+		var f_old := last_aim
+		var f_new := (cam_l - cam_p).normalized()
+		var lim_a := deg_to_rad(5.5) * dt * 60.0
+		if f_old != Vector3.ZERO and f_old.angle_to(f_new) > lim_a:
+			var ax := f_old.cross(f_new)
+			if ax.length() > 1e-5:
+				f_new = f_old.rotated(ax.normalized(), lim_a)
+				cam_l = cam_p + f_new * cam_p.distance_to(cam_l)
+	cam_p = _cam_push_out(cam_p)
+	pos = cam_p
+	look = cam_l
+	last_aim = (look - pos).normalized()
 	var amp := 0.012 + shake
 	pos += Vector3(noise.get_noise_2d(t * 1.7, 0.0), noise.get_noise_2d(t * 1.7, 50.0), noise.get_noise_2d(t * 1.7, 90.0)) * amp * 2.0
 	look += Vector3(noise.get_noise_2d(t * 1.3, 10.0), noise.get_noise_2d(t * 1.3, 30.0), 0.0) * amp
@@ -1144,10 +1240,176 @@ func _camera(dt: float) -> void:
 	cam.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(roll))
 	cam.fov = fov
 	cam_prev_shot = shot
+	_near_fade(pos)
 	post_mat.set_shader_parameter("focus", focus_d)
 	if cam_attr:
 		cam_attr.dof_blur_far_distance = focus_d + 1.5
 	rain_mat.set_shader_parameter("cam_pos", pos)
+
+func boot_mark(k: String) -> void:
+	boot_t[k] = Time.get_ticks_msec()
+	print("[boot] %s at %d ms" % [k, boot_t[k]])
+
+## critically damped spring step (implicit, stable at any dt): [new x, new velocity]
+static func _spring(x: Vector3, v: Vector3, target: Vector3, omega: float, dt: float) -> Array:
+	var f := 1.0 + 2.0 * dt * omega
+	var hoo := dt * omega * omega
+	var hhoo := dt * hoo
+	var det := 1.0 / (f + hhoo)
+	return [(x * f + v * dt + target * hhoo) * det, (v + (target - x) * hoo) * det]
+
+const BODY_R := {"human": 0.45, "brawn": 1.25, "hound": 0.75, "alpha": 1.9}
+const BODY_H := {"human": 1.75, "brawn": 3.3, "hound": 1.0, "alpha": 2.4}
+
+## the fight camera: locks on to one foe (kept until it falls or another is clearly closer), frames the player and
+## that foe together from three-quarter behind the player, on the side of the fight line with more room, far enough
+## back that both bodies fit; dollies in front of the set (eased, then a hard limit) and never steps round bodies
+## (a foe that passes the lens fades out instead). Returns [pos, look, fov, focus distance] before the follow.
+func _fight_camera(dt: float) -> Array:
+	var form: String = sim.pl["form"]
+	var ppos: Vector3 = sim.pl["pos"]
+	var turn := ctl.cam_turn(dt) if not auto else Vector2.ZERO
+	if turn.length() > 0.0001:
+		cam_manual += Vector2(-turn.x, turn.y)
+		cam_manual_t = 2.0
+	cam_manual_t -= dt
+	if cam_manual_t <= 0.0:
+		cam_manual = cam_manual.lerp(Vector2.ZERO, 1.0 - exp(-dt * 1.2))
+	var playing := cam_prev_shot == "play" and cam_tgt_s != Vector3.INF
+	# lock-on
+	var cur = null
+	var best = null
+	var bs := 1e9
+	for f in sim.live_foes():
+		if str(f["state"]) in ["wait", "buried"]:
+			continue
+		var fp: Vector3 = f["pos"]
+		var d := Vector2(fp.x - ppos.x, fp.z - ppos.z).length()
+		if d > (30.0 if f["kind"] == "alpha" else 16.0):
+			continue
+		var sc := d - (6.0 if f["kind"] == "alpha" else 0.0)
+		if int(f["id"]) == cam_lock_id:
+			cur = f
+			sc -= 2.5      # the locked foe keeps the lock unless another is clearly closer
+		if sc < bs:
+			bs = sc; best = f
+	cam_lock_hold -= dt
+	if best != null and (cur == null or (best != cur and cam_lock_hold <= 0.0)):
+		cam_lock_id = int(best["id"])
+		cam_lock_hold = 1.2
+		cur = best
+	elif cur == null:
+		cam_lock_id = -1
+	var has_t := cur != null
+	var tkind: String = str(cur["kind"]) if has_t else "hound"
+	var tp: Vector3 = (cur["pos"] as Vector3) if has_t else ppos
+	tp.y = clampf(tp.y, 0.0, 2.5)
+	cam_lockw = move_toward(cam_lockw, 1.0 if has_t else 0.0, dt * 1.5) if playing else (1.0 if has_t else 0.0)
+	if has_t:
+		cam_tgt_s = tp if not playing else cam_tgt_s.lerp(tp, 1.0 - exp(-dt * 3.0))
+	elif not playing:
+		cam_tgt_s = ppos
+	# the fight line (or the way on when there is nothing to fight)
+	var line := cam_tgt_s - ppos
+	line.y = 0.0
+	var sep := line.length() * cam_lockw
+	var obj := SliceSim.fwd(_objective_yaw(ppos))
+	var dir_l := obj
+	if line.length() > 0.4:
+		dir_l = obj.slerp(line.normalized(), cam_lockw).normalized() if obj.dot(line.normalized()) > -0.99 else line.normalized()
+	var base_yaw := atan2(dir_l.x, dir_l.z)
+	cam_yaw = base_yaw if not playing else lerp_angle(cam_yaw, base_yaw, 1.0 - exp(-dt * 3.0))
+	dir_l = SliceSim.fwd(cam_yaw)
+	var r_p: float = BODY_R[form]
+	var r_t: float = float(BODY_R[tkind]) * cam_lockw
+	var h_p: float = BODY_H[form]
+	var h_t: float = float(BODY_H[tkind])
+	var centre := ppos + Vector3(dir_l.x, 0, dir_l.z) * sep * 0.45
+	var look_h := lerpf(h_p * 0.62, maxf(h_p, h_t) * 0.5, cam_lockw * 0.5)
+	# three-quarter: the lens swings off the fight line to the side with more room (held, then eased across)
+	var theta := deg_to_rad(lerpf(22.0, 40.0, cam_lockw))
+	var d_min := 4.6 if form == "human" else 7.0
+	var lateral := maxf(sep * 0.45 * sin(theta) + r_p, sep * 0.55 * sin(theta) + r_t)
+	var fit_d := sep * 0.45 * cos(theta) + r_p + lateral / (0.83 * 0.72)
+	fit_d = maxf(fit_d, maxf(h_p, h_t) * 0.62 / 0.47 + sep * 0.45 * cos(theta) * 0.5)
+	var dist := clampf(maxf(d_min, fit_d), d_min, 14.0)
+	var pitch := clampf(cam_pitch + (0.06 if form == "brawn" else 0.0) + cam_manual.y, -0.1, 0.9)
+	var aim := centre + Vector3(0, look_h, 0)
+	# the lens looks for room: the wanted three-quarter angle first, then wider angles, on either side; it keeps
+	# its side and angle unless another is clearly freer (a wall or the bulkhead behind the player)
+	var best_sc := -1e9
+	var best_side := cam_side
+	var best_extra := 0.0
+	var best_lift := 0.0
+	for sd in [cam_side, -cam_side]:
+		for extra in [0.0, 0.35, 0.7, 1.05]:
+			for lift in [0.0, 0.45]:
+				# (a higher crane looks over a container or the bulkhead instead of being pulled in to the player's back)
+				var pt: float = pitch + float(lift)
+				var bk := (-dir_l).rotated(Vector3.UP, (theta + extra) * float(sd) + cam_manual.x)
+				var raw := aim + bk * dist * cos(pt) + Vector3(0, dist * sin(pt), 0)
+				var cp := _cam_room(raw)
+				# a spot past the bow or far out over the sea gets clamped back in: count that like a wall
+				var fr := minf(_cam_free(aim, cp, 1.1, 12), 1.0 - clampf(Vector2(raw.x - cp.x, raw.z - cp.z).length() / dist, 0.0, 1.0))
+				var sc: float = fr - extra * 0.12 - lift * 0.25 - (0.12 if float(sd) != cam_side else 0.0) - absf(extra - cam_extra) * 0.08 - absf(lift - cam_lift) * 0.08
+				if sc > best_sc:
+					best_sc = sc; best_side = sd; best_extra = extra; best_lift = lift
+	if best_side != cam_side:
+		cam_side_hold += dt
+	else:
+		cam_side_hold = maxf(cam_side_hold - dt * 2.0, 0.0)
+	var bk_now := (-dir_l).rotated(Vector3.UP, (theta + cam_extra) * cam_side + cam_manual.x)
+	var f_now := _cam_free(aim, _cam_room(aim + bk_now * dist * cos(pitch + cam_lift) + Vector3(0, dist * sin(pitch + cam_lift), 0)), 1.1, 12)
+	if cam_side_hold > (0.12 if f_now < 0.55 else 0.5) or not playing:
+		cam_side = best_side
+		cam_side_hold = 0.0
+	cam_extra = best_extra if not playing else move_toward(cam_extra, best_extra if best_side == cam_side else cam_extra, dt * 0.9)
+	cam_lift = best_lift if not playing else move_toward(cam_lift, best_lift, dt * 0.6)
+	cam_side_s = cam_side if not playing else move_toward(cam_side_s, cam_side, dt * 1.1)
+	pitch += cam_lift
+	var back := (-dir_l).rotated(Vector3.UP, (theta + cam_extra) * cam_side_s + cam_manual.x)
+	# crossing over behind the player: rise so he does not block the view of the foe on the way
+	var cross := 1.0 - absf(cam_side_s)
+	var pos := aim + back * dist * cos(pitch) + Vector3(0, dist * sin(pitch) + cross * 1.2 * cam_lockw, 0)
+	pos = _cam_room(pos)
+	pos = _cam_clear(aim, pos, dt, not playing)
+	# pulled in close behind a big body: rise and look down over the shoulder instead of sitting in his back
+	var hd := Vector2(pos.x - ppos.x, pos.z - ppos.z).length()
+	var want_up := 0.0
+	if hd < r_p + 2.2:
+		want_up = maxf(0.0, ppos.y + h_p + lerpf(1.9, 0.4, clampf((hd - r_p) / 2.2, 0.0, 1.0)) - pos.y)
+	cam_up_s = want_up if not playing else move_toward(cam_up_s, want_up, dt * 2.0)
+	pos.y += cam_up_s
+	var fov := 50.0 if form == "brawn" else 54.0
+	if check and sim.frame % 30 == 0:
+		print("[cam] f=%d lock=%s sep=%.1f side=%.2f extra=%.2f dist=%.1f want=%s got=%s hd=%.1f up=%.2f" % [sim.frame, tkind if has_t else "-", sep, cam_side_s, cam_extra, dist,
+			str((aim + back * dist * cos(pitch)).snapped(Vector3.ONE * 0.1)), str(pos.snapped(Vector3.ONE * 0.1)), hd, cam_up_s])
+	return [pos, aim, fov, pos.distance_to(lerp(ppos, cam_tgt_s, 0.5) + Vector3(0, look_h, 0))]
+
+## keep a camera spot over the ship: inboard of the bulwarks, or out over the sea but high enough to see over them
+## (the deck is narrow; the room outboard lets the lens stand off a fight on the rail side). Smooth, so it never pops.
+func _cam_room(p: Vector3) -> Vector3:
+	p.x = clampf(p.x, -10.3, SliceSim.X_MAX + 1.5)
+	p.z = clampf(p.z, -5.4, 5.4)
+	var out_k := smoothstep(3.7, 4.7, absf(p.z))
+	p.y = maxf(p.y, lerpf(0.45, 3.0, out_k))
+	return p
+
+## near fade: a body the lens passes through (a foe flung past, a lunge at the camera) dithers out instead of the
+## camera jumping round it; set per rig from the distance of the lens to the rig's posed box
+func _near_fade(cp: Vector3) -> void:
+	var rigs: Array = [juno, brawn, cut_hound, alpha_rig]
+	for id in foe_rigs:
+		if not rigs.has(foe_rigs[id]):
+			rigs.append(foe_rigs[id])
+	for r in rigs:
+		var rg: Rig = r
+		if not rg.visible:
+			continue
+		var gap := _rig_gap(rg, cp)
+		var k := 1.0 - smoothstep(0.02, 0.3, gap)
+		rg.near_fade = k
+		rg.mat.set_shader_parameter("near_fade", k)
 
 ## is this point inside the set (containers, winch, bulkhead, superstructure, bulwarks)?
 func _cam_solid(p: Vector3, m: float = 0.25) -> bool:
@@ -1167,6 +1429,37 @@ func _cam_solid(p: Vector3, m: float = 0.25) -> bool:
 		return true
 	return absf(p.z) > 4.35 and p.y < 1.3
 
+## the follow may cut a corner round the set: the lens is pushed back out to the surface of whatever it would enter
+## (round the mast and capstan, out of a container through its nearest side or over its top, out of the bulkhead).
+## The set does not move, so the push is as smooth as the path into it.
+func _cam_push_out(p: Vector3) -> Vector3:
+	var m := 0.32
+	for c in [[Vector2(24.5, -3.4), 0.6, 9.0], [Vector2(25.5, 3.3), 0.8, 1.0]]:
+		var d := Vector2(p.x, p.z) - (c[0] as Vector2)
+		var rr: float = float(c[1]) + m
+		if d.length() < rr and p.y < float(c[2]) + m:
+			var n := d.normalized() if d.length() > 1e-4 else Vector2(1, 0)
+			var q: Vector2 = (c[0] as Vector2) + n * rr
+			p.x = q.x; p.z = q.y
+	var heights := [5.25, 2.65, 1.6]
+	for i in SliceSim.OBST.size():
+		var r: Rect2 = (SliceSim.OBST[i] as Rect2).grow(m)
+		var top: float = float(heights[i]) + m * 0.8
+		if r.has_point(Vector2(p.x, p.z)) and p.y < top:
+			var opts := [[p.x - r.position.x, Vector3(r.position.x, p.y, p.z)], [r.end.x - p.x, Vector3(r.end.x, p.y, p.z)],
+				[p.z - r.position.y, Vector3(p.x, p.y, r.position.y)], [r.end.y - p.z, Vector3(p.x, p.y, r.end.y)], [top - p.y, Vector3(p.x, top, p.z)]]
+			var bd := 1e9
+			var best := p
+			for o in opts:
+				if float(o[0]) < bd:
+					bd = float(o[0]); best = o[1]
+			p = best
+	var x0 := SliceSim.BULKHEAD_X - m - 0.05
+	var x1 := SliceSim.BULKHEAD_X + SliceSim.BULKHEAD_T + m + 0.05
+	if p.x > x0 and p.x < x1 and p.y < 4.1 and not (sim.door_broken and absf(p.z) < SliceSim.DOOR_Z - 0.2 and p.y < 3.1):
+		p.x = x0 if p.x - x0 < x1 - p.x else x1
+	return p
+
 ## the rigs the camera must stay out of
 func _cam_rigs(every: bool = false) -> Array:
 	var out: Array = []
@@ -1180,6 +1473,20 @@ func _cam_rigs(every: bool = false) -> Array:
 		if foe_rigs.has(id) and (foe_rigs[id] as Rig).visible and (every or not (str(f["state"]) in ["air", "dying", "dead"])):
 			out.append(foe_rigs[id])
 	return out
+
+## how far the lens is from the nearest of a rig's parts (each part's own box, in its own frame; 0 = inside one)
+static func _rig_gap(r: Rig, cp: Vector3) -> float:
+	var g := 1e9
+	for mi in r.parts:
+		if not mi.visible:
+			continue
+		var xf := mi.global_transform
+		var sc := xf.basis.get_scale()
+		var lp: Vector3 = xf.affine_inverse() * cp
+		var bb := mi.get_aabb()
+		var q := lp.clamp(bb.position, bb.end)
+		g = minf(g, ((lp - q) * sc).length())
+	return g
 
 ## world box round a rig as posed right now (all visible parts)
 static func _rig_box(r: Rig) -> AABB:
@@ -1213,11 +1520,17 @@ func _cam_unbody(p: Vector3) -> Vector3:
 	return p
 
 ## how far along focus -> pos the line stays clear (1 = all the way), with a margin round the set
-func _cam_free(focus: Vector3, pos: Vector3, m: float) -> float:
-	for i in range(1, 25):
-		var u := float(i) / 24.0
-		if _cam_solid(focus.lerp(pos, u), m):
-			return float(i - 1) / 24.0
+func _cam_free(focus: Vector3, pos: Vector3, m: float, steps: int = 24) -> float:
+	# (a player standing against the mast or a container has the aim point inside the margin: the line counts as
+	# blocked only once it has left that and meets the set again, or the lens collapsed onto his head)
+	var outside := not _cam_solid(focus, m)
+	for i in range(1, steps + 1):
+		var u := float(i) / float(steps)
+		var sol := _cam_solid(focus.lerp(pos, u), m)
+		if not sol:
+			outside = true
+		elif outside:
+			return float(i - 1) / float(steps)
 	return 1.0
 
 ## pull the camera in front of whatever stands between it and the player. A wide margin starts the pull early and
@@ -1304,14 +1617,28 @@ func _cut_camera() -> Array:
 			away.y = 0.0
 			away = away.normalized() if away.length() > 0.1 else Vector3(1, 0, 0)
 			var side := Vector3(-away.z, 0, away.x)
+			# the side with the deck in it (deck B runs bow-ward from the bulkhead; the other way is a wall)
+			var room_side := 0.0
+			for sg in [1.0, -1.0]:
+				var q: Vector3 = a + side * sg * 5.0
+				var r_s := minf(q.x - (SliceSim.BULKHEAD_X + 0.8), SliceSim.X_MAX - 0.5 - q.x)
+				if r_s > room_side or sg == 1.0:
+					if sg == 1.0:
+						room_side = r_s
+					else:
+						side = -side
 			# every shot is picked from a ring round the fallen Alpha: the first free spot nearest the wanted direction
-			# (deck B is narrow and the mast and capstan stand on it; a fixed offset put the lens inside a body)
+			# (deck B is narrow and the mast and capstan stand on it; spots out over the rail are allowed when high)
+			var mid := (a + ppos) * 0.5
 			if ct < 0.7:
-				return [_free_orbit(a, (away + side * 0.6).normalized(), 4.6, 0.6), a + Vector3(0, 1.0, 0), 46.0, 16.0 if sim.cut_f < 30 else 0.0, "ad_hit"]
+				# the blow: side-on to the fight line, both of them in frame, rolled for the first half second
+				return [_free_orbit(mid, side, 7.0, 1.3), mid + Vector3(0, 1.3, 0), 48.0, 14.0 * (1.0 - smoothstep(18.0, 40.0, float(sim.cut_f))), "ad_hit"]
 			if ct < 2.4:
-				var dir := side.rotated(Vector3.UP, lerpf(0.0, 0.45, (ct - 0.7) / 1.7))
-				return [_free_orbit(a, dir, 4.8, 1.2, false), a + Vector3(0, 0.6, 0), 44.0, 0.0, "ad_orbit"]
-			return [_free_orbit(a, (away + side * 0.5).normalized(), 3.0, 0.9, false), ppos + Vector3(0, 2.4, 0), 38.0, 0.0, "ad_stand"]
+				# the fall: high over the Alpha, a slow drift round it, so its whole length on the deck reads
+				var dir := (side + away * 0.4).normalized().rotated(Vector3.UP, lerpf(0.0, 0.4, (ct - 0.7) / 1.7))
+				return [_free_orbit(a, dir, 6.2, 3.8, false), a + Vector3(0, 0.45, 0), 44.0, 0.0, "ad_orbit"]
+			# BRAWNSTONE over it: from beyond the fallen Alpha, it lies across the foreground, he stands behind it
+			return [_free_orbit(a, (away + side * 0.55).normalized(), 7.0, 3.0, false), mid + Vector3(0, 0.9, 0), 42.0, 0.0, "ad_stand"]
 	return [ppos + Vector3(-4, 2, 0), ppos, 50.0, 0.0, "none"]
 
 ## a camera spot round `c`: the free spot (on the deck, not in the set, not in a body, a clear line to `c`) whose
@@ -1322,12 +1649,12 @@ func _free_orbit(c: Vector3, want: Vector3, dist: float, h: float, _hold: bool =
 	var rigs := _cam_rigs()
 	var boxes: Array = []
 	for r in rigs:
-		boxes.append(_rig_box(r).grow(0.6))
+		boxes.append(_rig_box(r).grow(1.0))
 	for di in [1.0, 0.8, 1.25]:
 		for k in 16:
 			var dir := want.rotated(Vector3.UP, TAU * k / 16.0)
 			var cp: Vector3 = c + dir * dist * float(di) + Vector3(0, h, 0)
-			if absf(cp.z) > 4.1 or cp.x < SliceSim.BULKHEAD_X + 0.7 or cp.x > SliceSim.X_MAX - 0.3 or _cam_solid(cp, 0.4):
+			if absf(cp.z) > 6.2 or (absf(cp.z) > 4.1 and cp.y < 2.3) or cp.x < SliceSim.BULKHEAD_X + 0.7 or cp.x > SliceSim.X_MAX + 1.0 or (cp.x > SliceSim.X_MAX - 0.3 and cp.y < 2.3) or _cam_solid(cp, 0.4):
 				continue
 			var inside := false
 			for bb in boxes:
@@ -1418,8 +1745,35 @@ func _prewarm() -> void:
 					k += 1
 		alpha_rig.visible = true
 		alpha_rig.global_position = cam.global_position + cam.global_transform.basis * Vector3(1.5, -1.0, -6.0)
+		hud.begin_warm()
+		# one of each effect card, tiny and see-through: their shaders are compiled now, not at the first hit
+		var pc := cam.global_position + cam.global_transform.basis * Vector3(0, 0, -5)
+		var faint := Color(0.2, 1.0, 0.5, 0.01)
+		fx.card("dust", {"p": pc, "v": Vector3.ZERO, "size": 0.05, "col": faint, "life": 0.08, "seed": 0.0})
+		fx.card("ring", {"p": pc, "r0": 0.01, "r1": 0.02, "col": faint, "life": 0.08, "glow": 1.0, "w": 0.002})
+		fx.card("streak", {"p": pc, "dir": Vector3.RIGHT, "len": 0.02, "col": faint, "life": 0.08, "glow": 1.0, "w": 0.002})
+		fx.card("line", {"a": pc, "b": pc + Vector3(0.02, 0, 0), "col": faint, "life": 0.08, "w": 0.002, "grow": 0.0, "glow": 1.0})
 		cut_hound.visible = true
+		cut_hound.global_position = cam.global_position + cam.global_transform.basis * Vector3(-1.5, -1.0, -6.0)
+	elif prewarm_f == 2:
+		# every move name the slice can paint, built now (in the browser build a title built mid-fight was a hitch)
+		var specs: Array = [["b_S", 0.42], ["b_P2", 0.42], ["b_P3", 0.42], ["b_P4", 0.42], ["K", 0.5], ["b_P4", 0.8]]
+		for k in TITLE_NAMES:
+			specs.append([k, 1.0])
+		for sp in specs:
+			var ts := _title_spec(sp[0], sp[1])
+			if str(ts[0]) != "":
+				title.prebuild(ts[0], Color("#a8ff3e"), ts[1], sp[1])
+		title.prebuild("BRAWNSTONE", Color("#a8ff3e"), Vector2(0.5, 0.42), 1.0)
+		title.prebuild("JUNO", Color("#a8ff3e"), Vector2(0.5, 0.3), 1.05, false)
+		boot_mark("titles")
+		# and drawn once, nearly invisible, so the lettering's shader is compiled now
+		title.modulate.a = 0.01
+		title.show_title("FAULT SLAM", Color("#a8ff3e"), Vector2(0.52, 0.42), 1.0)
 	elif prewarm_f == 4:
+		title.t = -1.0
+		title.modulate.a = 1.0
+		hud.end_warm()
 		for mi in warm:
 			(mi as Node).queue_free()
 		warm.clear()
@@ -1432,16 +1786,16 @@ func _bodies() -> Array:
 	var pr := brawn if form == "brawn" else juno
 	if pr.visible:
 		var he := Vector3(0.95, 1.6, 0.6) if form == "brawn" else Vector3(0.28, 0.85, 0.22)
-		out.append(["player", pr.global_position + Vector3(0, he.y, 0), he, pr.rotation.y])
+		out.append(["player", pr.global_position + Vector3(0, he.y, 0), he, pr.rotation.y, pr])
 	for id in foe_rigs:
 		var r: Rig = foe_rigs[id]
 		if not r.visible:
 			continue
 		var is_a := r == alpha_rig
 		var he2 := Vector3(0.75, 1.15, 1.5) if is_a else Vector3(0.28, 0.5, 0.75)
-		out.append(["alpha" if is_a else "hound", r.global_position + Vector3(0, he2.y, 0), he2, r.rotation.y])
+		out.append(["alpha" if is_a else "hound", r.global_position + Vector3(0, he2.y, 0), he2, r.rotation.y, r])
 	if cut_hound.visible:
-		out.append(["hound", cut_hound.global_position + Vector3(0, 0.5, 0), Vector3(0.28, 0.5, 0.75), cut_hound.rotation.y])
+		out.append(["hound", cut_hound.global_position + Vector3(0, 0.5, 0), Vector3(0.28, 0.5, 0.75), cut_hound.rotation.y, cut_hound])
 	return out
 
 func _flag(kind: String, detail: String) -> void:
@@ -1464,6 +1818,8 @@ func _check_frame() -> void:
 	if _cam_solid(cp):
 		_flag("cam_in_set", "pos=%s" % str(cp.snapped(Vector3.ONE * 0.01)))
 	for r in _cam_rigs(true):
+		if (r as Rig).near_fade > 0.95:
+			continue
 		for mi in (r as Rig).parts:
 			if not mi.visible:
 				continue
@@ -1475,10 +1831,18 @@ func _check_frame() -> void:
 		var local: Vector3 = (cp - (b[1] as Vector3)).rotated(Vector3.UP, -float(b[3]))
 		var he: Vector3 = b[2]
 		var out := (local.abs() - he).max(Vector3.ZERO).length()
+		var faded := (b[4] as Rig).near_fade > 0.95
 		if out <= 0.0:
-			_flag("cam_in_body", "%s pos=%s" % [b[0], str(cp.snapped(Vector3.ONE * 0.01))])
-		elif out < 0.12:
+			# a body the lens passes through is allowed only while it is faded out (counted, not a glitch)
+			if faded:
+				_flag("near_fade_pass", "%s" % b[0])
+			else:
+				_flag("cam_in_body", "%s pos=%s" % [b[0], str(cp.snapped(Vector3.ONE * 0.01))])
+		elif out < 0.12 and not faded:
 			_flag("cam_grazing_body", "%s gap=%.2f" % [b[0], out])
+	var prr := brawn if str(sim.pl["form"]) == "brawn" else juno
+	if prr.visible and prr.near_fade > 0.3:
+		_flag("player_faded", "%.2f" % prr.near_fade)
 	if shot == last_shot and last_cam_fwd != Vector3.ZERO:
 		var jump := cp.distance_to(last_cam_pos)
 		var turn := rad_to_deg(cf.angle_to(last_cam_fwd))
@@ -1497,13 +1861,19 @@ func _check_frame() -> void:
 		var lb: Label = l
 		if not lb.visible or lb.text == "":
 			continue
-		var rc := Rect2(lb.position, lb.size)
+		var rc: Rect2 = lb.get_meta("rect", Rect2(lb.position, lb.size))
 		if rc.position.x < 0 or rc.position.y < 0 or rc.end.x > vs.x or rc.end.y > vs.y:
 			_flag("text_off_screen", "%s rect=%s view=%s '%s'" % [lb.name, str(rc), str(vs), lb.text.left(40)])
 		for o in rects:
 			if (o[1] as Rect2).grow(-2.0).intersects(rc.grow(-2.0)):
 				_flag("text_overlap", "%s over %s (%s / %s)" % [lb.name, o[0], str(rc), str(o[1])])
 		rects.append([lb.name, rc])
+	# the cold-open hound's paws on the deck once it has landed
+	if cut_hound.visible and sim.cut == "cold_open" and float(sim.cut_f) / 60.0 > CO_LAND + 0.3:
+		for leg in HOUND_LEGS:
+			var lo2 := cut_hound.joint_low(leg[2])
+			if absf(lo2) > 0.05:
+				_flag("hound_paw_off_deck", "%s %.2f m" % [leg[2], lo2])
 	# feet on the deck (the player, standing or walking; not in the hold, not mid-transformation)
 	var form: String = sim.pl["form"]
 	var pr := brawn if form == "brawn" else juno

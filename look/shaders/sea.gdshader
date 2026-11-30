@@ -1,6 +1,10 @@
 // Faceted storm sea: vertex swell, flat facets from screen derivatives, painted strokes, wet sheen bands, pale crests.
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode cull_disabled, unshaded;
+#else
 render_mode cull_disabled;
+#endif
 #include "res://look/shaders/paint_common.gdshaderinc"
 uniform vec3 deep : source_color = vec3(0.01, 0.045, 0.045);
 uniform vec3 crest : source_color = vec3(0.12, 0.3, 0.27);
@@ -23,10 +27,15 @@ void fragment() {
 	v_stroke = s;
 	v_sheen_n = n;
 	v_edge = 0.0;
+	v_camd = length(VERTEX);
 	float c = smoothstep(0.5, 1.1, v_w.y) * smoothstep(0.4, 0.8, s);
-	ALBEDO = paint_albedo(mix(deep, crest, c), s);
+	ALBEDO = paint_albedo(mix(lin_col(deep), lin_col(crest), c), s);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	EMISSION = vec3(0.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	float band_c;
+	ALBEDO = compat_haze(compat_shade(ALBEDO, NORMAL, VIEW, VIEW_MATRIX, INV_VIEW_MATRIX, VERTEX, band_c), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, INV_VIEW_MATRIX[3].xyz, length(VERTEX), TIME);
+#endif
 	if (ink_amount > 0.5) { ALBEDO = vec3(0.0); }
 }

@@ -113,13 +113,41 @@ func _place(l: Label) -> void:
 		HORIZONTAL_ALIGNMENT_RIGHT: x -= sz.x
 	l.position = Vector2(x, vs.y * at.y - sz.y * 0.5)
 	l.size = sz
+	# the box the text is laid out in (a wrapped Label reports a tall size for the frame its text changes on, before
+	# it has shaped its lines at the new width; the glitch check measures this box, the one the text is drawn in)
+	l.set_meta("rect", Rect2(l.position, sz))
 
 func set_caption(speaker: String, text: String, secs: float = 3.6) -> void:
 	caption_name.text = speaker
 	caption.text = text
 	caption_t = secs
 
+## the first frames of a run: every label shows every character it may ever show, nearly transparent, so the glyphs
+## are rasterised during the load and not the first time a caption or a name appears (a hitch in the browser build)
+var warming := false
+const WARM_CHARS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 .,:;!?'()-/+&%"
+
+var warm_saved: Array = []
+
+func begin_warm() -> void:
+	warm_saved.clear()
+	for l in text_labels() + [menu_title]:
+		warm_saved.append([l, (l as Label).text, (l as Label).modulate.a])
+	warming = true
+
+func end_warm() -> void:
+	warming = false
+	for e in warm_saved:
+		(e[0] as Label).text = e[1]
+		(e[0] as Label).modulate.a = e[2]
+	warm_saved.clear()
+
 func update(dt: float) -> void:
+	if warming:
+		for l in text_labels() + [menu_title]:
+			(l as Label).text = WARM_CHARS
+			(l as Label).modulate.a = 0.01
+		return
 	caption_t -= dt
 	if caption_t <= 0.0:
 		caption.text = ""

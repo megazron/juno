@@ -11,6 +11,7 @@ var part_rest: Dictionary = {}   # MeshInstance3D -> Transform3D (for the assemb
 var mat: ShaderMaterial
 var height := 1.7
 var feet: Array[MeshInstance3D] = []   # the parts that stand on the deck (grounding)
+var near_fade := 0.0                   # 1 = the lens is inside this body: it is dithered out (set by the director)
 var lift := 0.0                        # how far the lowest foot sits below the root (set by measure_lift)
 
 const FOOT_JOINTS := ["an_l", "an_r", "fp_l", "fp_r", "bp_l", "bp_r"]
@@ -119,3 +120,60 @@ static func sample_path(path: Array, t: float) -> Array:
 			return [(path[i - 1][1] as Vector3).lerp(path[i][1], u), lerpf(path[i - 1][2], path[i][2], u)]
 	var l: Array = path[path.size() - 1]
 	return [l[1], l[2]]
+
+## the lowest point of the parts hung on one joint, in world y
+var _jparts: Dictionary = {}
+
+func joint_low(jn: String) -> float:
+	if not _jparts.has(jn):
+		var arr: Array = []
+		for m in parts:
+			if m.get_parent().name == jn:
+				arr.append(m)
+		_jparts[jn] = arr
+	var lo := 1e9
+	for mi: MeshInstance3D in _jparts[jn]:
+		if not mi.visible:
+			continue
+		var gx := mi.global_transform
+		var bb := mi.get_aabb()
+		for c in 8:
+			var p := bb.position + Vector3(bb.size.x if c & 1 else 0.0, bb.size.y if c & 2 else 0.0, bb.size.z if c & 4 else 0.0)
+			lo = minf(lo, (gx * p).y)
+	return lo
+
+## set each leg's paw on the deck (world height `ground`) by turning its upper and middle joints (a small pattern
+## search: the paw's lowest point onto the deck, the paw kept near where the pose put it). Lets a body be lowered into
+## a crouch with every foot planted, where a lift from the lowest foot left the other feet floating or sunk.
+## legs: [[upper, middle, paw], ...]. Returns how far the worst paw is still above the deck.
+func plant_feet(ground: float, legs: Array) -> float:
+	var worst := 0.0
+	for leg in legs:
+		var up: Node3D = joints[leg[0]]
+		var mid: Node3D = joints[leg[1]]
+		var paw: Node3D = joints[leg[2]]
+		var p0 := paw.global_position
+		var u0 := up.rotation.x
+		var m0 := mid.rotation.x
+		var cost := func() -> float:
+			var pp := paw.global_position
+			return absf(joint_low(leg[2]) - ground) * 4.0 + Vector2(pp.x - p0.x, pp.z - p0.z).length() + absf(mid.rotation.x - m0) * 0.01
+		var c: float = cost.call()
+		var step := 0.4
+		while step > 0.004:
+			var moved := false
+			for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, -1), Vector2(-1, 1)]:
+				var nu := clampf(up.rotation.x + d.x * step, u0 - 1.4, u0 + 1.4)
+				var nm := clampf(mid.rotation.x + d.y * step, m0 - 1.8, m0 + 1.8)
+				var ou := up.rotation.x
+				var om := mid.rotation.x
+				up.rotation.x = nu; mid.rotation.x = nm
+				var c2: float = cost.call()
+				if c2 < c - 1e-5:
+					c = c2; moved = true
+				else:
+					up.rotation.x = ou; mid.rotation.x = om
+			if not moved:
+				step *= 0.5
+		worst = maxf(worst, joint_low(leg[2]) - ground)
+	return worst

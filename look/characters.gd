@@ -37,6 +37,7 @@ static func char_material(rim: Color, sheen: float, crack: float, stroke: float,
 	m.set_shader_parameter("stroke_scale", stroke_scale)
 	m.set_shader_parameter("band_round", band_round)
 	m.set_shader_parameter("ink_subject", true)
+	m.set_shader_parameter("near_px", 0.9)
 	return m
 
 ## one hewn stone block
@@ -401,6 +402,45 @@ static func alpha(rim: Color) -> Rig:
 	return r
 
 # ------------------------------------------------------------------------------------------------ JUNO
+# the head's planes as points (x mirrored): crown, forehead, temples and back of the skull, brow ridge, cheekbones,
+# nose, mouth, jaw and chin; head joint space minus the 0.1 m lift
+const JUNO_HEAD_HALF := [Vector3(0.0, 0.1, -0.005), Vector3(0.045, 0.094, 0.02), Vector3(0.045, 0.092, -0.05), Vector3(0.0, 0.088, -0.085),
+	Vector3(0.0, 0.062, 0.09), Vector3(0.053, 0.06, 0.07), Vector3(0.073, 0.045, 0.028), Vector3(0.077, 0.015, -0.03),
+	Vector3(0.069, 0.055, -0.075), Vector3(0.0, 0.035, -0.103), Vector3(0.05, -0.02, -0.085), Vector3(0.0, 0.032, 0.097),
+	Vector3(0.046, 0.03, 0.089), Vector3(0.069, -0.016, 0.06), Vector3(0.0, -0.024, 0.111), Vector3(0.009, -0.038, 0.1),
+	Vector3(0.0, -0.054, 0.095), Vector3(0.027, -0.058, 0.084), Vector3(0.062, -0.058, 0.004), Vector3(0.057, -0.036, -0.05),
+	Vector3(0.0, -0.1, 0.068), Vector3(0.02, -0.096, 0.062), Vector3(0.044, -0.083, 0.04), Vector3(0.0, -0.058, -0.07),
+	Vector3(0.04, -0.066, -0.04)]
+# the hair's mass over the skull (the spikes grow from it): a hairline across the top of the forehead, over the
+# ears, down to the nape
+const JUNO_HAIR_HALF := [Vector3(0.0, 0.066, 0.1), Vector3(0.038, 0.06, 0.092), Vector3(0.066, 0.042, 0.064), Vector3(0.086, 0.026, 0.0),
+	Vector3(0.082, -0.004, -0.05), Vector3(0.06, -0.044, -0.092), Vector3(0.0, -0.054, -0.104), Vector3(0.0, 0.122, 0.0),
+	Vector3(0.052, 0.112, -0.03), Vector3(0.0, 0.104, -0.085), Vector3(0.058, 0.096, 0.045), Vector3(0.077, 0.07, -0.06),
+	Vector3(0.04, 0.03, -0.108)]
+
+
+## the random stream's state after the first-version head's parts (built on a throwaway), so the hair stays the same
+static func _juno_old_head_rng(seed_value: int) -> int:
+	var f := Facets.new(seed_value)
+	f.add_tris(f.ico(Vector3(0.088, 0.112, 0.1), 0.05, 1), Facets.xf(Vector3(0, 0.1, 0)), SKIN, 0.0, Vector3(0.088, 0.112, 0.1))
+	f.add_tris(f.box(Vector3(0.11, 0.05, 0.09), 0.01, 0.65), Facets.xf(Vector3(0, 0.02, 0.04), Vector3(12, 0, 0)), SKIN, 0.0, Vector3(0.055, 0.025, 0.045))
+	f.add_tris(f.shard(0.014, 0.035, 0.005, 3), Facets.xf(Vector3(0, 0.09, 0.1), Vector3(100, 0, 0)), SKIN, 0.0, Vector3(0.014, 0.035, 0.014))
+	for s in [1.0, -1.0]:
+		f.add_tris(f.box(Vector3(0.05, 0.009, 0.012)), Facets.xf(Vector3(0.036 * s, 0.135, 0.093), Vector3(0, s * 12, -s * 14)), HAIR, 0.0, Vector3(0.025, 0.0045, 0.006))
+		f.add_tris(f.box(Vector3(0.03, 0.009, 0.006)), Facets.xf(Vector3(0.034 * s, 0.112, 0.094), Vector3(0, s * 12, -s * 6)), [Color("#0b0d0d")], 0.0, Vector3(0.015, 0.0045, 0.003))
+		f.add_tris(f.box(Vector3(0.01, 0.009, 0.005)), Facets.xf(Vector3(0.032 * s, 0.111, 0.097)), GREEN_GLOW, 0.5, Vector3(0.005, 0.0045, 0.0025))
+		f.add_tris(f.box(Vector3(0.014, 0.034, 0.024), 0.003), Facets.xf(Vector3(0.088 * s, 0.1, 0.0)), SKIN, 0.0, Vector3(0.007, 0.017, 0.012))
+	return f.rng.state
+
+static func _mirror_x(half: Array) -> Array:
+	var out: Array = []
+	for q in half:
+		var v: Vector3 = q
+		out.append(v)
+		if absf(v.x) > 1e-4:
+			out.append(Vector3(-v.x, v.y, v.z))
+	return out
+
 static func juno(rim: Color) -> Rig:
 	var r := Rig.new(char_material(rim, 0.0, 0.0, 0.4, 4.0, 0.55))
 	r.name = "Juno"
@@ -450,15 +490,23 @@ static func juno(rim: Color) -> Rig:
 		f.add_tris(f.prism(0.045, 0.1, 6), Facets.xf(Vector3(0, 0.03, 0)), SKIN, 0.0, Vector3(0.045, 0.05, 0.045))
 	)
 	r.part("head", sd + 5, func(f: Facets):
-		f.add_tris(f.ico(Vector3(0.088, 0.112, 0.1), 0.05, 1), Facets.xf(Vector3(0, 0.1, 0)), SKIN, 0.0, Vector3(0.088, 0.112, 0.1))
-		f.add_tris(f.box(Vector3(0.11, 0.05, 0.09), 0.01, 0.65), Facets.xf(Vector3(0, 0.02, 0.04), Vector3(12, 0, 0)), SKIN, 0.0, Vector3(0.055, 0.025, 0.045))
-		f.add_tris(f.shard(0.014, 0.035, 0.005, 3), Facets.xf(Vector3(0, 0.09, 0.1), Vector3(100, 0, 0)), SKIN, 0.0, Vector3(0.014, 0.035, 0.014))
+		# a sculpted head in big planes (the same face, made properly): high forehead, a brow ridge, cheekbones, a
+		# straight nose, a narrow jaw to a firm chin; the eyes are narrow dark slits under hard angled brows
+		f.add_tris(f.hull(_mirror_x(JUNO_HEAD_HALF)), Facets.xf(Vector3(0, 0.1, 0)), SKIN, 0.0, Vector3(0.075, 0.11, 0.1))
+		f.add_tris(f.hull(_mirror_x(JUNO_HAIR_HALF)), Facets.xf(Vector3(0, 0.1, 0)), HAIR, 0.0, Vector3(0.085, 0.12, 0.105))
 		for s in [1.0, -1.0]:
-			f.add_tris(f.box(Vector3(0.05, 0.009, 0.012)), Facets.xf(Vector3(0.036 * s, 0.135, 0.093), Vector3(0, s * 12, -s * 14)), HAIR, 0.0, Vector3(0.025, 0.0045, 0.006))
-			f.add_tris(f.box(Vector3(0.03, 0.009, 0.006)), Facets.xf(Vector3(0.034 * s, 0.112, 0.094), Vector3(0, s * 12, -s * 6)), [Color("#0b0d0d")], 0.0, Vector3(0.015, 0.0045, 0.003))
-			f.add_tris(f.box(Vector3(0.01, 0.009, 0.005)), Facets.xf(Vector3(0.032 * s, 0.111, 0.097)), GREEN_GLOW, 0.5, Vector3(0.005, 0.0045, 0.0025))
-			f.add_tris(f.box(Vector3(0.014, 0.034, 0.024), 0.003), Facets.xf(Vector3(0.088 * s, 0.1, 0.0)), SKIN, 0.0, Vector3(0.007, 0.017, 0.012))
-		# spiky ink-black hair swept back and up
+			# brows: hard, angled down to the nose
+			f.add_tris(f.box(Vector3(0.046, 0.011, 0.014)), Facets.xf(Vector3(0.033 * s, 0.137, 0.097), Vector3(0, s * 14, -s * 16)), HAIR, 0.0, Vector3(0.023, 0.0055, 0.007))
+			# eye: a narrow dark slit with a green glint, set in the plane under the brow
+			f.add_tris(f.box(Vector3(0.032, 0.0075, 0.006)), Facets.xf(Vector3(0.032 * s, 0.116, 0.093), Vector3(0, s * 14, -s * 7)), [Color("#070909")], 0.0, Vector3(0.016, 0.004, 0.003))
+			f.add_tris(f.box(Vector3(0.009, 0.0075, 0.004)), Facets.xf(Vector3(0.028 * s, 0.116, 0.0965), Vector3(0, s * 14, 0)), GREEN_GLOW, 0.55, Vector3(0.0045, 0.004, 0.002))
+			# ears
+			f.add_tris(f.box(Vector3(0.014, 0.034, 0.024), 0.003), Facets.xf(Vector3(0.079 * s, 0.1, -0.012)), SKIN, 0.0, Vector3(0.007, 0.017, 0.012))
+		# the mouth: one dark line, set straight (serious)
+		f.add_tris(f.box(Vector3(0.03, 0.004, 0.004)), Facets.xf(Vector3(0, 0.041, 0.1)), [Color("#2a1712")], 0.0, Vector3(0.015, 0.002, 0.002))
+		# spiky ink-black hair swept back and up: exactly the hair it had (the random stream is put back where the old
+		# head left it, so not one spike moves)
+		f.rng.state = _juno_old_head_rng(sd + 5)
 		for i in 22:
 			var a := f.rng.randf_range(-1.3, 1.3)
 			var el := f.rng.randf_range(0.1, 1.0)

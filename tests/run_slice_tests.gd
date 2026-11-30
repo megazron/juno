@@ -234,6 +234,7 @@ func test_slice() -> void:
 	test_alpha()
 	test_models()
 	test_titles()
+	test_v3()
 	print("[slice] tests took %d ms" % (Time.get_ticks_msec() - t0))
 
 ## the Gloss Alpha's own moves: the rear-up tell and the slam ring, Set in Stone against the slam, the scrape tell
@@ -325,3 +326,41 @@ func test_titles() -> void:
 				cut_letters += 1
 		check(cut_letters == 0, "the slash cuts no letter of %s (%d strokes cut)" % [ttl, cut_letters])
 	bt.queue_free()
+
+## v3: the convex hull of a box is its 12 triangles; the cold-open hound's paws are planted by its legs after the body
+## is lowered; a cached title comes back the same; the camera follow never jumps
+func test_v3() -> void:
+	var f := Facets.new(3)
+	var pts: Array = []
+	for i in 8:
+		pts.append(Vector3(1.0 if i & 1 else -1.0, 1.0 if i & 2 else -1.0, 1.0 if i & 4 else -1.0) * 0.5)
+	check(f.hull(pts).size() == 36, "the hull of a box has 12 triangles (%d points)" % f.hull(pts).size())
+	var h := Characters.hound(Color.GREEN)
+	root.add_child(h)
+	var low: Dictionary = (get_slice_const("H_CROUCH") as Dictionary).duplicate()
+	low["body@"] = Vector3(0, -0.42, 0)
+	h.apply_pose(low)
+	h.plant_feet(0.0, [["fs_l", "fe_l", "fp_l"], ["fs_r", "fe_r", "fp_r"], ["bs_l", "be_l", "bp_l"], ["bs_r", "be_r", "bp_r"]])
+	for pw in ["fp_l", "fp_r", "bp_l", "bp_r"]:
+		var lo := h.joint_low(pw)
+		check(absf(lo) < 0.03, "the crouching hound's paw %s rests on the deck (%.3f m)" % [pw, lo])
+	h.queue_free()
+	var bt := BrushTitle.new()
+	root.add_child(bt)
+	bt.show_title("FAULT SLAM", Color.WHITE, Vector2(0.52, 0.42), 1.0)
+	var n1 := bt.strokes.size()
+	var c1 := bt.cut_c
+	bt.show_title("GATE CHARGE", Color.WHITE, Vector2(0.52, 0.42), 1.0)
+	bt.show_title("FAULT SLAM", Color.WHITE, Vector2(0.52, 0.42), 1.0)
+	check(bt.strokes.size() == n1 and bt.cut_c == c1 and n1 > 0, "a cached title comes back the same")
+	bt.queue_free()
+	var sc: GDScript = load("res://game/slice.gd")
+	var x := Vector3.ZERO
+	var v := Vector3.ZERO
+	var worst := 0.0
+	for k in 120:
+		var tgt := Vector3(0, 0, 0) if k < 10 else Vector3(6, 0, 0)
+		var r: Array = sc.call("_spring", x, v, tgt, 6.5, 1.0 / 60.0)
+		worst = maxf(worst, (r[0] as Vector3).distance_to(x))
+		x = r[0]; v = r[1]
+	check(worst < 0.32 and x.distance_to(Vector3(6, 0, 0)) < 0.05, "the camera follow eases a 6 m jump (worst step %.2f m) and settles" % worst)

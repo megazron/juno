@@ -31,6 +31,8 @@ anti_aliasing/quality/msaa_3d=0
 anti_aliasing/quality/screen_space_aa=1
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/directional_shadow/size.web=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.web=1
 
 [shader_globals]
 
@@ -41,4 +43,56 @@ key_dir={
 ink_amount={
 "type": "float",
 "value": 0.0
+}
+key_col={
+"type": "vec3",
+"value": Vector3(1.4, 1.9, 1.8)
+}
+amb_col={
+"type": "vec3",
+"value": Vector3(0.006, 0.019, 0.017)
+}
+omni_p0={
+"type": "vec4",
+"value": Vector4(0, -100, 0, 1)
+}
+omni_c0={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+omni_p1={
+"type": "vec4",
+"value": Vector4(0, -100, 0, 1)
+}
+omni_c1={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+omni_p2={
+"type": "vec4",
+"value": Vector4(0, -100, 0, 1)
+}
+omni_c2={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+omni_p3={
+"type": "vec4",
+"value": Vector4(0, -100, 0, 1)
+}
+omni_c3={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+omni_p4={
+"type": "vec4",
+"value": Vector4(0, -100, 0, 1)
+}
+omni_c4={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+shade_debug={
+"type": "int",
+"value": 0
 }

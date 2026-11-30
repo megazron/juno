@@ -27,6 +27,7 @@ func _init() -> void:
 	far_mat.set_shader_parameter("stroke_scale", 0.3)
 	deck_mat = set_mat.duplicate() as ShaderMaterial
 	deck_mat.set_shader_parameter("sheen", 0.9)
+	deck_mat.set_shader_parameter("sheen_graze", 1.0)
 	deck_mat.set_shader_parameter("stroke_scale", 0.9)
 	build()
 
@@ -203,6 +204,9 @@ func build() -> void:
 	sm.shader = load("res://look/shaders/sea.gdshader")
 	sm.set_shader_parameter("sheen", 0.8)
 	sm.set_shader_parameter("rim_strength", 0.0)
+	# the sea mirrors the key light only at a low angle too: seen from the high fight camera, its mirror spots were
+	# white blotches over the rail
+	sm.set_shader_parameter("sheen_graze", 1.0)
 	sea.material_override = sm
 	sea.position = Vector3(8, -2.6, 0)
 	sea.extra_cull_margin = 4.0

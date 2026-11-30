@@ -65,6 +65,8 @@ var cut_u := Vector2.RIGHT
 var fs := 100.0
 var halves: Array[Control] = []
 var colour := Color("#a8ff3e")
+var top_key := ""
+var cache: Dictionary = {}          # built lettering by name/place/size: building it is slow in the browser build
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -99,6 +101,16 @@ func show_title(text: String, col: Color, at: Vector2 = Vector2(0.5, 0.44), scal
 	colour = col
 	hold = not slash
 	var vs := get_viewport_rect().size
+	var ck := "%s|%s|%.3f|%s|%s" % [text, str(at), scale_k, str(slash), str(vs)]
+	if fit_depth == 0 and gap_extra == 0.0 and cache.has(ck):
+		var c: Dictionary = cache[ck]
+		strokes = c["strokes"]; fs = c["fs"]; cut_c = c["cut_c"]; cut_u = c["cut_u"]
+		t = 0.0
+		for h in halves:
+			h.queue_redraw()
+		return
+	if fit_depth == 0 and gap_extra == 0.0:
+		top_key = ck
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(text)
 	var chars := text.to_upper()
@@ -134,7 +146,7 @@ func show_title(text: String, col: Color, at: Vector2 = Vector2(0.5, 0.44), scal
 		xc += CUT_GAP * 0.5 - gap * 0.5
 		cut_c = xf * Vector2(xc * fs, fs * 0.5)
 		cut_u = xf.basis_xform(Vector2(-0.26, 1.0)).normalized()
-	strokes.clear()
+	strokes = []
 	for pass_ink in [true, false]:
 		var x := 0.0
 		var ci := 0
@@ -198,6 +210,7 @@ func show_title(text: String, col: Color, at: Vector2 = Vector2(0.5, 0.44), scal
 		fit_depth -= 1
 		return
 	t = 0.0
+	cache[top_key] = {"strokes": strokes.duplicate(), "fs": fs, "cut_c": cut_c, "cut_u": cut_u}
 	print("[title] %s: %d strokes, viewport %s, fs %.0f" % [text, strokes.size(), str(vs), fs])
 	for h in halves:
 		h.queue_redraw()
@@ -317,3 +330,8 @@ func _draw_half(h: Control, side: float) -> void:
 	if fl > 0.0 and side > 0.0:
 		var half := get_viewport_rect().size.x * 0.45
 		h.draw_line(cut_c - cut_u * half, cut_c + cut_u * half, Color(0.94, 1.0, 0.95, fl), maxf(1.5, fs * 0.03 * fl))
+
+## build a title ahead of time (during the load) so showing it later costs nothing
+func prebuild(text: String, col: Color, at: Vector2, scale_k: float, slash: bool = true) -> void:
+	show_title(text, col, at, scale_k, slash)
+	t = -1.0

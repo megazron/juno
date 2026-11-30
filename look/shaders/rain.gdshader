@@ -5,6 +5,16 @@ uniform vec3 box = vec3(26.0, 14.0, 26.0);
 uniform vec3 cam_pos = vec3(0.0);
 uniform vec3 wind = vec3(1.6, -16.0, 0.6);
 uniform vec4 tint : source_color = vec4(0.55, 0.75, 0.7, 0.16);
+// The Compatibility renderer (browser build) hands colour uniforms over as written (sRGB); the desktop renderer
+// converts them to linear first. lin_col() does that conversion there, so the colours match.
+vec3 lin_col(vec3 c) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	c = max(c, vec3(0.0));
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+#else
+	return c;
+#endif
+}
 uniform float hide = 0.0;
 uniform float freeze_t = -1.0;
 varying float v_a;
@@ -21,6 +31,6 @@ void vertex() {
 	v_a = smoothstep(0.6, 2.0, dcam) * (1.0 - smoothstep(8.0, 13.0, dcam));
 }
 void fragment() {
-	ALBEDO = tint.rgb;
+	ALBEDO = lin_col(tint.rgb);
 	ALPHA = tint.a * v_a * (1.0 - hide);
 }

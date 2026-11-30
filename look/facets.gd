@@ -215,6 +215,37 @@ func shard(radius: float, up: float, down: float, sides: int = 5, jitter: float 
 		out.append(bot); out.append(p1); out.append(p0)
 	return out
 
+## the convex hull of a point cloud as triangles (brute force: fine for the few dozen points of a sculpted head).
+## The points get a tiny jitter so no four are coplanar; add_tris merges the near-coplanar triangles into one facet.
+func hull(points: Array) -> PackedVector3Array:
+	var p: Array = []
+	for q in points:
+		p.append((q as Vector3) + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 1e-4)
+	var out := PackedVector3Array()
+	var n := p.size()
+	for a in n:
+		for b in range(a + 1, n):
+			for c in range(b + 1, n):
+				var pa: Vector3 = p[a]
+				var nr: Vector3 = ((p[b] as Vector3) - pa).cross((p[c] as Vector3) - pa)
+				if nr.length_squared() < 1e-14:
+					continue
+				var pos := 0
+				var neg := 0
+				for d in n:
+					if d == a or d == b or d == c:
+						continue
+					var sd := nr.dot((p[d] as Vector3) - pa)
+					if sd > 1e-12:
+						pos += 1
+					elif sd < -1e-12:
+						neg += 1
+					if pos > 0 and neg > 0:
+						break
+				if pos == 0 or neg == 0:
+					out.append(p[a]); out.append(p[b]); out.append(p[c])
+	return out
+
 ## a box (12 facets), optionally tapered at the top (taper < 1) and with jittered corners
 func box(size: Vector3, jitter: float = 0.0, taper: float = 1.0) -> PackedVector3Array:
 	var h := size * 0.5

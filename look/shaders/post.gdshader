@@ -26,6 +26,35 @@ uniform float flash = 0.0;           // lightning
 uniform float fade = 0.0;            // to black
 
 global uniform float ink_amount;
+// The Compatibility renderer (browser build) hands colour uniforms over as written (sRGB); the desktop renderer
+// converts them to linear first. lin_col() does that conversion there, so the colours match.
+vec3 lin_col(vec3 c) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	c = max(c, vec3(0.0));
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+#else
+	return c;
+#endif
+}
+// The Compatibility renderer (the browser build) keeps the 3D frame in an RGB10A2 buffer as sRGB times a luminance
+// multiplier (0.25 with glow on, so a little HDR survives), and encodes whatever this pass writes the same way. Read
+// raw, the frame came back as sRGB * 0.25 taken for linear light: mid tones crushed to near black, highlights
+// flattened, the ink frame's ID buffer under its threshold. So the frame is decoded to linear here and the output
+// is handed back linear (divided by the exposure the renderer applies again).
+uniform float compat_lum = 1.0;
+uniform float compat_exposure = 1.0;
+
+vec3 srgb_to_lin(vec3 c) {
+	c = max(c, vec3(0.0));
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+vec3 scr(vec2 uv, float lod) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return srgb_to_lin(textureLod(screen_tex, uv, lod).rgb / compat_lum);
+#else
+	return textureLod(screen_tex, uv, lod).rgb;
+#endif
+}
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -73,21 +102,26 @@ void fragment() {
 
 	// debug views (no early return in a Godot fragment function: chosen at the end)
 	vec3 dbg = vec3(0.0);
-	if (debug_view == 1) dbg = textureLod(screen_tex, uv, 0.0).rgb;
+	if (debug_view == 1) dbg = scr(uv, 0.0);
 	if (debug_view == 2) dbg = sky ? vec3(1.0, 0.0, 0.0) : vec3(fract(z), clamp(z / 40.0, 0.0, 1.0), 0.0);
 
 	// depth of field: a small disk of taps at a mip that grows with the circle of confusion
 	float coc = z > focus ? (z - focus) / max(z, 0.01) * dof_far * 6.0 : (focus - z) / max(focus, 0.01) * dof_near * 6.0;
 	coc = clamp(coc, 0.0, 1.0);
 	float lod = coc * dof_max;
-	vec3 col = textureLod(screen_tex, uv, 0.0).rgb;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// the browser renderer gives the screen copy no blurred mip levels: eight sharp taps far apart printed ghost
+	// copies of every bright edge, so the blur stays small there
+	lod = min(lod, 1.4);
+#endif
+	vec3 col = scr(uv, 0.0);
 	if (lod > 0.3) {
 		vec3 acc = vec3(0.0);
 		float rad = exp2(lod) * 1.1;
 		for (int i = 0; i < 8; i++) {
 			float a = float(i) * 2.39996 + 0.5;
 			float r = sqrt((float(i) + 0.5) / 8.0) * rad;
-			acc += textureLod(screen_tex, uv + vec2(cos(a), sin(a)) * r * px, max(lod - 1.0, 0.0)).rgb;
+			acc += scr(uv + vec2(cos(a), sin(a)) * r * px, max(lod - 1.0, 0.0));
 		}
 		col = mix(col, acc / 8.0, smoothstep(0.3, 1.2, lod));
 	}
@@ -112,10 +146,10 @@ void fragment() {
 	float haze = clamp((h_near + h_mid + h_far + mist) * (0.75 + 0.5 * drift) * haze_k, 0.0, 0.86);
 	if (!depth_ok) haze = 0.0;
 	haze *= 1.0 - smoothstep(1.2, 4.0, lum(col)) * 0.8;
-	vec3 hc = mix(haze_near, haze_far, smoothstep(10.0, 120.0, dist));
+	vec3 hc = mix(lin_col(haze_near), lin_col(haze_far), smoothstep(10.0, 120.0, dist));
 	vec3 ray = normalize(wp - CAMERA_POSITION_WORLD);
 	float redk = pow(max(dot(ray, normalize(red_dir)), 0.0), 3.0) * smoothstep(20.0, 120.0, dist);
-	hc = mix(hc, haze_red, redk * 0.55);
+	hc = mix(hc, lin_col(haze_red), redk * 0.55);
 	hc *= 1.0 + flash * 2.5;
 	col = mix(col, hc, haze);
 	if (debug_view == 3) dbg = vec3(haze, ink, coc);
@@ -137,7 +171,7 @@ void fragment() {
 	// bold black silhouette with its lit planes cut out in paper and screentone, on paper, with a paper halo
 	// that keeps it apart from the speed lines. Binary only: black, paper, or screentone dots, never grey.
 	if (ink_amount > 0.001) {
-		vec3 id = textureLod(screen_tex, uv, 0.0).rgb;
+		vec3 id = scr(uv, 0.0);
 		float is_subj = step(0.35, id.r);
 		vec2 fc = FRAGCOORD.xy / sc;
 		vec2 g = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * fc / 5.0;
@@ -152,7 +186,7 @@ void fragment() {
 		float near_s = 0.0;
 		for (int i = 0; i < 8; i++) {
 			float a = float(i) * 0.7854;
-			near_s = max(near_s, step(0.35, textureLod(screen_tex, uv + vec2(cos(a), sin(a)) * 6.0 * sc * px, 0.0).r));
+			near_s = max(near_s, step(0.35, scr(uv + vec2(cos(a), sin(a)) * 6.0 * sc * px, 0.0).r));
 		}
 		float halo = near_s * (1.0 - is_subj);
 		// background: paper cut by radial speed lines from the hit, the set's silhouettes in ink, splatter and spray
@@ -176,4 +210,7 @@ void fragment() {
 		col = mix(col, o, ink_amount);
 	}
 	ALBEDO = debug_view > 0 ? dbg : col;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO /= compat_exposure;
+#endif
 }
