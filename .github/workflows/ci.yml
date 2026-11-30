@@ -5,14 +5,38 @@ on:
   pull_request:
   workflow_dispatch:
 jobs:
-  test:
+  godot:
     runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.7.2
+      GODOT_LINUX_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot, check SHA-512
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          echo "${GODOT_LINUX_SHA512}  godot.zip" | sha512sum -c -
+          unzip -q godot.zip && mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot && rm godot.zip
+      - name: Import
+        run: ~/godot --headless --path . --import
+      - name: Look tests (data tables, facets, rigs, shaders)
+        run: ~/godot --headless --path . -s res://tests/run_tests.gd
+      - name: Slice tests (frame data, the hatch puzzle, the Gloss Alpha, the autopilot reaches every checkpoint)
+        run: ~/godot --headless --path . -s res://tests/run_slice_tests.gd
+      - name: Glitch checks over the whole autopilot run (camera, HUD text, feet)
+        run: ~/godot --headless --path . res://scenes/slice.tscn -- --auto --check --quit | tee check.log; grep "\[check\] summary" check.log
+  web-demo:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-demo
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: web-demo/package-lock.json
       - run: npm ci
       - name: Typecheck
         run: npm run typecheck
@@ -36,4 +60,4 @@ jobs:
         if: always()
         with:
           name: smoke-screenshots
-          path: test-results/
+          path: web-demo/test-results/

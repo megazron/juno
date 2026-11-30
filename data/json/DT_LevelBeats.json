@@ -1,0 +1,615 @@
+[
+ {
+  "Name": "1-1_00",
+  "Level": "1-1",
+  "Index": 0,
+  "Kind": "stage",
+  "Ref": "deckA",
+  "X": 0,
+  "Z": 1.6
+ },
+ {
+  "Name": "1-1_01",
+  "Level": "1-1",
+  "Index": 1,
+  "Kind": "cut",
+  "Ref": "cold_open"
+ },
+ {
+  "Name": "1-1_02",
+  "Level": "1-1",
+  "Index": 2,
+  "Kind": "goal",
+  "Text": "Get the passengers away from the hound"
+ },
+ {
+  "Name": "1-1_03",
+  "Level": "1-1",
+  "Index": 3,
+  "Kind": "wave",
+  "Text": "Dodge (Shift) its lunges. You cannot hurt it as Juno.",
+  "SpawnJson": "[{\"kind\":\"statue\",\"x\":-6,\"z\":-4},{\"kind\":\"hound\",\"x\":-5,\"z\":-8}]"
+ },
+ {
+  "Name": "1-1_04",
+  "Level": "1-1",
+  "Index": 4,
+  "Kind": "cut",
+  "Ref": "first_transform"
+ },
+ {
+  "Name": "1-1_05",
+  "Level": "1-1",
+  "Index": 5,
+  "Kind": "allow",
+  "Forms": [
+   "brawn"
+  ]
+ },
+ {
+  "Name": "1-1_06",
+  "Level": "1-1",
+  "Index": 6,
+  "Kind": "form",
+  "Ref": "brawn",
+  "Text": "Press 1: pull the thread"
+ },
+ {
+  "Name": "1-1_07",
+  "Level": "1-1",
+  "Index": 7,
+  "Kind": "cut",
+  "Ref": "building"
+ },
+ {
+  "Name": "1-1_08",
+  "Level": "1-1",
+  "Index": 8,
+  "Kind": "wave",
+  "Text": "Heavy attacks crack the lacquer coat. Free the lacquered passengers with heavies.",
+  "SpawnJson": "[{\"kind\":\"hound\",\"x\":-5,\"z\":-8},{\"kind\":\"hound\",\"x\":6,\"z\":-10,\"delay\":120},{\"kind\":\"statue\",\"x\":6,\"z\":3}]"
+ },
+ {
+  "Name": "1-1_09",
+  "Level": "1-1",
+  "Index": 9,
+  "Kind": "free",
+  "Text": "Free the lacquered passengers: heavy hits break the shell",
+  "Count": 2
+ },
+ {
+  "Name": "1-1_10",
+  "Level": "1-1",
+  "Index": 10,
+  "Kind": "set",
+  "Ref": "bigwave",
+  "Text": "THE BIG WAVE: hold Fortress (C) to plant, or you slide",
+  "Count": 420
+ },
+ {
+  "Name": "1-1_11",
+  "Level": "1-1",
+  "Index": 11,
+  "Kind": "wave",
+  "Text": "",
+  "SpawnJson": "[{\"kind\":\"hound\",\"x\":-10,\"z\":-12},{\"kind\":\"varnisher\",\"x\":8,\"z\":-12}]"
+ },
+ {
+  "Name": "1-1_12",
+  "Level": "1-1",
+  "Index": 12,
+  "Kind": "puzzle",
+  "Ref": "lever+gate",
+  "Text": ""
+ },
+ {
+  "Name": "1-1_13",
+  "Level": "1-1",
+  "Index": 13,
+  "Kind": "reach",
+  "Text": "Through the cargo door, to the wheelhouse stairs",
+  "X": 0,
+  "Z": -17,
+  "R": 2.2
+ },
+ {
+  "Name": "1-1_14",
+  "Level": "1-1",
+  "Index": 14,
+  "Kind": "stage",
+  "Ref": "deckB",
+  "X": 0,
+  "Z": 12
+ },
+ {
+  "Name": "1-1_15",
+  "Level": "1-1",
+  "Index": 15,
+  "Kind": "goal",
+  "Text": "Bring down the Gloss Alpha"
+ },
+ {
+  "Name": "1-1_16",
+  "Level": "1-1",
+  "Index": 16,
+  "Kind": "cut",
+  "Ref": "alpha_intro"
+ },
+ {
+  "Name": "1-1_17",
+  "Level": "1-1",
+  "Index": 17,
+  "Kind": "boss",
+  "Ref": "alpha"
+ },
+ {
+  "Name": "1-1_18",
+  "Level": "1-1",
+  "Index": 18,
+  "Kind": "cut",
+  "Ref": "alpha_down"
+ },
+ {
+  "Name": "1-1_19",
+  "Level": "1-1",
+  "Index": 19,
+  "Kind": "cut",
+  "Ref": "docked"
+ },
+ {
+  "Name": "1-2_00",
+  "Level": "1-2",
+  "Index": 0,
+  "Kind": "stage",
+  "Ref": "kilnA",
+  "X": 0,
+  "Z": 10
+ },
+ {
+  "Name": "1-2_01",
+  "Level": "1-2",
+  "Index": 1,
+  "Kind": "allow",
+  "Forms": [
+   "brawn"
+  ]
+ },
+ {
+  "Name": "1-2_02",
+  "Level": "1-2",
+  "Index": 2,
+  "Kind": "form",
+  "Ref": "brawn",
+  "Text": "Press 1: BRAWNSTONE"
+ },
+ {
+  "Name": "1-2_03",
+  "Level": "1-2",
+  "Index": 3,
+  "Kind": "cut",
+  "Ref": "hakka"
+ },
+ {
+  "Name": "1-2_04",
+  "Level": "1-2",
+  "Index": 4,
+  "Kind": "trial",
+  "Ref": "brawn",
+  "Text": "Raise three walls with Fault Slam (E)",
+  "Person": "Hakka-Ru",
+  "Count": 3,
+  "SpawnJson": "[]"
+ },
+ {
+  "Name": "1-2_05",
+  "Level": "1-2",
+  "Index": 5,
+  "Kind": "cut",
+  "Ref": "hakka_done"
+ },
+ {
+  "Name": "1-2_06",
+  "Level": "1-2",
+  "Index": 6,
+  "Kind": "cut",
+  "Ref": "kiln_row"
+ },
+ {
+  "Name": "1-2_07",
+  "Level": "1-2",
+  "Index": 7,
+  "Kind": "goal",
+  "Text": "Break through Kiln Row"
+ },
+ {
+  "Name": "1-2_08",
+  "Level": "1-2",
+  "Index": 8,
+  "Kind": "wave",
+  "Text": "A Varnisher roots you in lacquer: mash to break free",
+  "SpawnJson": "[{\"kind\":\"varnisher\",\"x\":-6,\"z\":-8},{\"kind\":\"hound\",\"x\":6,\"z\":-6}]"
+ },
+ {
+  "Name": "1-2_09",
+  "Level": "1-2",
+  "Index": 9,
+  "Kind": "puzzle",
+  "Ref": "gate",
+  "Text": "The rubble gate: Gate Charge (V)"
+ },
+ {
+  "Name": "1-2_10",
+  "Level": "1-2",
+  "Index": 10,
+  "Kind": "stage",
+  "Ref": "kilnB",
+  "X": 0,
+  "Z": 11
+ },
+ {
+  "Name": "1-2_11",
+  "Level": "1-2",
+  "Index": 11,
+  "Kind": "wave",
+  "Text": "Shellbacks block from the front: get behind them, or break the guard",
+  "SpawnJson": "[{\"kind\":\"shell\",\"x\":-4,\"z\":8},{\"kind\":\"shell\",\"x\":5,\"z\":7}]"
+ },
+ {
+  "Name": "1-2_12",
+  "Level": "1-2",
+  "Index": 12,
+  "Kind": "cut",
+  "Ref": "ixa"
+ },
+ {
+  "Name": "1-2_13",
+  "Level": "1-2",
+  "Index": 13,
+  "Kind": "trial",
+  "Ref": "onetwo",
+  "Text": "Bank three hits in Counter Stance (E)",
+  "Person": "Ixa Varr",
+  "Count": 3,
+  "SpawnJson": "[{\"kind\":\"hound\",\"x\":-2,\"z\":6},{\"kind\":\"hound\",\"x\":3,\"z\":6}]"
+ },
+ {
+  "Name": "1-2_14",
+  "Level": "1-2",
+  "Index": 14,
+  "Kind": "unlock",
+  "Ref": "onetwo",
+  "Person": "Ixa Varr"
+ },
+ {
+  "Name": "1-2_15",
+  "Level": "1-2",
+  "Index": 15,
+  "Kind": "cut",
+  "Ref": "ixa_done"
+ },
+ {
+  "Name": "1-2_16",
+  "Level": "1-2",
+  "Index": 16,
+  "Kind": "puzzle",
+  "Ref": "gong",
+  "Text": "Stop the conveyor: ring the gong across the pit with Bubble Shot (R)"
+ },
+ {
+  "Name": "1-2_17",
+  "Level": "1-2",
+  "Index": 17,
+  "Kind": "puzzle",
+  "Ref": "plate",
+  "Text": "The kiln shutter lifts while something heavy holds the plate: BRAWNSTONE (1), Fortress (hold C) on the plate"
+ },
+ {
+  "Name": "1-2_18",
+  "Level": "1-2",
+  "Index": 18,
+  "Kind": "reach",
+  "Text": "The shutter drops 2.5 s after the weight leaves: Rethread to 1-2 (2) and sprint under it. BRAWNSTONE is too tall to fit",
+  "X": 0,
+  "Z": 16.4,
+  "R": 1
+ },
+ {
+  "Name": "1-2_19",
+  "Level": "1-2",
+  "Index": 19,
+  "Kind": "stage",
+  "Ref": "kilnC",
+  "X": 0,
+  "Z": 12
+ },
+ {
+  "Name": "1-2_20",
+  "Level": "1-2",
+  "Index": 20,
+  "Kind": "goal",
+  "Text": "Break Foreman Brack"
+ },
+ {
+  "Name": "1-2_21",
+  "Level": "1-2",
+  "Index": 21,
+  "Kind": "cut",
+  "Ref": "brack_intro"
+ },
+ {
+  "Name": "1-2_22",
+  "Level": "1-2",
+  "Index": 22,
+  "Kind": "boss",
+  "Ref": "brack"
+ },
+ {
+  "Name": "1-2_23",
+  "Level": "1-2",
+  "Index": 23,
+  "Kind": "cut",
+  "Ref": "brack_down"
+ },
+ {
+  "Name": "1-3_00",
+  "Level": "1-3",
+  "Index": 0,
+  "Kind": "stage",
+  "Ref": "chimA",
+  "X": -6,
+  "Z": 12
+ },
+ {
+  "Name": "1-3_01",
+  "Level": "1-3",
+  "Index": 1,
+  "Kind": "allow",
+  "Forms": [
+   "brawn",
+   "onetwo"
+  ]
+ },
+ {
+  "Name": "1-3_02",
+  "Level": "1-3",
+  "Index": 2,
+  "Kind": "cut",
+  "Ref": "oreth"
+ },
+ {
+  "Name": "1-3_03",
+  "Level": "1-3",
+  "Index": 3,
+  "Kind": "trial",
+  "Ref": "uturn",
+  "Text": "Four Steam Cannon (E) hits on the foes behind you",
+  "Person": "Guildmaster Oreth",
+  "Count": 4,
+  "SpawnJson": "[{\"kind\":\"varnisher\",\"x\":-6,\"z\":4},{\"kind\":\"hound\",\"x\":0,\"z\":6}]"
+ },
+ {
+  "Name": "1-3_04",
+  "Level": "1-3",
+  "Index": 4,
+  "Kind": "unlock",
+  "Ref": "uturn",
+  "Person": "Guildmaster Oreth"
+ },
+ {
+  "Name": "1-3_05",
+  "Level": "1-3",
+  "Index": 5,
+  "Kind": "cut",
+  "Ref": "oreth_done"
+ },
+ {
+  "Name": "1-3_06",
+  "Level": "1-3",
+  "Index": 6,
+  "Kind": "puzzle",
+  "Ref": "valve",
+  "Text": "The steam gate: fire steam into the valve (U-TURN, E, steam loaded)"
+ },
+ {
+  "Name": "1-3_07",
+  "Level": "1-3",
+  "Index": 7,
+  "Kind": "puzzle",
+  "Ref": "plate",
+  "Text": "Hold the pressure plate as BRAWNSTONE (Fortress, hold C). A foam raft (U-TURN: V to foam, R on the water) carries U-TURN; BRAWNSTONE sinks it"
+ },
+ {
+  "Name": "1-3_08",
+  "Level": "1-3",
+  "Index": 8,
+  "Kind": "reach",
+  "Text": "Through the steam gate",
+  "X": 0,
+  "Z": -15,
+  "R": 2.4
+ },
+ {
+  "Name": "1-3_09",
+  "Level": "1-3",
+  "Index": 9,
+  "Kind": "stage",
+  "Ref": "chimB",
+  "X": 0,
+  "Z": 13
+ },
+ {
+  "Name": "1-3_10",
+  "Level": "1-3",
+  "Index": 10,
+  "Kind": "cut",
+  "Ref": "kites"
+ },
+ {
+  "Name": "1-3_11",
+  "Level": "1-3",
+  "Index": 11,
+  "Kind": "wave",
+  "Text": "Kite Drones dive and climb away: hit them as they come in, or knock them out of the air",
+  "SpawnJson": "[{\"kind\":\"varnisher\",\"x\":5,\"z\":10,\"delay\":120}]"
+ },
+ {
+  "Name": "1-3_12",
+  "Level": "1-3",
+  "Index": 12,
+  "Kind": "goal",
+  "Text": "Cross the pit"
+ },
+ {
+  "Name": "1-3_13",
+  "Level": "1-3",
+  "Index": 13,
+  "Kind": "cut",
+  "Ref": "chimney"
+ },
+ {
+  "Name": "1-3_14",
+  "Level": "1-3",
+  "Index": 14,
+  "Kind": "set",
+  "Ref": "chimney",
+  "Text": "RUN: cross the falling chimney before it breaks",
+  "Count": 720
+ },
+ {
+  "Name": "1-3_15",
+  "Level": "1-3",
+  "Index": 15,
+  "Kind": "reach",
+  "Text": "Off the chimney, onto the far kiln",
+  "X": 0,
+  "Z": -13,
+  "R": 2.6
+ },
+ {
+  "Name": "1-3_16",
+  "Level": "1-3",
+  "Index": 16,
+  "Kind": "stage",
+  "Ref": "chimC",
+  "X": 0,
+  "Z": 12
+ },
+ {
+  "Name": "1-3_17",
+  "Level": "1-3",
+  "Index": 17,
+  "Kind": "goal",
+  "Text": "Stop Varnish Knight Corr"
+ },
+ {
+  "Name": "1-3_18",
+  "Level": "1-3",
+  "Index": 18,
+  "Kind": "cut",
+  "Ref": "corr_intro"
+ },
+ {
+  "Name": "1-3_19",
+  "Level": "1-3",
+  "Index": 19,
+  "Kind": "boss",
+  "Ref": "corr"
+ },
+ {
+  "Name": "1-3_20",
+  "Level": "1-3",
+  "Index": 20,
+  "Kind": "cut",
+  "Ref": "corr_down"
+ },
+ {
+  "Name": "1-3_21",
+  "Level": "1-3",
+  "Index": 21,
+  "Kind": "cut",
+  "Ref": "brand"
+ },
+ {
+  "Name": "T-8_00",
+  "Level": "T-8",
+  "Index": 0,
+  "Kind": "stage",
+  "Ref": "mottA",
+  "X": 0,
+  "Z": 10
+ },
+ {
+  "Name": "T-8_01",
+  "Level": "T-8",
+  "Index": 1,
+  "Kind": "allow",
+  "Forms": [
+   "brawn",
+   "pintsize"
+  ]
+ },
+ {
+  "Name": "T-8_02",
+  "Level": "T-8",
+  "Index": 2,
+  "Kind": "cut",
+  "Ref": "pim"
+ },
+ {
+  "Name": "T-8_03",
+  "Level": "T-8",
+  "Index": 3,
+  "Kind": "trial",
+  "Ref": "pintsize",
+  "Text": "Three weak-point Dew Lances (E): wait for the wind-up, or shoot it in the back",
+  "Person": "Pim",
+  "Count": 3,
+  "SpawnJson": "[{\"kind\":\"hound\",\"x\":-3,\"z\":2},{\"kind\":\"shell\",\"x\":3,\"z\":0}]"
+ },
+ {
+  "Name": "T-8_04",
+  "Level": "T-8",
+  "Index": 4,
+  "Kind": "cut",
+  "Ref": "pim_done"
+ },
+ {
+  "Name": "T-8_05",
+  "Level": "T-8",
+  "Index": 5,
+  "Kind": "goal",
+  "Text": "Open the store and fill the water scale"
+ },
+ {
+  "Name": "T-8_06",
+  "Level": "T-8",
+  "Index": 6,
+  "Kind": "puzzle",
+  "Ref": "keyhole",
+  "Text": "The store is locked from inside. Something small could use the keyhole"
+ },
+ {
+  "Name": "T-8_07",
+  "Level": "T-8",
+  "Index": 7,
+  "Kind": "puzzle",
+  "Ref": "plate+trough",
+  "Text": "The scale needs water in the trough and a weight on the yard plate"
+ },
+ {
+  "Name": "T-8_08",
+  "Level": "T-8",
+  "Index": 8,
+  "Kind": "wave",
+  "Text": "Ride Along (V) inside the Shellback; hold V to seize it",
+  "SpawnJson": "[{\"kind\":\"shell\",\"x\":0,\"z\":-10},{\"kind\":\"hound\",\"x\":-4,\"z\":-9},{\"kind\":\"kite\",\"x\":4,\"z\":-9}]"
+ },
+ {
+  "Name": "T-8_09",
+  "Level": "T-8",
+  "Index": 9,
+  "Kind": "unlock",
+  "Ref": "pintsize",
+  "Person": "Pim"
+ }
+]

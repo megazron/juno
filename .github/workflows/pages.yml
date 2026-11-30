@@ -1,5 +1,7 @@
 name: Deploy to GitHub Pages
 # Manual only: the site is updated when a batch has been reviewed.
+# The site root is the Godot game (web export, single-threaded template, no special headers needed);
+# the earlier three.js game is built into /web-demo/.
 on:
   workflow_dispatch:
 permissions:
@@ -9,21 +11,56 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: true
+env:
+  GODOT_VERSION: 4.7.2
+  # SHA-512 of the official release files (from the release's SHA512-SUMS.txt), pinned here so a changed download fails
+  GODOT_LINUX_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+  GODOT_TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download Godot and the export templates, check SHA-512
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          mkdir -p ~/godot-dl && cd ~/godot-dl
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          echo "${GODOT_LINUX_SHA512}  godot.zip" | sha512sum -c -
+          echo "${GODOT_TEMPLATES_SHA512}  templates.tpz" | sha512sum -c -
+          unzip -q godot.zip && mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot && chmod +x godot
+          T=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$T"
+          unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/web_nothreads_debug.zip templates/version.txt -d "$T"
+          ls -la "$T"
+      - name: Import and test the Godot project
+        run: |
+          ~/godot-dl/godot --headless --path . --import
+          ~/godot-dl/godot --headless --path . -s res://tests/run_tests.gd
+          ~/godot-dl/godot --headless --path . -s res://tests/run_slice_tests.gd
+      - name: Export the slice for the browser
+        run: |
+          # the browser build opens on the playable slice (the desktop project opens on the look test)
+          sed -i 's|run/main_scene="res://scenes/look_test.tscn"|run/main_scene="res://scenes/slice.tscn"|' project.godot
+          mkdir -p _site
+          ~/godot-dl/godot --headless --path . --export-release "Web" "$GITHUB_WORKSPACE/_site/index.html"
+          ls -la _site
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run build
+          cache-dependency-path: web-demo/package-lock.json
+      - name: Build the three.js demo into /web-demo/
+        working-directory: web-demo
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          cp -r dist "$GITHUB_WORKSPACE/_site/web-demo"
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: _site
   deploy:
     needs: build
     runs-on: ubuntu-latest

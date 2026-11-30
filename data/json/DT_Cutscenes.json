@@ -1,0 +1,178 @@
+[
+ {
+  "Name": "cold_open",
+  "Level": "1-1",
+  "Music": "cold_open",
+  "Shots": 6,
+  "Frames": 1000,
+  "ShotsJson": "[{\"f\":220,\"from\":[36,15,46],\"to\":[22,9,30],\"look\":[0,1.5,0],\"fov\":40,\"line\":\"c1\",\"cast\":[{\"who\":\"juno\",\"g\":\"look_up\",\"look\":[60,48,-30]}]},{\"f\":170,\"from\":[-0.8,0.15,2.1],\"to\":[-0.6,0.05,1.7],\"look\":\"light\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":50,\"line\":\"c2\",\"cast\":[{\"who\":\"juno\",\"g\":\"look_up\",\"look\":\"light\"},{\"who\":\"juno\",\"g\":\"point\",\"look\":\"light\",\"at\":50},{\"who\":\"juno\",\"g\":\"flinch\",\"look\":\"light\",\"at\":140}]},{\"f\":150,\"from\":[0.1,0.95,4.6],\"to\":[0.25,0.8,3.8],\"look\":[1,0.45,1.6],\"fov\":40,\"line\":\"c3\",\"cast\":[{\"who\":\"juno\",\"g\":\"flinch\",\"look\":\"face:ennis\"},{\"who\":\"juno\",\"g\":\"kneel_over\",\"look\":\"face:ennis\",\"at\":40},{\"who\":\"ennis\",\"g\":\"lie\",\"look\":null},{\"who\":\"ennis\",\"g\":\"lie_reach\",\"look\":null,\"at\":30}]},{\"f\":190,\"from\":[0.55,0.55,-0.7],\"to\":[0.75,0.5,-0.35],\"look\":[0.75,0.5,1.6],\"fov\":40,\"line\":\"c4\",\"cast\":[{\"who\":\"juno\",\"g\":\"kneel_over\",\"look\":\"face:ennis\"},{\"who\":\"ennis\",\"g\":\"lie_reach\",\"look\":null},{\"who\":\"ennis\",\"g\":\"lie\",\"look\":null,\"at\":120}]},{\"f\":120,\"from\":[1,0.8,2.7],\"to\":[0.8,0.72,2.4],\"look\":\"wrist\",\"fov\":26,\"cast\":[{\"who\":\"juno\",\"g\":\"kneel_wrist\",\"look\":\"wrist\"}]},{\"f\":150,\"from\":[1.55,0.64,1.3],\"to\":[1.4,0.66,1.42],\"look\":\"face:juno\",\"fov\":25,\"line\":\"c5\",\"cast\":[{\"who\":\"juno\",\"g\":\"kneel\",\"look\":[2.6,0.85,1.45]},{\"who\":\"juno\",\"g\":\"kneel_hurt\",\"look\":[3,0.8,1.6],\"at\":110}]}]"
+ },
+ {
+  "Name": "first_transform",
+  "Level": "1-1",
+  "Music": "transform",
+  "Shots": 2,
+  "Frames": 290,
+  "ShotsJson": "[{\"f\":130,\"from\":[0.7,0.2,2.2],\"to\":[0.55,0.15,1.8],\"look\":\"face:boss\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":46,\"line\":\"t1\",\"cast\":[{\"who\":\"juno\",\"g\":\"guard_up\",\"look\":\"face:boss\"}]},{\"f\":160,\"from\":[0.35,0.05,1.3],\"to\":[0.25,0,1],\"look\":\"face:juno\",\"mode\":\"cu\",\"who\":\"juno\",\"fov\":38,\"line\":\"t2\",\"cast\":[{\"who\":\"juno\",\"g\":\"hold_wrist_up\",\"look\":\"wrist\"},{\"who\":\"juno\",\"g\":\"fists\",\"look\":\"face:boss\",\"at\":95}]}]"
+ },
+ {
+  "Name": "building",
+  "Level": "1-1",
+  "Music": "",
+  "Shots": 1,
+  "Frames": 150,
+  "ShotsJson": "[{\"f\":150,\"from\":[0.9,-0.2,2.1],\"to\":[0.65,-0.28,1.6],\"look\":\"face:juno\",\"mode\":\"cu\",\"who\":\"juno\",\"fov\":46,\"slow\":0.6,\"line\":\"t3\",\"cast\":[{\"who\":\"juno\",\"g\":\"wrist\",\"look\":\"wrist\"},{\"who\":\"juno\",\"g\":\"arms_wide\",\"look\":null,\"at\":45},{\"who\":\"juno\",\"g\":\"shout\",\"look\":\"face:boss\",\"at\":100}]}]"
+ },
+ {
+  "Name": "alpha_intro",
+  "Level": "1-1",
+  "Music": "boss_intro",
+  "Shots": 2,
+  "Frames": 280,
+  "ShotsJson": "[{\"f\":130,\"from\":[9,2.5,3],\"to\":[6,4.5,-2],\"look\":[0,4.6,-15],\"fov\":44,\"line\":\"a1\",\"cast\":[{\"who\":\"juno\",\"g\":\"guard_up\",\"look\":[0,5,-15]}]},{\"f\":150,\"from\":[1.2,0.5,2.6],\"to\":[0.9,0.35,2.2],\"look\":\"face:boss\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":40,\"slow\":0.5,\"line\":\"a2\",\"cast\":[{\"who\":\"juno\",\"g\":\"guard_up\",\"look\":\"face:boss\"}]}]"
+ },
+ {
+  "Name": "alpha_down",
+  "Level": "1-1",
+  "Music": "boss_defeat",
+  "Shots": 1,
+  "Frames": 150,
+  "ShotsJson": "[{\"f\":150,\"from\":[1.3,0.6,2.4],\"to\":[1,0.5,2],\"look\":\"face:boss\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":40,\"slow\":0.35,\"line\":\"a3\",\"cast\":[{\"who\":\"juno\",\"g\":\"slump\",\"look\":\"face:boss\"}]}]"
+ },
+ {
+  "Name": "docked",
+  "Level": "1-1",
+  "Music": "",
+  "Shots": 2,
+  "Frames": 370,
+  "ShotsJson": "[{\"f\":200,\"from\":[-10,8,20],\"to\":[-16,12,30],\"look\":\"player\",\"fov\":44,\"line\":\"d1\",\"cast\":[{\"who\":\"juno\",\"g\":\"look_up\",\"look\":[-30,8,40]}]},{\"f\":170,\"from\":[0.3,0.05,1.25],\"to\":[0.22,0,1],\"look\":\"face:juno\",\"mode\":\"cu\",\"who\":\"juno\",\"fov\":38,\"line\":\"d2\",\"cast\":[{\"who\":\"juno\",\"g\":\"hand_chest\",\"look\":[-30,3,40]},{\"who\":\"juno\",\"g\":\"slump\",\"look\":null,\"at\":100}]}]"
+ },
+ {
+  "Name": "pim",
+  "Level": "T-8",
+  "Music": "memory",
+  "Shots": 2,
+  "Frames": 390,
+  "ShotsJson": "[{\"f\":190,\"from\":[1.9,0.75,10.9],\"to\":[1.6,0.6,10.5],\"look\":\"face:npc\",\"fov\":34,\"line\":\"pm1\",\"cast\":[{\"who\":\"juno\",\"g\":\"look_up\",\"look\":[0.6,3,5]},{\"who\":\"juno\",\"g\":\"kneel\",\"look\":\"face:npc\",\"at\":60},{\"who\":\"npc\",\"g\":\"point\",\"look\":\"face:juno\"}]},{\"f\":200,\"from\":[0.98,0.13,8.8],\"to\":[0.92,0.1,8.68],\"look\":[0.6,0.035,8.2],\"fov\":18,\"line\":\"pm2\",\"cast\":[{\"who\":\"npc\",\"g\":\"lecture\",\"look\":\"face:juno\"},{\"who\":\"npc\",\"g\":\"cross\",\"look\":\"face:juno\",\"at\":110},{\"who\":\"juno\",\"g\":\"kneel\",\"look\":\"face:npc\"}]}]"
+ },
+ {
+  "Name": "pim_done",
+  "Level": "T-8",
+  "Music": "memory",
+  "Shots": 1,
+  "Frames": 200,
+  "ShotsJson": "[{\"f\":200,\"from\":[1,0.14,8.85],\"to\":[0.93,0.1,8.7],\"look\":\"face:npc\",\"fov\":18,\"line\":\"pm3\",\"cast\":[{\"who\":\"npc\",\"g\":\"hand_chest\",\"look\":\"face:juno\"},{\"who\":\"npc\",\"g\":\"bow\",\"look\":\"face:juno\",\"at\":130}]}]"
+ },
+ {
+  "Name": "hakka",
+  "Level": "1-2",
+  "Music": "memory",
+  "Shots": 2,
+  "Frames": 320,
+  "ShotsJson": "[{\"f\":170,\"from\":[1.6,0.6,3.4],\"to\":[1.3,0.5,2.9],\"look\":\"face:npc\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":42,\"line\":\"h1\",\"cast\":[{\"who\":\"npc\",\"g\":\"point\",\"look\":\"face:juno\"},{\"who\":\"npc\",\"g\":\"cross\",\"look\":\"face:juno\",\"at\":90},{\"who\":\"juno\",\"g\":\"none\",\"look\":\"face:npc\"}]},{\"f\":150,\"from\":[0.5,0.1,2.6],\"to\":[0.35,0.05,2.1],\"look\":\"face:npc\",\"mode\":\"cu\",\"who\":\"npc\",\"fov\":38,\"line\":\"h2\",\"cast\":[{\"who\":\"npc\",\"g\":\"lecture\",\"look\":\"face:juno\"},{\"who\":\"npc\",\"g\":\"arms_wide\",\"look\":\"face:juno\",\"at\":80}]}]"
+ },
+ {
+  "Name": "hakka_done",
+  "Level": "1-2",
+  "Music": "memory",
+  "Shots": 1,
+  "Frames": 160,
+  "ShotsJson": "[{\"f\":160,\"from\":[1.4,0.5,3],\"to\":[1.1,0.4,2.5],\"look\":\"face:npc\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":40,\"line\":\"h3\",\"cast\":[{\"who\":\"npc\",\"g\":\"hand_chest\",\"look\":\"face:juno\"},{\"who\":\"npc\",\"g\":\"bow\",\"look\":null,\"at\":100},{\"who\":\"juno\",\"g\":\"bow\",\"look\":null,\"at\":115}]}]"
+ },
+ {
+  "Name": "kiln_row",
+  "Level": "1-2",
+  "Music": "",
+  "Shots": 2,
+  "Frames": 300,
+  "ShotsJson": "[{\"f\":170,\"from\":[1.3,-0.45,3.4],\"to\":[1,-0.5,2.9],\"look\":[0,9,-17],\"mode\":\"ots\",\"who\":\"juno\",\"fov\":38,\"line\":\"k1\",\"cast\":[{\"who\":\"juno\",\"g\":\"none\",\"look\":[0,4,-16]}]},{\"f\":130,\"from\":[0.5,-0.2,2.2],\"to\":[0.35,-0.25,1.8],\"look\":\"face:juno\",\"mode\":\"cu\",\"who\":\"juno\",\"fov\":40,\"line\":\"k2\",\"cast\":[{\"who\":\"juno\",\"g\":\"fists\",\"look\":[0,4,-16]}]}]"
+ },
+ {
+  "Name": "ixa",
+  "Level": "1-2",
+  "Music": "memory",
+  "Shots": 2,
+  "Frames": 310,
+  "ShotsJson": "[{\"f\":160,\"from\":[1.2,0.4,2.8],\"to\":[0.9,0.3,2.3],\"look\":\"face:npc\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":42,\"line\":\"i1\",\"cast\":[{\"who\":\"npc\",\"g\":\"stance\",\"look\":\"face:juno\"},{\"who\":\"npc\",\"g\":\"lecture\",\"look\":\"face:juno\",\"at\":70},{\"who\":\"juno\",\"g\":\"none\",\"look\":\"face:npc\"}]},{\"f\":150,\"from\":[0.4,0.05,1.7],\"to\":[0.3,0,1.35],\"look\":\"face:npc\",\"mode\":\"cu\",\"who\":\"npc\",\"fov\":36,\"line\":\"i2\",\"cast\":[{\"who\":\"npc\",\"g\":\"guard_up\",\"look\":\"face:juno\"},{\"who\":\"npc\",\"g\":\"stance\",\"look\":\"face:juno\",\"at\":90}]}]"
+ },
+ {
+  "Name": "ixa_done",
+  "Level": "1-2",
+  "Music": "memory",
+  "Shots": 1,
+  "Frames": 150,
+  "ShotsJson": "[{\"f\":150,\"from\":[0.4,0.05,1.7],\"to\":[0.3,0,1.4],\"look\":\"face:npc\",\"mode\":\"cu\",\"who\":\"npc\",\"fov\":36,\"line\":\"i3\",\"cast\":[{\"who\":\"npc\",\"g\":\"cross\",\"look\":\"face:juno\"},{\"who\":\"npc\",\"g\":\"bow\",\"look\":null,\"at\":100}]}]"
+ },
+ {
+  "Name": "brack_intro",
+  "Level": "1-2",
+  "Music": "boss_intro",
+  "Shots": 2,
+  "Frames": 280,
+  "ShotsJson": "[{\"f\":160,\"from\":[0.6,0,3.2],\"to\":[0.4,-0.05,2.6],\"look\":\"face:boss\",\"mode\":\"cu\",\"who\":\"boss\",\"fov\":40,\"line\":\"b1\",\"cast\":[{\"who\":\"juno\",\"g\":\"stance\",\"look\":\"face:boss\"}]},{\"f\":120,\"from\":[0.4,0,1.5],\"to\":[0.3,-0.02,1.2],\"look\":\"face:juno\",\"mode\":\"cu\",\"who\":\"juno\",\"fov\":38,\"line\":\"b2\",\"cast\":[{\"who\":\"juno\",\"g\":\"guard_up\",\"look\":\"face:boss\"}]}]"
+ },
+ {
+  "Name": "brack_down",
+  "Level": "1-2",
+  "Music": "boss_defeat",
+  "Shots": 1,
+  "Frames": 150,
+  "ShotsJson": "[{\"f\":150,\"from\":[1.3,0.5,2.6],\"to\":[1,0.4,2.2],\"look\":\"face:boss\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":40,\"slow\":0.4,\"line\":\"b3\",\"cast\":[{\"who\":\"juno\",\"g\":\"slump\",\"look\":\"face:boss\"}]}]"
+ },
+ {
+  "Name": "oreth",
+  "Level": "1-3",
+  "Music": "memory",
+  "Shots": 2,
+  "Frames": 310,
+  "ShotsJson": "[{\"f\":170,\"from\":[1.4,0.5,3],\"to\":[1.1,0.4,2.5],\"look\":\"face:npc\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":42,\"line\":\"o1\",\"cast\":[{\"who\":\"npc\",\"g\":\"arms_wide\",\"look\":\"face:juno\"},{\"who\":\"npc\",\"g\":\"turn_back\",\"look\":null,\"at\":100},{\"who\":\"juno\",\"g\":\"none\",\"look\":\"face:npc\"}]},{\"f\":140,\"from\":[0.4,0.05,1.7],\"to\":[0.3,0,1.4],\"look\":\"face:npc\",\"mode\":\"cu\",\"who\":\"npc\",\"fov\":36,\"line\":\"o2\",\"cast\":[{\"who\":\"npc\",\"g\":\"point\",\"look\":[-6,1.2,4]},{\"who\":\"npc\",\"g\":\"lecture\",\"look\":\"face:juno\",\"at\":70}]}]"
+ },
+ {
+  "Name": "oreth_done",
+  "Level": "1-3",
+  "Music": "memory",
+  "Shots": 1,
+  "Frames": 150,
+  "ShotsJson": "[{\"f\":150,\"from\":[0.4,0.05,1.8],\"to\":[0.3,0,1.45],\"look\":\"face:npc\",\"mode\":\"cu\",\"who\":\"npc\",\"fov\":36,\"line\":\"o3\",\"cast\":[{\"who\":\"npc\",\"g\":\"arms_wide\",\"look\":\"face:juno\"},{\"who\":\"npc\",\"g\":\"offer\",\"look\":\"face:juno\",\"at\":80}]}]"
+ },
+ {
+  "Name": "chimney",
+  "Level": "1-3",
+  "Music": "setpiece",
+  "Shots": 1,
+  "Frames": 150,
+  "ShotsJson": "[{\"f\":150,\"from\":[10,4,10],\"to\":[6,10,4],\"look\":[0,14,-16],\"fov\":46,\"line\":\"ch1\",\"cast\":[{\"who\":\"juno\",\"g\":\"point\",\"look\":[0,14,-16]},{\"who\":\"juno\",\"g\":\"flinch\",\"look\":[0,8,-16],\"at\":100}]}]"
+ },
+ {
+  "Name": "kites",
+  "Level": "1-3",
+  "Music": "boss_intro",
+  "Shots": 2,
+  "Frames": 210,
+  "ShotsJson": "[{\"f\":110,\"from\":[0.9,-0.5,2.6],\"to\":[0.5,-0.35,1.7],\"look\":\"face:boss\",\"mode\":\"cu\",\"who\":\"boss\",\"fov\":34,\"slow\":0.5,\"cast\":[{\"who\":\"juno\",\"g\":\"look_up\",\"look\":\"face:boss\"}]},{\"f\":100,\"from\":[-0.7,0.2,2],\"to\":[-0.55,0.15,1.7],\"look\":\"face:boss\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":44,\"cast\":[{\"who\":\"juno\",\"g\":\"look_up\",\"look\":\"face:boss\"},{\"who\":\"juno\",\"g\":\"guard_up\",\"look\":\"face:boss\",\"at\":45}]}]"
+ },
+ {
+  "Name": "corr_intro",
+  "Level": "1-3",
+  "Music": "boss_intro",
+  "Shots": 2,
+  "Frames": 300,
+  "ShotsJson": "[{\"f\":170,\"from\":[-0.7,-0.22,2],\"to\":[-0.55,-0.25,1.6],\"look\":\"face:boss\",\"mode\":\"cu\",\"who\":\"boss\",\"fov\":36,\"slow\":0.6,\"line\":\"v1\",\"cast\":[{\"who\":\"juno\",\"g\":\"stance\",\"look\":\"face:boss\"}]},{\"f\":130,\"from\":[0.4,0,1.5],\"to\":[0.3,-0.02,1.2],\"look\":\"face:juno\",\"mode\":\"cu\",\"who\":\"juno\",\"fov\":38,\"line\":\"v2\",\"cast\":[{\"who\":\"juno\",\"g\":\"fists\",\"look\":\"face:boss\"}]}]"
+ },
+ {
+  "Name": "corr_down",
+  "Level": "1-3",
+  "Music": "boss_defeat",
+  "Shots": 1,
+  "Frames": 170,
+  "ShotsJson": "[{\"f\":170,\"from\":[1.3,0.5,2.6],\"to\":[1,0.4,2.2],\"look\":\"face:boss\",\"mode\":\"ots\",\"who\":\"juno\",\"fov\":40,\"slow\":0.3,\"line\":\"v3\",\"cast\":[{\"who\":\"juno\",\"g\":\"none\",\"look\":\"face:boss\"}]}]"
+ },
+ {
+  "Name": "brand",
+  "Level": "1-3",
+  "Music": "brand",
+  "Shots": 3,
+  "Frames": 520,
+  "ShotsJson": "[{\"f\":160,\"from\":[0,6,14],\"to\":[0,5.6,9],\"look\":\"screen\",\"fov\":40,\"line\":\"s1\",\"cast\":[{\"who\":\"sevh\",\"g\":\"hand_chest\",\"look\":null},{\"who\":\"juno\",\"g\":\"look_up\",\"look\":\"screen\"}]},{\"f\":190,\"from\":[0,6,6],\"to\":[0,6,2.5],\"look\":\"screen\",\"fov\":34,\"line\":\"s2\",\"cast\":[{\"who\":\"sevh\",\"g\":\"offer\",\"look\":null},{\"who\":\"sevh\",\"g\":\"point\",\"look\":null,\"at\":110}]},{\"f\":170,\"from\":[0.35,0.05,1.3],\"to\":[0.25,0,1.05],\"look\":\"face:juno\",\"mode\":\"cu\",\"who\":\"juno\",\"fov\":38,\"line\":\"s3\",\"cast\":[{\"who\":\"juno\",\"g\":\"look_up\",\"look\":\"screen\"},{\"who\":\"juno\",\"g\":\"wrist\",\"look\":\"wrist\",\"at\":90}]}]"
+ }
+]

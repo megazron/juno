@@ -1,0 +1,962 @@
+[
+ {
+  "Name": "brawn_name_1",
+  "Form": "brawn",
+  "Kind": "name",
+  "Say": "BRAWNSTONE!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/brawn_name.mp3"
+ },
+ {
+  "Name": "brawn_atk_1",
+  "Form": "brawn",
+  "Kind": "atk",
+  "Say": "Knock, knock!",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/brawn_atk.mp3"
+ },
+ {
+  "Name": "brawn_atk_2",
+  "Form": "brawn",
+  "Kind": "atk",
+  "Say": "Coming through. Mind the wall!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/brawn_atk_2.mp3"
+ },
+ {
+  "Name": "brawn_heavy_1",
+  "Form": "brawn",
+  "Kind": "heavy",
+  "Say": "Brick. By. Brick!",
+  "Emotion": "angry",
+  "VoFile": "audio/vo/forms/brawn_heavy.mp3"
+ },
+ {
+  "Name": "brawn_super_1",
+  "Form": "brawn",
+  "Kind": "super",
+  "Say": "Demolition Day!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/brawn_super.mp3"
+ },
+ {
+  "Name": "brawn_hurt_1",
+  "Form": "brawn",
+  "Kind": "hurt",
+  "Say": "Ow. Okay. Rebuilding.",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/brawn_hurt.mp3"
+ },
+ {
+  "Name": "brawn_low_1",
+  "Form": "brawn",
+  "Kind": "low",
+  "Say": "I'm crumbling here!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/brawn_low.mp3"
+ },
+ {
+  "Name": "brawn_quip_1",
+  "Form": "brawn",
+  "Kind": "quip",
+  "Say": "Set in stone.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/brawn_quip.mp3"
+ },
+ {
+  "Name": "onetwo_name_1",
+  "Form": "onetwo",
+  "Kind": "name",
+  "Say": "One, TWO!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/onetwo_name.mp3"
+ },
+ {
+  "Name": "onetwo_atk_1",
+  "Form": "onetwo",
+  "Kind": "atk",
+  "Say": "Jab, jab... boom.",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/onetwo_atk.mp3"
+ },
+ {
+  "Name": "onetwo_atk_2",
+  "Form": "onetwo",
+  "Kind": "atk",
+  "Say": "Bubble first. Rules are rules!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/onetwo_atk_2.mp3"
+ },
+ {
+  "Name": "onetwo_heavy_1",
+  "Form": "onetwo",
+  "Kind": "heavy",
+  "Say": "Read you like a scoreboard!",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/onetwo_heavy.mp3"
+ },
+ {
+  "Name": "onetwo_super_1",
+  "Form": "onetwo",
+  "Kind": "super",
+  "Say": "Cavitation Storm!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/onetwo_super.mp3"
+ },
+ {
+  "Name": "onetwo_hurt_1",
+  "Form": "onetwo",
+  "Kind": "hurt",
+  "Say": "Hey! That's a foul!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/onetwo_hurt.mp3"
+ },
+ {
+  "Name": "onetwo_low_1",
+  "Form": "onetwo",
+  "Kind": "low",
+  "Say": "Ref? Ref! Anyone?",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/onetwo_low.mp3"
+ },
+ {
+  "Name": "onetwo_quip_1",
+  "Form": "onetwo",
+  "Kind": "quip",
+  "Say": "And the crowd goes wild!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/onetwo_quip.mp3"
+ },
+ {
+  "Name": "rush_name_1",
+  "Form": "rush",
+  "Kind": "name",
+  "Say": "RUSH HOUR!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/rush_name.mp3"
+ },
+ {
+  "Name": "rush_atk_1",
+  "Form": "rush",
+  "Kind": "atk",
+  "Say": "Too slow!",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/rush_atk.mp3"
+ },
+ {
+  "Name": "rush_atk_2",
+  "Form": "rush",
+  "Kind": "atk",
+  "Say": "Keep moving, keep moving!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/rush_atk_2.mp3"
+ },
+ {
+  "Name": "rush_move_1",
+  "Form": "rush",
+  "Kind": "move",
+  "Say": "Beep beep, coming through!",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/rush_move.mp3"
+ },
+ {
+  "Name": "rush_super_1",
+  "Form": "rush",
+  "Kind": "super",
+  "Say": "Gridlock!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/rush_super.mp3"
+ },
+ {
+  "Name": "rush_hurt_1",
+  "Form": "rush",
+  "Kind": "hurt",
+  "Say": "Ugh, I've gone all gooey.",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/rush_hurt.mp3"
+ },
+ {
+  "Name": "rush_low_1",
+  "Form": "rush",
+  "Kind": "low",
+  "Say": "Can't stop, can't stop!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/rush_low.mp3"
+ },
+ {
+  "Name": "rush_quip_1",
+  "Form": "rush",
+  "Kind": "quip",
+  "Say": "Rush hour never ends.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/rush_quip.mp3"
+ },
+ {
+  "Name": "uturn_name_1",
+  "Form": "uturn",
+  "Kind": "name",
+  "Say": "U-TURN!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/uturn_name.mp3"
+ },
+ {
+  "Name": "uturn_atk_1",
+  "Form": "uturn",
+  "Kind": "atk",
+  "Say": "Don't look, I'm aiming!",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/uturn_atk.mp3"
+ },
+ {
+  "Name": "uturn_atk_2",
+  "Form": "uturn",
+  "Kind": "atk",
+  "Say": "Full steam behind me!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/uturn_atk_2.mp3"
+ },
+ {
+  "Name": "uturn_heavy_1",
+  "Form": "uturn",
+  "Kind": "heavy",
+  "Say": "Foam, steam or tar? Yes.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/uturn_heavy.mp3"
+ },
+ {
+  "Name": "uturn_super_1",
+  "Form": "uturn",
+  "Kind": "super",
+  "Say": "Full Boil!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/uturn_super.mp3"
+ },
+ {
+  "Name": "uturn_hurt_1",
+  "Form": "uturn",
+  "Kind": "hurt",
+  "Say": "Hot, hot, hot!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/uturn_hurt.mp3"
+ },
+ {
+  "Name": "uturn_low_1",
+  "Form": "uturn",
+  "Kind": "low",
+  "Say": "Pressure's dropping!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/uturn_low.mp3"
+ },
+ {
+  "Name": "uturn_quip_1",
+  "Form": "uturn",
+  "Kind": "quip",
+  "Say": "I fight backwards. It's a whole thing.",
+  "Emotion": "dry",
+  "VoFile": "audio/vo/forms/uturn_quip.mp3"
+ },
+ {
+  "Name": "hangtime_name_1",
+  "Form": "hangtime",
+  "Kind": "name",
+  "Say": "HANGTIME!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/hangtime_name.mp3"
+ },
+ {
+  "Name": "hangtime_atk_1",
+  "Form": "hangtime",
+  "Kind": "atk",
+  "Say": "Stick around!",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/hangtime_atk.mp3"
+ },
+ {
+  "Name": "hangtime_move_1",
+  "Form": "hangtime",
+  "Kind": "move",
+  "Say": "Line's up!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/hangtime_move.mp3"
+ },
+ {
+  "Name": "hangtime_move_2",
+  "Form": "hangtime",
+  "Kind": "move",
+  "Say": "Whee... I mean, tactical swing.",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/hangtime_move_2.mp3"
+ },
+ {
+  "Name": "hangtime_super_1",
+  "Form": "hangtime",
+  "Kind": "super",
+  "Say": "Hammock!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/hangtime_super.mp3"
+ },
+ {
+  "Name": "hangtime_hurt_1",
+  "Form": "hangtime",
+  "Kind": "hurt",
+  "Say": "Lost my line!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/hangtime_hurt.mp3"
+ },
+ {
+  "Name": "hangtime_low_1",
+  "Form": "hangtime",
+  "Kind": "low",
+  "Say": "Don't look down, don't look down!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/hangtime_low.mp3"
+ },
+ {
+  "Name": "hangtime_quip_1",
+  "Form": "hangtime",
+  "Kind": "quip",
+  "Say": "Never touch the floor.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/hangtime_quip.mp3"
+ },
+ {
+  "Name": "airmail_name_1",
+  "Form": "airmail",
+  "Kind": "name",
+  "Say": "AIRMAIL!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/airmail_name.mp3"
+ },
+ {
+  "Name": "airmail_atk_1",
+  "Form": "airmail",
+  "Kind": "atk",
+  "Say": "Special delivery!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/airmail_atk.mp3"
+ },
+ {
+  "Name": "airmail_atk_2",
+  "Form": "airmail",
+  "Kind": "atk",
+  "Say": "First class, coming down!",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/airmail_atk_2.mp3"
+ },
+ {
+  "Name": "airmail_move_1",
+  "Form": "airmail",
+  "Kind": "move",
+  "Say": "Riding the wind lane!",
+  "Emotion": "wonder",
+  "VoFile": "audio/vo/forms/airmail_move.mp3"
+ },
+ {
+  "Name": "airmail_super_1",
+  "Form": "airmail",
+  "Kind": "super",
+  "Say": "Tornado!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/airmail_super.mp3"
+ },
+ {
+  "Name": "airmail_hurt_1",
+  "Form": "airmail",
+  "Kind": "hurt",
+  "Say": "Ugh, turbulence!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/airmail_hurt.mp3"
+ },
+ {
+  "Name": "airmail_low_1",
+  "Form": "airmail",
+  "Kind": "low",
+  "Say": "Losing altitude!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/airmail_low.mp3"
+ },
+ {
+  "Name": "airmail_quip_1",
+  "Form": "airmail",
+  "Kind": "quip",
+  "Say": "Postage paid.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/airmail_quip.mp3"
+ },
+ {
+  "Name": "fortify_name_1",
+  "Form": "fortify",
+  "Kind": "name",
+  "Say": "4TIFY!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/fortify_name.mp3"
+ },
+ {
+  "Name": "fortify_atk_1",
+  "Form": "fortify",
+  "Kind": "atk",
+  "Say": "Wall! Wall! Stairs!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/fortify_atk.mp3"
+ },
+ {
+  "Name": "fortify_atk_2",
+  "Form": "fortify",
+  "Kind": "atk",
+  "Say": "Building you a nice little cage.",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/fortify_atk_2.mp3"
+ },
+ {
+  "Name": "fortify_move_1",
+  "Form": "fortify",
+  "Kind": "move",
+  "Say": "Shelter's up. Get in!",
+  "Emotion": "urgent",
+  "VoFile": "audio/vo/forms/fortify_move.mp3"
+ },
+ {
+  "Name": "fortify_super_1",
+  "Form": "fortify",
+  "Kind": "super",
+  "Say": "Hopper City!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/fortify_super.mp3"
+ },
+ {
+  "Name": "fortify_hurt_1",
+  "Form": "fortify",
+  "Kind": "hurt",
+  "Say": "My tower! I just built that!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/fortify_hurt.mp3"
+ },
+ {
+  "Name": "fortify_low_1",
+  "Form": "fortify",
+  "Kind": "low",
+  "Say": "Foundations are cracking!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/fortify_low.mp3"
+ },
+ {
+  "Name": "fortify_quip_1",
+  "Form": "fortify",
+  "Kind": "quip",
+  "Say": "Guests welcome. You're not a guest.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/fortify_quip.mp3"
+ },
+ {
+  "Name": "loophole_name_1",
+  "Form": "loophole",
+  "Kind": "name",
+  "Say": "LOOPHOLE!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/loophole_name.mp3"
+ },
+ {
+  "Name": "loophole_atk_1",
+  "Form": "loophole",
+  "Kind": "atk",
+  "Say": "Through you, not around you!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/loophole_atk.mp3"
+ },
+ {
+  "Name": "loophole_atk_2",
+  "Form": "loophole",
+  "Kind": "atk",
+  "Say": "Zap. Sorry. Not sorry.",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/loophole_atk_2.mp3"
+ },
+ {
+  "Name": "loophole_move_1",
+  "Form": "loophole",
+  "Kind": "move",
+  "Say": "Found a gap!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/loophole_move.mp3"
+ },
+ {
+  "Name": "loophole_super_1",
+  "Form": "loophole",
+  "Kind": "super",
+  "Say": "Prominence!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/loophole_super.mp3"
+ },
+ {
+  "Name": "loophole_hurt_1",
+  "Form": "loophole",
+  "Kind": "hurt",
+  "Say": "Ow! Short circuit!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/loophole_hurt.mp3"
+ },
+ {
+  "Name": "loophole_low_1",
+  "Form": "loophole",
+  "Kind": "low",
+  "Say": "Running out of charge!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/loophole_low.mp3"
+ },
+ {
+  "Name": "loophole_quip_1",
+  "Form": "loophole",
+  "Kind": "quip",
+  "Say": "There's always a way through.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/loophole_quip.mp3"
+ },
+ {
+  "Name": "hallpass_name_1",
+  "Form": "hallpass",
+  "Kind": "name",
+  "Say": "HALLPASS!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/hallpass_name.mp3"
+ },
+ {
+  "Name": "hallpass_atk_1",
+  "Form": "hallpass",
+  "Kind": "atk",
+  "Say": "Boo. Sorry, I had to.",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/hallpass_atk.mp3"
+ },
+ {
+  "Name": "hallpass_atk_2",
+  "Form": "hallpass",
+  "Kind": "atk",
+  "Say": "Knock knock. I'm already in.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/hallpass_atk_2.mp3"
+ },
+ {
+  "Name": "hallpass_move_1",
+  "Form": "hallpass",
+  "Kind": "move",
+  "Say": "Excuse me, coming through your wall.",
+  "Emotion": "dry",
+  "VoFile": "audio/vo/forms/hallpass_move.mp3"
+ },
+ {
+  "Name": "hallpass_super_1",
+  "Form": "hallpass",
+  "Kind": "super",
+  "Say": "Deep End!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/hallpass_super.mp3"
+ },
+ {
+  "Name": "hallpass_hurt_1",
+  "Form": "hallpass",
+  "Kind": "hurt",
+  "Say": "Hey! That's rude!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/hallpass_hurt.mp3"
+ },
+ {
+  "Name": "hallpass_low_1",
+  "Form": "hallpass",
+  "Kind": "low",
+  "Say": "I'm fading out here!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/hallpass_low.mp3"
+ },
+ {
+  "Name": "hallpass_quip_1",
+  "Form": "hallpass",
+  "Kind": "quip",
+  "Say": "Don't worry. I've got a pass.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/hallpass_quip.mp3"
+ },
+ {
+  "Name": "grounded_name_1",
+  "Form": "grounded",
+  "Kind": "name",
+  "Say": "GROUNDED!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/grounded_name.mp3"
+ },
+ {
+  "Name": "grounded_atk_1",
+  "Form": "grounded",
+  "Kind": "atk",
+  "Say": "You're grounded, mister!",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/grounded_atk.mp3"
+ },
+ {
+  "Name": "grounded_atk_2",
+  "Form": "grounded",
+  "Kind": "atk",
+  "Say": "Heavy... heavier... heaviest!",
+  "Emotion": "angry",
+  "VoFile": "audio/vo/forms/grounded_atk_2.mp3"
+ },
+ {
+  "Name": "grounded_heavy_1",
+  "Form": "grounded",
+  "Kind": "heavy",
+  "Say": "Down you go.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/grounded_heavy.mp3"
+ },
+ {
+  "Name": "grounded_super_1",
+  "Form": "grounded",
+  "Kind": "super",
+  "Say": "Deep Dive!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/grounded_super.mp3"
+ },
+ {
+  "Name": "grounded_hurt_1",
+  "Form": "grounded",
+  "Kind": "hurt",
+  "Say": "Whoa, losing my orbit!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/grounded_hurt.mp3"
+ },
+ {
+  "Name": "grounded_low_1",
+  "Form": "grounded",
+  "Kind": "low",
+  "Say": "Everything's so heavy!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/grounded_low.mp3"
+ },
+ {
+  "Name": "grounded_quip_1",
+  "Form": "grounded",
+  "Kind": "quip",
+  "Say": "Dad says he named this one.",
+  "Emotion": "dry",
+  "VoFile": "audio/vo/forms/grounded_quip.mp3"
+ },
+ {
+  "Name": "timelapse_name_1",
+  "Form": "timelapse",
+  "Kind": "name",
+  "Say": "TIMELAPSE!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/timelapse_name.mp3"
+ },
+ {
+  "Name": "timelapse_atk_1",
+  "Form": "timelapse",
+  "Kind": "atk",
+  "Say": "Fast forward!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/timelapse_atk.mp3"
+ },
+ {
+  "Name": "timelapse_atk_2",
+  "Form": "timelapse",
+  "Kind": "atk",
+  "Say": "You look old. Like, really old.",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/timelapse_atk_2.mp3"
+ },
+ {
+  "Name": "timelapse_move_1",
+  "Form": "timelapse",
+  "Kind": "move",
+  "Say": "Grow, grow, grow!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/timelapse_move.mp3"
+ },
+ {
+  "Name": "timelapse_super_1",
+  "Form": "timelapse",
+  "Kind": "super",
+  "Say": "Thousand Years!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/timelapse_super.mp3"
+ },
+ {
+  "Name": "timelapse_hurt_1",
+  "Form": "timelapse",
+  "Kind": "hurt",
+  "Say": "Bad timing!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/timelapse_hurt.mp3"
+ },
+ {
+  "Name": "timelapse_low_1",
+  "Form": "timelapse",
+  "Kind": "low",
+  "Say": "Running out of time!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/timelapse_low.mp3"
+ },
+ {
+  "Name": "timelapse_quip_1",
+  "Form": "timelapse",
+  "Kind": "quip",
+  "Say": "Right time for everything.",
+  "Emotion": "calm",
+  "VoFile": "audio/vo/forms/timelapse_quip.mp3"
+ },
+ {
+  "Name": "pintsize_name_1",
+  "Form": "pintsize",
+  "Kind": "name",
+  "Say": "PINTSIZE!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/pintsize_name.mp3"
+ },
+ {
+  "Name": "pintsize_atk_1",
+  "Form": "pintsize",
+  "Kind": "atk",
+  "Say": "Ping!",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/pintsize_atk.mp3"
+ },
+ {
+  "Name": "pintsize_atk_2",
+  "Form": "pintsize",
+  "Kind": "atk",
+  "Say": "Right between the plates.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/pintsize_atk_2.mp3"
+ },
+ {
+  "Name": "pintsize_move_1",
+  "Form": "pintsize",
+  "Kind": "move",
+  "Say": "Down here! No, lower!",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/pintsize_move.mp3"
+ },
+ {
+  "Name": "pintsize_super_1",
+  "Form": "pintsize",
+  "Kind": "super",
+  "Say": "Cloudburst!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/pintsize_super.mp3"
+ },
+ {
+  "Name": "pintsize_hurt_1",
+  "Form": "pintsize",
+  "Kind": "hurt",
+  "Say": "Hey! Watch where you step!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/pintsize_hurt.mp3"
+ },
+ {
+  "Name": "pintsize_low_1",
+  "Form": "pintsize",
+  "Kind": "low",
+  "Say": "I'm too small for this!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/pintsize_low.mp3"
+ },
+ {
+  "Name": "pintsize_quip_1",
+  "Form": "pintsize",
+  "Kind": "quip",
+  "Say": "Small doesn't mean less.",
+  "Emotion": "proud",
+  "VoFile": "audio/vo/forms/pintsize_quip.mp3"
+ },
+ {
+  "Name": "landmark_name_1",
+  "Form": "landmark",
+  "Kind": "name",
+  "Say": "LANDMARK!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/landmark_name.mp3"
+ },
+ {
+  "Name": "landmark_atk_1",
+  "Form": "landmark",
+  "Kind": "atk",
+  "Say": "Mind your heads.",
+  "Emotion": "calm",
+  "VoFile": "audio/vo/forms/landmark_atk.mp3"
+ },
+ {
+  "Name": "landmark_atk_2",
+  "Form": "landmark",
+  "Kind": "atk",
+  "Say": "Step... aside.",
+  "Emotion": "firm",
+  "VoFile": "audio/vo/forms/landmark_atk_2.mp3"
+ },
+ {
+  "Name": "landmark_move_1",
+  "Form": "landmark",
+  "Kind": "move",
+  "Say": "I can see my house from here.",
+  "Emotion": "wonder",
+  "VoFile": "audio/vo/forms/landmark_move.mp3"
+ },
+ {
+  "Name": "landmark_super_1",
+  "Form": "landmark",
+  "Kind": "super",
+  "Say": "Forest of One!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/landmark_super.mp3"
+ },
+ {
+  "Name": "landmark_hurt_1",
+  "Form": "landmark",
+  "Kind": "hurt",
+  "Say": "Ow. That tickled. A lot.",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/landmark_hurt.mp3"
+ },
+ {
+  "Name": "landmark_low_1",
+  "Form": "landmark",
+  "Kind": "low",
+  "Say": "Even mountains fall!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/landmark_low.mp3"
+ },
+ {
+  "Name": "landmark_quip_1",
+  "Form": "landmark",
+  "Kind": "quip",
+  "Say": "Stand still long enough, and you become the skyline.",
+  "Emotion": "calm",
+  "VoFile": "audio/vo/forms/landmark_quip.mp3"
+ },
+ {
+  "Name": "hotfix_name_1",
+  "Form": "hotfix",
+  "Kind": "name",
+  "Say": "HOTFIX!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/hotfix_name.mp3"
+ },
+ {
+  "Name": "hotfix_atk_1",
+  "Form": "hotfix",
+  "Kind": "atk",
+  "Say": "Patching you. You're on my team now.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/hotfix_atk.mp3"
+ },
+ {
+  "Name": "hotfix_atk_2",
+  "Form": "hotfix",
+  "Kind": "atk",
+  "Say": "Have you tried turning it off?",
+  "Emotion": "playful",
+  "VoFile": "audio/vo/forms/hotfix_atk_2.mp3"
+ },
+ {
+  "Name": "hotfix_move_1",
+  "Form": "hotfix",
+  "Kind": "move",
+  "Say": "Mend first. Replace never.",
+  "Emotion": "calm",
+  "VoFile": "audio/vo/forms/hotfix_move.mp3"
+ },
+ {
+  "Name": "hotfix_super_1",
+  "Form": "hotfix",
+  "Kind": "super",
+  "Say": "Reboot!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/hotfix_super.mp3"
+ },
+ {
+  "Name": "hotfix_hurt_1",
+  "Form": "hotfix",
+  "Kind": "hurt",
+  "Say": "Error! Error!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/hotfix_hurt.mp3"
+ },
+ {
+  "Name": "hotfix_low_1",
+  "Form": "hotfix",
+  "Kind": "low",
+  "Say": "Signal's dropping!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/hotfix_low.mp3"
+ },
+ {
+  "Name": "hotfix_quip_1",
+  "Form": "hotfix",
+  "Kind": "quip",
+  "Say": "Rebooting... nope, still awesome.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/hotfix_quip.mp3"
+ },
+ {
+  "Name": "spotlight_name_1",
+  "Form": "spotlight",
+  "Kind": "name",
+  "Say": "SPOTLIGHT!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/spotlight_name.mp3"
+ },
+ {
+  "Name": "spotlight_atk_1",
+  "Form": "spotlight",
+  "Kind": "atk",
+  "Say": "Lights up!",
+  "Emotion": "hype",
+  "VoFile": "audio/vo/forms/spotlight_atk.mp3"
+ },
+ {
+  "Name": "spotlight_atk_2",
+  "Form": "spotlight",
+  "Kind": "atk",
+  "Say": "All eyes on me.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/spotlight_atk_2.mp3"
+ },
+ {
+  "Name": "spotlight_move_1",
+  "Form": "spotlight",
+  "Kind": "move",
+  "Say": "Nobody's lost while I'm awake.",
+  "Emotion": "calm",
+  "VoFile": "audio/vo/forms/spotlight_move.mp3"
+ },
+ {
+  "Name": "spotlight_super_1",
+  "Form": "spotlight",
+  "Kind": "super",
+  "Say": "High Noon!",
+  "Emotion": "shout",
+  "VoFile": "audio/vo/forms/spotlight_super.mp3"
+ },
+ {
+  "Name": "spotlight_hurt_1",
+  "Form": "spotlight",
+  "Kind": "hurt",
+  "Say": "Ow! My lamp!",
+  "Emotion": "pain",
+  "VoFile": "audio/vo/forms/spotlight_hurt.mp3"
+ },
+ {
+  "Name": "spotlight_low_1",
+  "Form": "spotlight",
+  "Kind": "low",
+  "Say": "Going dark!",
+  "Emotion": "panic",
+  "VoFile": "audio/vo/forms/spotlight_low.mp3"
+ },
+ {
+  "Name": "spotlight_quip_1",
+  "Form": "spotlight",
+  "Kind": "quip",
+  "Say": "You're standing in my light.",
+  "Emotion": "smug",
+  "VoFile": "audio/vo/forms/spotlight_quip.mp3"
+ }
+]

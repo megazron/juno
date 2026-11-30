@@ -1,0 +1,1569 @@
+## Gate B, the first playable slice: level 1-1's storm cold open on the ferry, a short fight as Juno, the first
+## transformation, BRAWNSTONE against the Gloss Hounds, the rotten-hatch puzzle, the Gloss Alpha's phase 1.
+## The game logic is SliceSim (60 Hz, deterministic); this node draws it in the Gate A look (same shaders, post pass,
+## rain, brush titles), poses the rigs ON TWOS (12 Hz) while the camera, light and effects run every frame.
+##
+## Command line (after --): --auto            the autopilot plays (showcase: every power once), cutscenes play out
+##                          --quit            quit when the slice ends
+##                          --perf            log frame times; print median and 1% low at the end
+##                          --jump=<cp>       start at a checkpoint (the autopilot plays there first, like the cheat menu)
+##                          --stills=DIR --at=f1,f2  save PNGs at those sim frames (with --auto), then quit
+##                          --nodepth         no depth texture: built-in fog and DOF instead
+##                          --check           glitch checks every frame (camera inside the set or a body, camera
+##                                            pops, HUD text off screen or overlapping, feet off the deck); prints
+##                                            [check] lines and a summary, then quits at the end (use with --auto)
+extends Node3D
+
+const HERO_RIM := Color(1.0, 0.1, 0.36)
+const FOE_RIM := Color(0.15, 1.0, 0.72)
+const KEY_DIR := Vector3(0.42, 0.78, 0.62)
+
+var data: JunoData
+var sim: SliceSim
+var pilot: Pilot
+var ctl := Controls.new()
+var auto := false
+var quit_at_end := false
+var perf := false
+var fixed_step := false
+var stills_dir := ""
+var still_frames: Array = []
+var nodepth := false
+var paused := false
+var acc := 0.0
+var t := 0.0
+var end_t := -1.0
+var perf_dt: Array = []
+var perf_info: Array = []           # [sim frame, beat, cut] per rendered frame (hitch report)
+var check := false
+var checks: Dictionary = {}         # kind -> count
+var check_log: Array = []
+var checks_by: Dictionary = {}
+var last_cam_pos := Vector3.ZERO
+var last_cam_fwd := Vector3.ZERO
+var last_shot := ""
+var shot := ""                      # the current camera shot id (a change is a cut, not a pop)
+var cam_focus_s := Vector3.INF      # smoothed fight framing
+var cam_dist_s := 6.0
+var cam_free_s := 1.0
+var cam_up_s := 0.0
+var cam_prev_shot := ""
+var alpha_rig: Rig
+var prewarm_f := 0
+var warm: Array = []
+var end_card_t := -1.0
+var web_report := false              # the browser build tells the page when it is up and when the run is over
+var frames_drawn := 0
+var finished := false
+
+var env: Environment
+var key: DirectionalLight3D
+var key_energy := 2.3
+var sky_mat: ShaderMaterial
+var post_mat: ShaderMaterial
+var rain_mat: ShaderMaterial
+var cam: Camera3D
+var cam_attr: CameraAttributesPractical
+var world: SliceWorld
+var fx: Fx
+var hud: Hud
+var title: BrushTitle
+var juno: Rig
+var brawn: Rig
+var cut_hound: Rig
+var foe_rigs: Dictionary = {}       # foe id -> Rig
+var foe_dist: Dictionary = {}       # foe id -> distance walked (gait phase)
+var rig_pool: Array = []            # prebuilt hound rigs (building one takes ~100 ms)
+var held_block: MeshInstance3D
+var thread_mesh: ImmediateMesh
+var players: Dictionary = {}
+var noise := FastNoiseLite.new()
+
+var cam_yaw := PI * 0.5
+var fight_side := 1.0               # which side of the fight line the camera swings to (the side with more room)
+var cam_pitch := 0.24
+var cam_manual := Vector2.ZERO
+var cam_manual_t := 0.0
+var shake := 0.0
+var flash := 0.0
+var ink_left := 0
+var ink_uv := Vector2(0.5, 0.5)
+var pose_tick := -1
+var pl_dist := 0.0
+var last_pl_pos := Vector3.ZERO
+var fall_t := -1.0
+var cover_t := -1.0
+var door_t := -1.0
+var lever_t := -1.0
+var form_t := -1.0
+var last_src := ""
+var last_power := ""
+var assembly: Array = []
+
+# ------------------------------------------------------------------------------------------------ setup
+func _ready() -> void:
+	var jump := ""
+	for s in OS.get_cmdline_user_args():
+		if s == "--auto": auto = true
+		elif s == "--quit": quit_at_end = true
+		elif s == "--perf": perf = true
+		elif s == "--nodepth": nodepth = true
+		elif s == "--check":
+			check = true; fixed_step = true
+		elif s.begins_with("--jump="): jump = s.substr(7)
+		elif s.begins_with("--stills="):
+			stills_dir = s.substr(9); fixed_step = true
+		elif s.begins_with("--at="):
+			for x in s.substr(5).split(","):
+				still_frames.append(x)
+	if OS.has_feature("web"):
+		# the browser build takes its switches from the page address: ?auto=1&perf=1
+		var q = JavaScriptBridge.eval("window.location.search", true)
+		var qs := str(q) if q != null else ""
+		if qs.contains("auto=1"):
+			auto = true
+			web_report = true
+		if qs.contains("perf=1"):
+			perf = true
+	if OS.has_feature("movie") or Engine.get_write_movie_path() != "":
+		fixed_step = true
+	Controls.setup()
+	noise.seed = 7
+	noise.frequency = 0.9
+	RenderingServer.global_shader_parameter_set("key_dir", KEY_DIR.normalized())
+	RenderingServer.global_shader_parameter_set("ink_amount", 0.0)
+	data = JunoData.load_all()
+	if jump != "":
+		sim = Pilot.jump_to(jump, data)
+		if sim == null:
+			push_error("jump to %s failed" % jump)
+			sim = SliceSim.new(data)
+	else:
+		sim = SliceSim.new(data)
+	if auto:
+		pilot = Pilot.new(true, false)
+	# still frames: absolute sim frames, or +N after the start (after a --jump)
+	var sf: Array = []
+	for x in still_frames:
+		sf.append(sim.frame + int(str(x).substr(1)) if str(x).begins_with("+") else int(x))
+	still_frames = sf
+	if jump != "":
+		print("[jump] %s reached at sim frame %d" % [jump, sim.frame])
+	_build()
+	if nodepth:
+		_depth_fallback()
+	print("[slice] adapter: %s | %s | renderer %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(),
+		ProjectSettings.get_setting("rendering/renderer/rendering_method")])
+	if not auto and stills_dir == "":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _build() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = load("res://look/shaders/sky.gdshader")
+	sky.sky_material = sky_mat
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.07, 0.15, 0.14)
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 6.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_hdr_threshold = 1.15
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.set_glow_level(0, 0.0); env.set_glow_level(1, 0.6); env.set_glow_level(2, 0.8); env.set_glow_level(3, 0.6); env.set_glow_level(4, 0.3)
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	key = DirectionalLight3D.new()
+	key.light_color = Color(0.8, 0.92, 0.9)
+	key.light_energy = key_energy
+	key.shadow_enabled = true
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	key.directional_shadow_max_distance = 40.0
+	key.shadow_blur = 1.5
+	add_child(key)
+	key.look_at_from_position(KEY_DIR.normalized() * 20.0, Vector3.ZERO, Vector3.UP)
+	_omni(Vector3(-7.0, 3.5, -5.0), Color(1.0, 0.12, 0.15), 2.2, 14.0)
+	_omni(Vector3(9.0, 2.8, 3.5), Color(0.2, 1.0, 0.75), 1.2, 12.0)
+	_omni(Vector3(-8.5, 4.5, 3.5), Color(0.75, 1.0, 0.9), 0.8, 10.0)
+	_omni(Vector3(20.0, 4.0, -3.0), Color(1.0, 0.12, 0.15), 2.0, 16.0)
+	_omni(Vector3(24.0, 3.0, 3.5), Color(0.2, 1.0, 0.75), 1.1, 12.0)
+	world = SliceWorld.new()
+	add_child(world)
+	juno = Characters.juno(HERO_RIM)
+	brawn = Characters.brawnstone(HERO_RIM)
+	cut_hound = Characters.hound(FOE_RIM)
+	for r in [juno, brawn, cut_hound]:
+		add_child(r)
+	cut_hound.visible = false
+	for k in 4:
+		var hr := Characters.hound(FOE_RIM)
+		hr.visible = false
+		add_child(hr)
+		rig_pool.append(hr)
+	alpha_rig = Characters.alpha(FOE_RIM)
+	alpha_rig.visible = false
+	add_child(alpha_rig)
+	_build_assembly()
+	for pr in [[brawn, B_IDLE], [juno, J_IDLE], [alpha_rig, A_IDLE]]:
+		(pr[0] as Rig).apply_pose(pr[1])
+		(pr[0] as Rig).lift = (pr[0] as Rig).lowest()
+	var f := Facets.new(77)
+	Characters.strata(f, Vector3(0.8, 0.7, 0.8), Vector3.ZERO, Vector3.ZERO, 2, [0])
+	held_block = MeshInstance3D.new()
+	held_block.mesh = f.commit()
+	held_block.material_override = brawn.mat
+	held_block.visible = false
+	add_child(held_block)
+
+	cam = Camera3D.new()
+	cam.near = 0.05
+	cam.far = 600.0
+	add_child(cam)
+	cam.make_current()
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2, 2)
+	q.mesh = qm
+	post_mat = ShaderMaterial.new()
+	post_mat.shader = load("res://look/shaders/post.gdshader")
+	post_mat.render_priority = 100
+	q.material_override = post_mat
+	q.custom_aabb = AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.position = Vector3(0, 0, -1)
+	cam.add_child(q)
+	fx = Fx.new()
+	fx.cam = cam
+	add_child(fx)
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = QuadMesh.new()
+	mm.instance_count = 2600
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in mm.instance_count:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
+	var rmi := MultiMeshInstance3D.new()
+	rmi.multimesh = mm
+	rain_mat = ShaderMaterial.new()
+	rain_mat.shader = load("res://look/shaders/rain.gdshader")
+	rain_mat.render_priority = 110
+	rmi.material_override = rain_mat
+	rmi.custom_aabb = AABB(Vector3(-1e4, -1e4, -1e4), Vector3(2e4, 2e4, 2e4))
+	rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rmi)
+
+	thread_mesh = ImmediateMesh.new()
+	var tmi := MeshInstance3D.new()
+	tmi.mesh = thread_mesh
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://look/shaders/glow.gdshader")
+	gm.render_priority = 110
+	tmi.material_override = gm
+	tmi.custom_aabb = AABB(Vector3(-1e3, -1e3, -1e3), Vector3(2e3, 2e3, 2e3))
+	tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(tmi)
+
+	var cl := CanvasLayer.new()
+	cl.layer = 10
+	add_child(cl)
+	title = BrushTitle.new()
+	cl.add_child(title)
+	var cl2 := CanvasLayer.new()
+	cl2.layer = 11
+	add_child(cl2)
+	hud = Hud.new()
+	if check and get_viewport().get_visible_rect().size.x < 640.0:
+		hud.virtual_size = Vector2(1920, 1080)
+	hud.sim = sim
+	hud.ctl = ctl
+	cl2.add_child(hud)
+	_build_audio()
+
+func _omni(p: Vector3, c: Color, e: float, r: float) -> void:
+	var o := OmniLight3D.new()
+	o.position = p
+	o.light_color = c
+	o.light_energy = e
+	o.omni_range = r
+	o.omni_attenuation = 1.2
+	add_child(o)
+
+func _depth_fallback() -> void:
+	post_mat.set_shader_parameter("depth_ok", false)
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_light_color = Color(0.05, 0.11, 0.1)
+	env.fog_density = 0.02
+	cam_attr = CameraAttributesPractical.new()
+	cam_attr.dof_blur_far_enabled = true
+	cam_attr.dof_blur_far_transition = 6.0
+	cam_attr.dof_blur_amount = 0.07
+	cam.attributes = cam_attr
+
+func _build_assembly() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for mi in brawn.parts:
+		var rest: Transform3D = brawn.part_rest[mi]
+		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 1), rng.randf_range(-1, 1)).normalized()
+		var from := Transform3D(Basis.from_euler(Vector3(rng.randf_range(-2, 2), rng.randf_range(-2, 2), rng.randf_range(-2, 2))), rest.origin + dir * rng.randf_range(1.2, 2.4))
+		var n := String((mi as Node).get_parent().name)
+		var order := 0.5
+		if n.begins_with("an") or n.begins_with("kn"): order = 0.0
+		elif n.begins_with("hip"): order = 0.15
+		elif n == "spine": order = 0.3
+		elif n == "chest": order = 0.45
+		elif n.begins_with("sh") or n.begins_with("el"): order = 0.55
+		elif n.begins_with("wr"): order = 0.65
+		elif n == "head" or n == "neck": order = 0.75
+		assembly.append({"mi": mi, "rest": rest, "from": from, "delay": order * 0.6 + rng.randf() * 0.06})
+
+# ------------------------------------------------------------------------------------------------ frame
+func _unhandled_input(e: InputEvent) -> void:
+	ctl.note_event(e)
+	if hud.menu_kind != "":
+		var id := hud.menu_input(e)
+		if id != "":
+			_menu_action(id)
+		return
+	if e.is_action_pressed("pause") and sim.cut == "":
+		paused = true
+		hud.open_menu("pause")
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif e is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not auto:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _menu_action(id: String) -> void:
+	if id == "resume":
+		paused = false
+		hud.close_menu()
+		if not auto:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif id == "restart":
+		_reset(SliceSim.new(data))
+	elif id == "quit":
+		get_tree().quit()
+	elif id.begins_with("jump:"):
+		var s := Pilot.jump_to(id.substr(5), data)
+		if s != null:
+			_reset(s)
+
+func _reset(s: SliceSim) -> void:
+	sim = s
+	hud.sim = s
+	for id in foe_rigs:
+		_release_rig(foe_rigs[id])
+	foe_rigs.clear()
+	foe_dist.clear()
+	paused = false
+	hud.close_menu()
+	hud.end_card = false
+	end_t = -1.0
+	pose_tick = -1
+	if pilot:
+		pilot = Pilot.new(true, false)
+	if not auto:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _process(delta: float) -> void:
+	if perf:
+		perf_dt.append(delta)
+		perf_info.append([sim.frame, sim.beat_name(), sim.cut])
+	_prewarm()
+	frames_drawn += 1
+	if frames_drawn == 3 and OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__juno = window.__juno || {}; window.__juno.ready = true; window.__juno.t_ready = performance.now();", true)
+	ctl.poll_presses()
+	if hud.menu_kind == "" and Input.is_action_just_pressed("pause") and sim.cut != "":
+		ctl.pressed["skip"] = true
+	var steps := 0
+	if not paused:
+		if fixed_step:
+			steps = 1
+		else:
+			acc = minf(acc + delta, 0.25)
+			while acc >= SliceSim.DT:
+				acc -= SliceSim.DT
+				steps += 1
+	var dt_vis := delta if not fixed_step else SliceSim.DT
+	for k in steps:
+		var inp: Dictionary
+		if pilot:
+			inp = pilot.next(sim)
+		else:
+			inp = ctl.frame(cam_yaw + cam_manual.x)
+		sim.step(inp)
+		for e in sim.events:
+			_on_event(e)
+		if sim.cut != "":
+			_cut_step()
+	t += dt_vis
+	var frozen := sim.hitstop > 0 or paused
+	_pose()
+	_camera(dt_vis)
+	fx.hidden = ink_left > 0
+	fx.update(0.0 if frozen else dt_vis, sim, brawn)
+	world.update(sim, cover_t, door_t, lever_t)
+	for v in ["cover_t", "door_t", "lever_t", "fall_t", "form_t"]:
+		var x: float = get(v)
+		if x >= 0.0 and not frozen:
+			set(v, x + dt_vis)
+	_thread()
+	_light(dt_vis)
+	title.step(dt_vis)
+	hud.update(dt_vis)
+	if check:
+		_check_frame()
+	if stills_dir != "" and still_frames.has(sim.frame):
+		_save_still()
+	if end_t >= 0.0:
+		end_t += dt_vis
+		if end_t > 2.2 and not hud.end_card:
+			hud.end_card = true
+			title.show_title("JUNO", Color("#a8ff3e"), Vector2(0.5, 0.3), 1.05, false)
+		if end_t > 8.0 and (quit_at_end or stills_dir != "" or check or web_report) and not finished:
+			_finish()
+	elif stills_dir != "" and not still_frames.is_empty() and sim.frame > int(still_frames.max()):
+		_finish()
+
+func _finish() -> void:
+	finished = true
+	if perf:
+		var a: Array = perf_dt.slice(60)
+		a.sort()
+		if not a.is_empty():
+			var med: float = a[a.size() / 2]
+			var p99: float = a[int(a.size() * 0.99)]
+			print("[perf] frames=%d median=%.2fms (%.0f fps) 1%%low=%.2fms (%.0f fps) worst=%.2fms" % [a.size(), med * 1000.0, 1.0 / med, p99 * 1000.0, 1.0 / p99, (a[a.size() - 1] as float) * 1000.0])
+			# every hitch (a frame over 25 ms) with where it happened, so a spike can be traced to its cause
+			var n_h := 0
+			for i in range(60, perf_dt.size()):
+				var dtf: float = perf_dt[i]
+				if dtf > 0.025:
+					n_h += 1
+					if n_h <= 40:
+						print("[hitch] %.1fms render_frame=%d sim_frame=%d beat=%s cut=%s" % [dtf * 1000.0, i, perf_info[i][0], perf_info[i][1], perf_info[i][2]])
+			print("[perf] hitches over 25 ms: %d" % n_h)
+			if OS.has_feature("web"):
+				JavaScriptBridge.eval("window.__juno.perf = '%s';" % ("frames=%d median=%.2fms 1%%low=%.2fms worst=%.2fms hitches=%d" % [a.size(), med * 1000.0, p99 * 1000.0, (a[a.size() - 1] as float) * 1000.0, n_h]), true)
+	if check:
+		_check_summary()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__juno.done = true;", true)
+		return
+	get_tree().quit()
+
+func _save_still() -> void:
+	DirAccess.make_dir_recursive_absolute(stills_dir)
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var p := stills_dir.path_join("slice_%05d.png" % sim.frame)
+	img.save_png(p)
+	print("[stills] ", p)
+
+# ------------------------------------------------------------------------------------------------ events
+func _on_event(e: Dictionary) -> void:
+	fx.on_event(e, sim)
+	var ty: String = e["type"]
+	var p: Vector3 = e.get("pos", Vector3.ZERO)
+	match ty:
+		"hit":
+			last_src = e.get("src", "")
+			if last_src in ["b_S", "b_P2", "b_P4", "K", "b_H", "b_H2", "b_L3", "b_LLH", "b_P3"]:
+				last_power = last_src
+			shake = maxf(shake, 0.12 if e.get("heavy", false) else 0.05)
+			_sfx("impact", -3.0 if e.get("heavy", false) else -10.0)
+		"coat_crack": _sfx("crack", -4.0)
+		"ko":
+			_sfx("crack", -2.0)
+			shake = maxf(shake, 0.2)
+			if sim.beat_name() == "brawn_fight" and sim.live_foes().size() <= 1:
+				_ink(p, 4)
+				_title(last_power if last_power != "" else last_src, 1.0)
+		"fault":
+			shake = maxf(shake, 0.25)
+			_sfx("slam", -2.0)
+		"wall": _sfx("drum", -4.0)
+		"hurl": _sfx("whoosh", -4.0)
+		"shatter":
+			_sfx("impact", -2.0)
+			shake = maxf(shake, 0.12)
+		"fortress_up": _sfx("drum", -8.0)
+		"fortress_burst":
+			_sfx("slam", -5.0)
+			shake = maxf(shake, 0.15)
+		"block": _sfx("impact", -6.0)
+		"set_in_stone":
+			_sfx("drum", -2.0); _sfx("crack", -5.0)
+			_title("K", 0.5)
+			shake = maxf(shake, 0.18)
+		"door_break":
+			door_t = 0.0
+			_sfx("slam", 0.0); _sfx("crack", -2.0)
+			shake = maxf(shake, 0.35)
+			_ink(p, 2)
+			_title("b_P4", 0.8)
+		"door_clang": _sfx("impact", -7.0)
+		"thread": _sfx("hum", -9.0)
+		"perfect_dodge": _sfx("swish", -6.0)
+		"dodge": _sfx("swish", -12.0)
+		"windup": _sfx("snarl", -14.0)
+		"lunge": _sfx("snarl", -9.0)
+		"hatch_fall":
+			fall_t = 0.0
+			_sfx("crack", -1.0); _sfx("impact", -4.0)
+			shake = maxf(shake, 0.3)
+		"lever": lever_t = 0.0
+		"cover":
+			cover_t = 0.0
+			_sfx("slam", -6.0)
+		"form":
+			form_t = 0.0
+			if not e.get("first", false):
+				_sfx("form", -6.0)
+		"move":
+			var mn: String = e["move"]
+			if mn in ["b_S", "b_P2", "b_P3", "b_P4"]:
+				_title(mn, 0.42)
+			if mn == "b_P4":
+				_sfx("whoosh", -3.0)
+		"hurt":
+			shake = maxf(shake, 0.1)
+			_sfx("impact", -8.0)
+		"phase_end":
+			_sfx("slam", 0.0); _sfx("drum", 0.0)
+		"cut":
+			_on_cut(e["id"])
+		"beat":
+			print("[beat] %s frame=%d t=%.3f" % [e["beat"], sim.frame, t])
+		"slice_end":
+			end_t = 0.0
+		"sweep": _sfx("whoosh", -5.0)
+
+func _title(src: String, scale_k: float) -> void:
+	var names := {"K": "SET IN STONE", "b_S": "FAULT SLAM", "b_P2": "MASONRY HURL", "b_P3": "FORTRESS", "b_P4": "GATE CHARGE",
+		"b_H": "HAYMAKER", "b_H2": "FRESH-BRICK HAYMAKER", "b_L3": "OVERHEAD CLAP", "b_LLH": "GROUND SCOOP", "b_P2_burst": "MASONRY HURL"}
+	var text: String = names.get(src, "")
+	if text == "":
+		var r := sim.move_row(src)
+		text = r.move_name.to_upper() if r else ""
+	if text == "":
+		return
+	var at := Vector2(0.52, 0.42) if scale_k >= 0.8 else Vector2(0.74, 0.3)
+	title.show_title(text, Color("#a8ff3e"), at, scale_k)
+
+func _ink(world_p: Vector3, frames: int) -> void:
+	ink_left = frames
+	ink_uv = cam.unproject_position(world_p) / get_viewport().get_visible_rect().size
+
+func _on_cut(id: String) -> void:
+	match id:
+		"cold_open": pass
+		"first_transform": _sfx("hum", -6.0)
+		"alpha_intro": _sfx("thunder", -3.0)
+		"alpha_down":
+			_ink(_foe_pos("alpha") + Vector3(0, 1.2, 0), 4)
+			_title(last_power if last_power != "" else "b_S", 1.0)
+
+func _foe_pos(kind: String) -> Vector3:
+	for f in sim.foes:
+		if f["kind"] == kind:
+			return f["pos"]
+	return Vector3(22, 0, 0)
+
+# ------------------------------------------------------------------------------------------------ light, ink, thread
+func _light(dt: float) -> void:
+	# lightning: a few strikes through the slice, plus the transformation and the cold open's
+	var fl := 0.0
+	var ct := float(sim.cut_f) / 60.0
+	if sim.cut == "cold_open":
+		for s in [0.9, 5.3]:
+			var d: float = ct - s
+			if d >= 0.0 and d < 0.45:
+				fl = maxf(fl, exp(-d * 9.0) + 0.6 * exp(-absf(d - 0.16) * 30.0))
+	elif sim.cut == "first_transform":
+		var d := ct - 1.58
+		if d >= 0.0 and d < 0.5:
+			fl = 1.4 * exp(-d * 8.0)
+	elif sim.cut == "alpha_intro":
+		var d := ct - 1.6
+		if d >= 0.0 and d < 0.45:
+			fl = exp(-d * 9.0)
+	var storm := fmod(t, 23.0) - 14.0
+	if storm >= 0.0 and storm < 0.45:
+		fl = maxf(fl, 0.8 * (exp(-storm * 9.0) + 0.6 * exp(-absf(storm - 0.16) * 30.0)))
+	flash = fl
+	key.light_energy = key_energy * (1.0 + fl * 1.6)
+	sky_mat.set_shader_parameter("flash", fl)
+	post_mat.set_shader_parameter("flash", fl * 0.35)
+	var fade := 0.0
+	if sim.cut == "cold_open":
+		fade = 1.0 - clampf(ct / 0.8, 0.0, 1.0)
+	if end_t >= 0.0:
+		fade = clampf((end_t - 0.4) / 1.6, 0.0, 1.0)
+	post_mat.set_shader_parameter("fade", fade)
+	# the ink impact frame: whole rendered frames, held through the hit-stop's first frames
+	var ink_on := ink_left > 0
+	RenderingServer.global_shader_parameter_set("ink_amount", 1.0 if ink_on else 0.0)
+	post_mat.set_shader_parameter("ink_mode", 1 if ink_left <= 2 else 0)
+	post_mat.set_shader_parameter("ink_seed", float(ink_left) * 1.7)
+	post_mat.set_shader_parameter("hit_uv", ink_uv)
+	rain_mat.set_shader_parameter("hide", 1.0 if ink_on else 0.0)
+	if ink_left > 0:
+		ink_left -= 1
+	shake = maxf(0.0, shake - dt * 0.9)
+
+func _ribbon(pts: PackedVector3Array, width: float, col: Color) -> void:
+	var cp := cam.global_position
+	for i in pts.size() - 1:
+		var a := pts[i]; var b := pts[i + 1]
+		var side := (b - a).normalized().cross((cp - a).normalized()).normalized() * width
+		var fa := float(i) / (pts.size() - 1); var fb := float(i + 1) / (pts.size() - 1)
+		var ca := col; ca.a *= sin(fa * PI) * 0.7 + 0.3
+		var cb := col; cb.a *= sin(fb * PI) * 0.7 + 0.3
+		for v in [[ca, Vector2(fa, 0), a - side], [cb, Vector2(fb, 0), b - side], [cb, Vector2(fb, 1), b + side], [ca, Vector2(fa, 0), a - side], [cb, Vector2(fb, 1), b + side], [ca, Vector2(fa, 1), a + side]]:
+			thread_mesh.surface_set_color(v[0]); thread_mesh.surface_set_uv(v[1]); thread_mesh.surface_add_vertex(v[2])
+
+## the transformation's thread: wrist to hand while Juno pulls, then the spiral that builds BRAWNSTONE
+func _thread() -> void:
+	thread_mesh.clear_surfaces()
+	if sim.cut != "first_transform":
+		return
+	var ct := float(sim.cut_f) / 60.0
+	var strands: Array = []
+	if ct > 0.55 and ct < 1.6:
+		var bead: Vector3 = (juno.joints["el_l"] as Node3D).global_transform * Vector3(0.05, -0.15, 0.0)
+		var hand: Vector3 = (juno.joints["wr_r"] as Node3D).global_transform * Vector3(0, -0.06, 0)
+		var k := clampf((ct - 0.55) / 0.3, 0.0, 1.0)
+		var bright := 0.5 + clampf((ct - 0.9) / 0.5, 0.0, 1.0) * 1.5
+		for s in 3:
+			var pts := PackedVector3Array()
+			for i in 13:
+				var u := float(i) / 12.0
+				var p := bead.lerp(hand, u * k)
+				var wob := sin(u * 9.0 + t * 14.0 + s * 2.1) * 0.025 * sin(u * PI) * float(s)
+				pts.append(p + Vector3(0, wob - sin(u * PI) * 0.03, wob))
+			strands.append([pts, 0.012 if s == 0 else 0.006, Color(0.3, 1.0, 0.6, bright)])
+	if ct >= 1.3 and ct < 3.0:
+		var c: Vector3 = sim.pl["pos"]
+		var u0 := clampf((ct - 1.3) / 0.4, 0.0, 1.0)
+		var grow := clampf((ct - 1.6) / 0.5, 0.0, 1.0)
+		var fade := 1.0 - clampf((ct - 2.4) / 0.6, 0.0, 1.0)
+		for s in 4:
+			var pts := PackedVector3Array()
+			for i in 40:
+				var u := float(i) / 39.0
+				var hgt := u * lerpf(1.9, 3.6, grow) * u0
+				var rad := lerpf(0.45, 1.5, grow) * (1.0 - u * 0.35) + sin(u * 7.0 + t * 5.0) * 0.05
+				var ang := u * 9.0 + t * (6.0 + s) + s * TAU / 4.0
+				pts.append(c + Vector3(cos(ang) * rad, hgt, sin(ang) * rad))
+			strands.append([pts, 0.02, Color(0.25, 1.0, 0.55, 1.6 * fade)])
+	if strands.is_empty():
+		return
+	thread_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s in strands:
+		_ribbon(s[0], s[1], s[2])
+	thread_mesh.surface_end()
+
+# ------------------------------------------------------------------------------------------------ posing (on twos)
+const J_IDLE := {"spine": Vector3(4, 0, 0), "chest": Vector3(2, -6, 0), "head": Vector3(-4, 6, 0), "sh_l": Vector3(6, 0, 8), "el_l": Vector3(-12, 0, 0),
+	"sh_r": Vector3(6, 0, -8), "el_r": Vector3(-14, 0, 0), "hip_l": Vector3(-4, 0, 4), "kn_l": Vector3(6, 0, 0), "an_l": Vector3(-2, 0, 0),
+	"hip_r": Vector3(2, 0, -6), "kn_r": Vector3(4, 0, 0), "tail": Vector3(6, 0, 0)}
+const B_IDLE := {"hips@": Vector3(0, -0.14, 0), "spine": Vector3(10, 0, 0), "chest": Vector3(10, 0, 0), "neck": Vector3(-6, 0, 0), "head": Vector3(-12, 0, 0),
+	"sh_l": Vector3(-12, 0, 14), "el_l": Vector3(-28, 0, 0), "sh_r": Vector3(-12, 0, -14), "el_r": Vector3(-28, 0, 0),
+	"hip_l": Vector3(-22, 0, 8), "kn_l": Vector3(34, 0, 0), "an_l": Vector3(-12, 0, 0), "hip_r": Vector3(-22, 0, -8), "kn_r": Vector3(34, 0, 0), "an_r": Vector3(-12, 0, 0)}
+## [windup, strike] for each move, added onto the idle
+const MOVE_POSES := {
+	"h_L1": [{"hip_r": Vector3(25, 0, 0), "kn_r": Vector3(70, 0, 0), "chest": Vector3(0, 12, 0)}, {"hip_r": Vector3(-88, 0, 0), "kn_r": Vector3(-4, 0, 0), "spine": Vector3(-12, 0, 0), "sh_l": Vector3(-40, 0, 24), "sh_r": Vector3(24, 0, -20)}],
+	"h_L2": [{"hip_l": Vector3(25, 0, 0), "kn_l": Vector3(70, 0, 0), "chest": Vector3(0, -14, 0)}, {"hip_l": Vector3(-84, 0, 6), "kn_l": Vector3(-4, 0, 0), "spine": Vector3(-10, 0, 0), "sh_r": Vector3(-40, 0, -24), "sh_l": Vector3(24, 0, 20)}],
+	"h_L3": [{"chest": Vector3(0, -40, 0), "kn_r": Vector3(50, 0, 0), "hips@": Vector3(0, -0.06, 0)}, {"hip_r": Vector3(-95, 0, -30), "chest": Vector3(0, 45, 0), "sh_l": Vector3(-70, 0, 60), "sh_r": Vector3(-70, 0, -60), "spine": Vector3(-14, 0, 0)}],
+	"h_H": [{"chest": Vector3(0, 28, 0), "spine": Vector3(6, 0, 0), "hips@": Vector3(0, -0.06, 0), "kn_l": Vector3(30, 0, 0)}, {"spine": Vector3(26, 0, 0), "chest": Vector3(10, -36, 0), "sh_l": Vector3(-24, 0, 44), "hip_l": Vector3(-44, 0, 0), "kn_l": Vector3(34, 0, 0), "hip_r": Vector3(24, 0, 0)}],
+	"h_S": [{"sh_l": Vector3(-61, 0, 4), "el_l": Vector3(-88, 30, 0), "sh_r": Vector3(-66, 0, 33), "el_r": Vector3(-66, 0, 0), "head": Vector3(12, 14, 0)}, {"sh_l": Vector3(-66, 0, 0), "el_l": Vector3(-83, 20, 0), "sh_r": Vector3(-41, 0, -67), "el_r": Vector3(-1, 0, 0), "chest": Vector3(0, 21, 0), "head": Vector3(-6, -16, 0)}],
+	"h_P2": [{"sh_l": Vector3(-80, 0, 0), "el_l": Vector3(-60, 0, 0)}, {"sh_l": Vector3(-85, 0, -10), "el_l": Vector3(-70, 0, 0), "chest": Vector3(0, 20, 0)}],
+	"h_P3": [{"hips@": Vector3(0, -0.2, 0), "kn_l": Vector3(70, 0, 0), "kn_r": Vector3(70, 0, 0), "hip_l": Vector3(-50, 0, 0), "hip_r": Vector3(-50, 0, 0)}, {"hips@": Vector3(0, -0.32, 0), "kn_l": Vector3(95, 0, 0), "kn_r": Vector3(80, 0, 0), "hip_l": Vector3(-70, 0, 0), "hip_r": Vector3(-30, 0, -30), "sh_r": Vector3(-30, 0, -80), "chest": Vector3(0, -30, 0)}],
+	"b_L1": [{"chest": Vector3(0, 26, 0), "sh_r": Vector3(-20, 0, -30), "el_r": Vector3(-90, 0, 0)}, {"chest": Vector3(0, -26, 0), "sh_r": Vector3(-92, 0, 10), "el_r": Vector3(-4, 0, 0), "spine": Vector3(8, 0, 0)}],
+	"b_L2": [{"chest": Vector3(0, -26, 0), "sh_l": Vector3(-20, 0, 30), "el_l": Vector3(-90, 0, 0)}, {"chest": Vector3(0, 26, 0), "sh_l": Vector3(-92, 0, -10), "el_l": Vector3(-4, 0, 0), "spine": Vector3(8, 0, 0)}],
+	"b_L3": [{"spine": Vector3(-22, 0, 0), "chest": Vector3(-24, 0, 0), "sh_l": Vector3(-158, 0, 12), "sh_r": Vector3(-158, 0, -12), "el_l": Vector3(3, 0, 0), "el_r": Vector3(3, 0, 0)}, {"spine": Vector3(24, 0, 0), "chest": Vector3(20, 0, 0), "sh_l": Vector3(-82, 0, 16), "sh_r": Vector3(-82, 0, -16), "el_l": Vector3(20, 0, 0), "el_r": Vector3(20, 0, 0), "hips@": Vector3(0, -0.2, 0)}],
+	"b_H": [{"chest": Vector3(-2, -28, 0), "spine": Vector3(2, -10, 0), "sh_r": Vector3(-18, 0, -66), "el_r": Vector3(-42, 0, 0), "head": Vector3(-2, 10, 0)}, {"chest": Vector3(2, 34, 0), "spine": Vector3(2, 12, 0), "sh_r": Vector3(-76, 0, 8), "el_r": Vector3(46, 0, 0), "hip_r": Vector3(-8, 0, -2)}],
+	"b_H2": [{"chest": Vector3(-2, -34, 0), "sh_r": Vector3(-18, 0, -76), "el_r": Vector3(-50, 0, 0)}, {"chest": Vector3(6, 40, 0), "spine": Vector3(8, 14, 0), "sh_r": Vector3(-84, 0, 10), "el_r": Vector3(46, 0, 0)}],
+	"b_LLH": [{"spine": Vector3(30, 0, 0), "sh_l": Vector3(-30, 0, 10), "sh_r": Vector3(-30, 0, -10), "hips@": Vector3(0, -0.3, 0)}, {"spine": Vector3(-14, 0, 0), "sh_l": Vector3(-150, 0, 10), "sh_r": Vector3(-150, 0, -10), "el_l": Vector3(30, 0, 0), "el_r": Vector3(30, 0, 0)}],
+	"b_S": [{"hips@": Vector3(0, 0.2, 0), "spine": Vector3(-22, 0, 0), "chest": Vector3(-24, 0, 0), "neck": Vector3(-6, 0, 0), "head": Vector3(6, 0, 0), "sh_l": Vector3(-158, 0, 12), "sh_r": Vector3(-158, 0, -12), "el_l": Vector3(3, 0, 0), "el_r": Vector3(3, 0, 0), "hip_l": Vector3(12, 0, 0), "kn_l": Vector3(-20, 0, 0), "hip_r": Vector3(12, 0, 0), "kn_r": Vector3(-20, 0, 0)},
+		{"hips@": Vector3(0, -0.28, 0), "spine": Vector3(24, 0, 0), "chest": Vector3(20, 0, 0), "neck": Vector3(-4, 0, 0), "head": Vector3(-18, 0, 0), "sh_l": Vector3(-50, 0, -4), "sh_r": Vector3(-50, 0, 4), "el_l": Vector3(20, 0, 0), "el_r": Vector3(20, 0, 0), "hip_l": Vector3(-26, 0, 4), "kn_l": Vector3(38, 0, 0), "an_l": Vector3(-12, 0, 0), "hip_r": Vector3(-26, 0, -4), "kn_r": Vector3(38, 0, 0), "an_r": Vector3(-12, 0, 0)}],
+	"b_P2": [{"spine": Vector3(30, 0, 0), "chest": Vector3(18, 0, 0), "sh_l": Vector3(-38, 0, 12), "sh_r": Vector3(-38, 0, -12), "el_l": Vector3(-20, 0, 0), "el_r": Vector3(-20, 0, 0), "hips@": Vector3(0, -0.3, 0), "hip_l": Vector3(-34, 0, 0), "hip_r": Vector3(-34, 0, 0), "kn_l": Vector3(40, 0, 0), "kn_r": Vector3(40, 0, 0)},
+		{"spine": Vector3(-6, 0, 0), "chest": Vector3(-10, -22, 0), "sh_r": Vector3(-150, 0, -12), "sh_l": Vector3(-110, 0, 22), "el_r": Vector3(-10, 0, 0), "hip_l": Vector3(-30, 0, 0)}],
+	"b_P3": [{"sh_l": Vector3(-60, 0, -30), "sh_r": Vector3(-60, 0, 30), "hips@": Vector3(0, -0.15, 0)}, {"sh_l": Vector3(-74, 0, -46), "sh_r": Vector3(-74, 0, 46), "el_l": Vector3(-46, 0, 0), "el_r": Vector3(-46, 0, 0), "hips@": Vector3(0, -0.3, 0), "hip_l": Vector3(-20, 0, 12), "hip_r": Vector3(-20, 0, -12), "kn_l": Vector3(32, 0, 0), "kn_r": Vector3(32, 0, 0), "chest": Vector3(6, 0, 0), "head": Vector3(-6, 0, 0)}],
+	"b_P4": [{"spine": Vector3(14, 0, 0), "chest": Vector3(12, -30, 0), "sh_l": Vector3(-24, 0, 30), "sh_r": Vector3(14, 0, -10), "hips@": Vector3(0, -0.15, 0)}, {"spine": Vector3(26, 0, 0), "chest": Vector3(14, -38, 0), "sh_l": Vector3(-30, 0, 38), "el_l": Vector3(-60, 0, 0), "sh_r": Vector3(24, 0, -14), "head": Vector3(-14, 10, 0)}],
+}
+const H_CROUCH := {"body@": Vector3(0, -0.16, 0), "chest": Vector3(10, 0, 0), "neck": Vector3(18, 0, 0), "head": Vector3(-24, 0, 0), "jaw": Vector3(20, 0, 0),
+	"fs_l": Vector3(-26, 0, 0), "fs_r": Vector3(-26, 0, 0), "fe_l": Vector3(50, 0, 0), "fe_r": Vector3(50, 0, 0), "fp_l": Vector3(-18, 0, 0), "fp_r": Vector3(-18, 0, 0),
+	"bs_l": Vector3(-30, 0, 0), "bs_r": Vector3(-30, 0, 0), "be_l": Vector3(46, 0, 0), "be_r": Vector3(46, 0, 0), "bp_l": Vector3(-16, 0, 0), "bp_r": Vector3(-16, 0, 0),
+	"tail1": Vector3(22, 0, 0), "tail2": Vector3(-10, 0, 0)}
+const H_LEAP := {"body": Vector3(-14, 0, 0), "fs_l": Vector3(-72, 0, 0), "fs_r": Vector3(-66, 0, 0), "fe_l": Vector3(-24, 0, 0), "fe_r": Vector3(-18, 0, 0),
+	"bs_l": Vector3(54, 0, 0), "bs_r": Vector3(48, 0, 0), "be_l": Vector3(12, 0, 0), "be_r": Vector3(16, 0, 0), "jaw": Vector3(36, 0, 0), "neck": Vector3(-8, 0, 0), "head": Vector3(-6, 0, 0), "tail1": Vector3(12, 0, 0)}
+const H_FLAIL := {"fs_l": Vector3(-40, 0, 20), "fs_r": Vector3(30, 0, -10), "bs_l": Vector3(40, 0, 10), "bs_r": Vector3(-20, 0, 0), "jaw": Vector3(24, 0, 0), "neck": Vector3(-30, 0, 0)}
+const H_LYING := {"body@": Vector3(0, -0.62, 0), "body": Vector3(0, 0, -80), "fs_l": Vector3(-30, 0, 0), "fs_r": Vector3(-10, 0, 0), "fe_l": Vector3(20, 0, 0), "bs_l": Vector3(20, 0, 0), "bs_r": Vector3(40, 0, 0),
+	"neck": Vector3(-10, 0, 0), "head": Vector3(10, 0, 0), "jaw": Vector3(10, 0, 0), "tail1": Vector3(-10, 0, 0)}
+const H_RECOIL := {"head": Vector3(-30, 0, 0), "neck": Vector3(-14, 0, 0), "body@": Vector3(0, -0.06, 0), "chest": Vector3(-12, 0, 0), "jaw": Vector3(26, 0, 0)}
+
+static func phase_pose(m: String, mf: int, r: JunoTypes.RowMoves, base: Dictionary) -> Dictionary:
+	var pp: Array = MOVE_POSES.get(m, [{}, {}])
+	var w: Dictionary = pp[0]
+	var s: Dictionary = pp[1]
+	var a := r.startup_f
+	var act := r.active_f if m != "b_P3" else 10000
+	if mf < a:
+		return Rig.add_pose(base, w, Rig.ease_k(float(mf) / maxf(1.0, a), "out"))
+	if mf < a + act:
+		return Rig.add_pose(base, s)
+	var u := clampf(float(mf - a - act) / maxf(1.0, r.recovery_f), 0.0, 1.0)
+	return Rig.add_pose(base, s, 1.0 - Rig.ease_k(u, "smooth"))
+
+static func run_pose(ph: float, amp: float, big: bool) -> Dictionary:
+	var s := sin(ph * TAU); var c := cos(ph * TAU)
+	var leg := 34.0 if not big else 26.0
+	var p := {
+		"hip_l": Vector3(-s * leg * amp, 0, 0), "hip_r": Vector3(s * leg * amp, 0, 0),
+		"kn_l": Vector3(maxf(0.0, c) * 55.0 * amp, 0, 0), "kn_r": Vector3(maxf(0.0, -c) * 55.0 * amp, 0, 0),
+		"sh_l": Vector3(s * 28.0 * amp, 0, 0), "sh_r": Vector3(-s * 28.0 * amp, 0, 0),
+		"el_l": Vector3(-30.0 * amp, 0, 0), "el_r": Vector3(-30.0 * amp, 0, 0),
+		"spine": Vector3(8.0 * amp, 0, 0), "chest": Vector3(0, s * 8.0 * amp, 0),
+		"hips@": Vector3(0, absf(s) * (0.05 if not big else 0.08) * amp, 0)}
+	return p
+
+func _pose() -> void:
+	var tick := int(floor(t * 12.0 + 1e-4))
+	var pl: Dictionary = sim.pl
+	var ppos: Vector3 = pl["pos"]
+	pl_dist += Vector2(ppos.x - last_pl_pos.x, ppos.z - last_pl_pos.z).length()
+	last_pl_pos = ppos
+	# the roots move every frame; the poses step on twos
+	var form: String = pl["form"]
+	var rig := brawn if form == "brawn" else juno
+	var other := juno if form == "brawn" else brawn
+	if sim.cut == "first_transform":
+		_pose_transform()
+		return
+	rig.visible = true
+	other.visible = false
+	rig.position = ppos - Vector3(0, rig.lift, 0)
+	rig.rotation = Vector3(0, float(pl["yaw"]), 0)
+	if fall_t >= 0.0 and fall_t < 1.2 and form == "brawn":
+		# into the hold and climbing back out
+		var u := fall_t / 1.2
+		rig.position.y = -2.4 * sin(minf(u * 2.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.55, 1.0, u))
+	for a in assembly:
+		var mi: MeshInstance3D = a["mi"]
+		mi.transform = a["rest"]
+		mi.visible = true
+	brawn.mat.set_shader_parameter("pulse", 0.0)
+	_pose_foes(tick)
+	_cut_hound()
+	held_block.visible = false
+	if form == "brawn" and pl["move"] == "b_P2" and int(pl["mf"]) > 8 and int(pl["mf"]) < (sim.move_row("b_P2").startup_f):
+		var l: Vector3 = (brawn.joints["wr_l"] as Node3D).global_position
+		var r: Vector3 = (brawn.joints["wr_r"] as Node3D).global_position
+		held_block.visible = true
+		held_block.global_position = (l + r) * 0.5 + Vector3(0, -0.3, 0)
+	if tick == pose_tick:
+		return
+	pose_tick = tick
+	var base: Dictionary = B_IDLE if form == "brawn" else J_IDLE
+	var p: Dictionary = base.duplicate()
+	var mv: String = pl["move"]
+	var speed := (pl["vel"] as Vector3).length() if mv == "" else 0.0
+	if mv != "":
+		var r := sim.move_row(mv)
+		if r:
+			p = phase_pose(mv, int(pl["mf"]), r, base)
+			if mv == "b_P4" and int(pl["mf"]) >= r.startup_f:
+				p = Rig.add_pose(p, run_pose(pl_dist / 2.6, 1.0, true))
+	elif int(pl["dodge_f"]) > 0:
+		p = Rig.add_pose(base, {"spine": Vector3(30, 0, 0), "hips@": Vector3(0, -0.25 if form == "human" else -0.15, 0), "kn_l": Vector3(60, 0, 0), "kn_r": Vector3(60, 0, 0), "hip_l": Vector3(-50, 0, 0), "hip_r": Vector3(-30, 0, 0)})
+	elif int(pl["stun"]) > 0:
+		p = Rig.add_pose(base, {"chest": Vector3(-16, 0, 0), "head": Vector3(-22, 0, 0), "sh_l": Vector3(20, 0, 24), "sh_r": Vector3(20, 0, -24), "spine": Vector3(-8, 0, 0)})
+	elif speed > 0.3:
+		p = Rig.add_pose(base, run_pose(pl_dist / (2.4 if form == "brawn" else 1.5), clampf(speed / 5.0, 0.3, 1.0), form == "brawn"))
+	if form == "human":
+		p = Rig.add_pose(p, {"tail": Vector3(sin(t * 8.5) * 5.0 + speed * 6.0, 0, sin(t * 6.1) * 3.0)})
+	else:
+		p = Rig.add_pose(p, {"chest": Vector3(sin(t * 1.6) * 2.0, 0, 0)})
+	rig.apply_pose(p)
+	# feet on the deck: shift the root by the lowest foot of the new pose (no floating, no sinking)
+	var was := rig.lift
+	rig.lift = rig.lowest()
+	rig.position.y += was - rig.lift
+
+func _pose_foes(tick: int) -> void:
+	var seen := {}
+	for f in sim.foes:
+		var id: int = f["id"]
+		seen[id] = true
+		var is_alpha: bool = f["kind"] == "alpha"
+		if not foe_rigs.has(id):
+			var r: Rig = null
+			if is_alpha:
+				r = alpha_rig
+			else:
+				for c in rig_pool:
+					if not (c as Rig).has_meta("used"):
+						r = c
+						break
+				if r == null:
+					r = Characters.hound(FOE_RIM)
+					add_child(r)
+					rig_pool.append(r)
+			r.set_meta("used", true)
+			foe_rigs[id] = r
+			foe_dist[id] = 0.0
+		var rig: Rig = foe_rigs[id]
+		var st: String = f["state"]
+		rig.visible = st != "wait" and not (st == "dead" and int(f["sf"]) > 40)
+		var pos: Vector3 = f["pos"]
+		var before := rig.position
+		rig.position = pos + Vector3(0, float(f["y"]), 0)
+		rig.rotation = Vector3(0, float(f["yaw"]), 0)
+		foe_dist[id] = float(foe_dist[id]) + Vector2(pos.x - before.x, pos.z - before.z).length()
+		if is_alpha:
+			_alpha_coat(rig, f)
+		if tick != pose_tick:
+			var sf: int = f["sf"]
+			var p: Dictionary = _alpha_pose(f, sf) if is_alpha else _hound_pose(f, st, sf, float(foe_dist[id]))
+			rig.apply_pose(p)
+			# feet on the deck (a body lying down rests on its lowest part); airborne foes keep the sim's height
+			if st in ["air", "dying", "buried"]:
+				rig.lift = 0.0          # airborne, or sunk into the stone of Set in Stone
+			else:
+				rig.lift = rig.lowest(st in ["down", "dead"] or (is_alpha and sim.cut == "alpha_down"))
+		if not (st in ["air", "dying", "buried"]):
+			rig.position.y -= rig.lift
+		if st == "dead":
+			rig.position.y -= clampf((int(f["sf"]) - 10) / 30.0, 0.0, 1.0) * 0.5
+	for id in foe_rigs.keys():
+		if not seen.has(id):
+			_release_rig(foe_rigs[id])
+			foe_rigs.erase(id)
+
+func _hound_pose(f: Dictionary, st: String, sf: int, dist: float) -> Dictionary:
+	var p: Dictionary = {}
+	match st:
+		"prowl":
+			p = _gait(dist, 0.8, false)
+			p = Rig.add_pose(p, {"neck": Vector3(20, 0, 0), "head": Vector3(-10, 0, 0)})
+		"windup":
+			p = Rig.add_pose(H_CROUCH, {"jaw": Vector3(sin(sf * 0.8) * 8.0, 0, 0)})
+		"lunge":
+			p = H_LEAP.duplicate()
+			if sf > 14:
+				p = Rig.lerp_pose(H_LEAP, H_CROUCH, clampf((sf - 14) / 8.0, 0.0, 1.0))
+		"recover":
+			p = Rig.lerp_pose(H_CROUCH, {}, clampf(sf / 30.0, 0.0, 1.0))
+		"stagger":
+			p = H_RECOIL.duplicate()
+		"buried":
+			p = Rig.add_pose(H_CROUCH, {"body@": Vector3(0, -0.4, 0), "head": Vector3(-10, 0, 0), "jaw": Vector3(30, 0, 0)})
+		"down", "dead":
+			p = H_LYING.duplicate()
+		"air", "dying":
+			p = Rig.add_pose(H_FLAIL, {"body": Vector3(sf * 9.0, 0, sf * 5.0)})
+	return p
+
+# ---- the Gloss Alpha's own poses (its joints match the hound's names, but not its build or its moves)
+const A_IDLE := {"body": Vector3(6, 0, 0), "neck": Vector3(12, 0, 0), "head": Vector3(-10, 0, 0), "fs_l": Vector3(-4, 0, 8), "fs_r": Vector3(-4, 0, -8),
+	"fe_l": Vector3(6, 0, 0), "fe_r": Vector3(6, 0, 0), "bs_l": Vector3(-6, 0, 4), "bs_r": Vector3(-6, 0, -4), "tail1": Vector3(14, 0, 0), "tail2": Vector3(-8, 0, 0)}
+const A_REAR := {"body@": Vector3(0, 0.22, -0.3), "body": Vector3(-36, 0, 0), "bs_l": Vector3(30, 0, 6), "bs_r": Vector3(30, 0, -6), "be_l": Vector3(14, 0, 0), "be_r": Vector3(14, 0, 0),
+	"fs_l": Vector3(-56, 0, 16), "fs_r": Vector3(-64, 0, -16), "fe_l": Vector3(44, 0, 0), "fe_r": Vector3(36, 0, 0), "neck": Vector3(-6, 0, 0), "head": Vector3(24, 0, 0),
+	"jaw": Vector3(26, 0, 0), "tail1": Vector3(-24, 0, 0), "tail2": Vector3(-10, 0, 0)}
+const A_SLAM := {"body@": Vector3(0, -0.3, 0.3), "body": Vector3(14, 0, 0), "fs_l": Vector3(-30, 0, 22), "fs_r": Vector3(-30, 0, -22), "fe_l": Vector3(8, 0, 0), "fe_r": Vector3(8, 0, 0),
+	"neck": Vector3(22, 0, 0), "head": Vector3(-14, 0, 0), "jaw": Vector3(40, 0, 0), "bs_l": Vector3(-16, 0, 0), "bs_r": Vector3(-16, 0, 0), "be_l": Vector3(12, 0, 0), "be_r": Vector3(12, 0, 0), "tail1": Vector3(30, 0, 0)}
+const A_CROUCH := {"body@": Vector3(0, -0.26, 0), "body": Vector3(8, 0, 0), "chest": Vector3(6, 0, 0), "neck": Vector3(20, 0, 0), "head": Vector3(-20, 0, 0), "jaw": Vector3(16, 0, 0),
+	"fs_l": Vector3(-24, 0, 10), "fs_r": Vector3(-24, 0, -10), "fe_l": Vector3(48, 0, 0), "fe_r": Vector3(48, 0, 0), "fp_l": Vector3(-18, 0, 0), "fp_r": Vector3(-18, 0, 0),
+	"bs_l": Vector3(-30, 0, 0), "bs_r": Vector3(-30, 0, 0), "be_l": Vector3(46, 0, 0), "be_r": Vector3(46, 0, 0), "bp_l": Vector3(-14, 0, 0), "bp_r": Vector3(-14, 0, 0), "tail1": Vector3(22, 0, 0)}
+const A_LEAP := {"body": Vector3(-12, 0, 0), "fs_l": Vector3(-64, 0, 6), "fs_r": Vector3(-58, 0, -6), "fe_l": Vector3(-16, 0, 0), "fe_r": Vector3(-12, 0, 0),
+	"bs_l": Vector3(44, 0, 0), "bs_r": Vector3(40, 0, 0), "be_l": Vector3(10, 0, 0), "be_r": Vector3(14, 0, 0), "jaw": Vector3(40, 0, 0), "neck": Vector3(4, 0, 0), "head": Vector3(-8, 0, 0), "tail1": Vector3(6, 0, 0)}
+const A_HURT := {"head": Vector3(-30, 0, 0), "neck": Vector3(-16, 0, 0), "body@": Vector3(0, -0.12, -0.1), "chest": Vector3(-12, 0, 0), "jaw": Vector3(30, 0, 0), "fs_l": Vector3(-14, 0, 14), "fs_r": Vector3(-8, 0, -12)}
+const A_ROAR := {"body": Vector3(-12, 0, 0), "neck": Vector3(-26, 0, 0), "head": Vector3(-22, 0, 0), "jaw": Vector3(50, 0, 0), "fs_l": Vector3(-10, 0, 16), "fs_r": Vector3(-10, 0, -16),
+	"bs_l": Vector3(10, 0, 4), "bs_r": Vector3(10, 0, -4), "tail1": Vector3(30, 0, 0), "tail2": Vector3(12, 0, 0)}
+const A_LYING := {"body@": Vector3(0, -0.5, 0), "body": Vector3(4, 0, -74), "fs_l": Vector3(-36, 0, 10), "fs_r": Vector3(-6, 0, -30), "fe_l": Vector3(30, 0, 0), "bs_l": Vector3(26, 0, 8), "bs_r": Vector3(44, 0, -10),
+	"neck": Vector3(10, 0, -10), "head": Vector3(14, 0, 6), "jaw": Vector3(18, 0, 0), "tail1": Vector3(-6, 6, 0), "tail2": Vector3(0, 20, 0)}
+const A_FLARE := {"cp0": Vector3(-30, 0, 16), "cp1": Vector3(-30, 0, -16), "cp2": Vector3(-26, 0, 22), "cp3": Vector3(-26, 0, -22), "cp4": Vector3(-20, 0, 26), "cp5": Vector3(-20, 0, -26)}
+const SHED_ORDER := [2, 4, 3, 5, 0, 1]
+
+func _alpha_pose(f: Dictionary, sf: int) -> Dictionary:
+	var st: String = f["state"]
+	var p: Dictionary = A_IDLE
+	if sim.cut == "alpha_intro":
+		return _alpha_intro_pose(float(sim.cut_f) / 60.0)
+	if sim.cut == "alpha_down":
+		var u := clampf((float(sim.cut_f) / 60.0 - 0.5) / 1.1, 0.0, 1.0)
+		return Rig.lerp_pose(A_HURT, A_LYING, Rig.ease_k(u, "in"))
+	match st:
+		"prowl":
+			p = Rig.add_pose(_gait(float(foe_dist.get(f["id"], 0.0)) * 0.6, 0.7, false), A_IDLE)
+		"windup":
+			p = Rig.add_pose(A_CROUCH, {"jaw": Vector3(sin(sf * 0.8) * 10.0, 0, 0)})
+			p = Rig.add_pose(p, A_FLARE, 0.35)
+		"lunge":
+			p = A_LEAP.duplicate() if sf <= 14 else Rig.lerp_pose(A_LEAP, A_CROUCH, clampf((sf - 14) / 8.0, 0.0, 1.0))
+		"rear":
+			var u := clampf(float(sf) / float(SliceSim.ALPHA_REAR_F), 0.0, 1.0)
+			p = Rig.lerp_pose(A_IDLE, A_REAR, Rig.ease_k(minf(1.0, u * 1.6), "out"))
+			p = Rig.add_pose(p, A_FLARE, minf(1.0, u * 2.0))
+		"slam":
+			p = Rig.lerp_pose(A_SLAM, A_IDLE, clampf((sf - 16) / 30.0, 0.0, 1.0))
+			p = Rig.add_pose(p, A_FLARE, clampf(1.0 - sf / 10.0, 0.0, 1.0))
+		"scrape":
+			p = Rig.add_pose(A_CROUCH, {"fs_l": Vector3(-24.0 + 34.0 * absf(sin(sf * 0.23)), 0, 0), "neck": Vector3(10, 0, 0), "head": Vector3(-6, 0, 0)})
+			p = Rig.add_pose(p, A_FLARE, minf(1.0, sf / 12.0))
+		"rush":
+			p = Rig.add_pose(_gait(float(foe_dist.get(f["id"], 0.0)) * 0.55, 1.0, true), {"neck": Vector3(30, 0, 0), "head": Vector3(-16, 0, 0), "body@": Vector3(0, -0.12, 0), "jaw": Vector3(24, 0, 0)})
+			p = Rig.add_pose(p, A_FLARE, 0.6)
+		"sweep":
+			var u2 := clampf(sf / 26.0, 0.0, 1.0)
+			p = Rig.add_pose(A_CROUCH, {"body": Vector3(0, -40.0 * u2 + (360.0 * clampf((sf - 26) / 10.0, 0.0, 1.0)), 0), "tail1": Vector3(0, 60.0 * u2, 0), "tail2": Vector3(0, 30.0 * u2, 0)})
+		"recover":
+			p = Rig.lerp_pose(A_CROUCH, A_IDLE, clampf(sf / 30.0, 0.0, 1.0))
+		"stagger":
+			p = A_HURT.duplicate()
+		"buried":
+			p = Rig.add_pose(A_CROUCH, {"body@": Vector3(0, -0.5, 0), "head": Vector3(-14, 0, 0), "jaw": Vector3(34, 0, 0)})
+		"down", "dead":
+			p = A_LYING.duplicate()
+	return p
+
+## the entrance: crouched in the dark, the eyes light, it rises with the plates flared, roars, and slams the deck
+func _alpha_intro_pose(ct: float) -> Dictionary:
+	var clip := [[0.0, A_CROUCH], [1.9, A_CROUCH], [2.6, Rig.add_pose(A_REAR, A_FLARE), "out"], [3.2, Rig.add_pose(A_REAR, A_FLARE)],
+		[3.5, Rig.add_pose(A_SLAM, A_FLARE), "in"], [4.0, Rig.add_pose(A_ROAR, A_FLARE, 0.6), "out"], [4.8, A_ROAR], [5.5, Rig.add_pose(A_IDLE, {"neck": Vector3(10, 0, 0)})]]
+	return Rig.sample(clip, ct)
+
+## the coat: shed plates hidden, the cracks brighter as it loses them, the eyes and seams pulse through a tell
+func _alpha_coat(rig: Rig, f: Dictionary) -> void:
+	var coat: Array = rig.get_meta("coat")
+	var shed := int(SliceSim.FOE["alpha"]["coat"]) - int(f["coat"])
+	if sim.cut == "alpha_down":
+		for k in 3:
+			if sim.cut_f >= 50 + k * 22:
+				shed += 1
+		shed = mini(shed, coat.size())
+	for k in coat.size():
+		(coat[k] as MeshInstance3D).visible = not (k in SHED_ORDER.slice(0, shed))
+	rig.mat.set_shader_parameter("crack", 1.2 + shed * 0.4)
+	var st: String = f["state"]
+	var pulse := 0.0
+	if st in ["rear", "scrape", "windup"]:
+		pulse = 1.2 + 0.8 * sin(float(f["sf"]) * 0.5)
+	if sim.cut == "alpha_intro":
+		var ct := float(sim.cut_f) / 60.0
+		pulse = -1.0 + clampf((ct - 1.6) / 0.6, 0.0, 1.0) * 1.0 + maxf(0.0, 1.0 - absf(ct - 2.4) / 0.4) * 2.5
+	rig.mat.set_shader_parameter("pulse", pulse)
+
+func _release_rig(r: Rig) -> void:
+	r.remove_meta("used")
+	r.visible = false
+
+static func _gait(dist: float, amp: float, gallop: bool) -> Dictionary:
+	var stride := 2.0 if gallop else 1.15
+	var ph := dist / stride
+	var offs := {"_l": [0.0, 0.5], "_r": [0.08, 0.58]} if gallop else {"_l": [0.0, 0.75], "_r": [0.5, 0.25]}
+	var p := {}
+	for L in offs:
+		var fo: float = offs[L][0]
+		var bo: float = offs[L][1]
+		p["fs" + L] = Vector3(-sin(TAU * (ph + fo)) * 36.0 * amp, 0, 0)
+		p["fe" + L] = Vector3(maxf(0.0, cos(TAU * (ph + fo))) * 48.0 * amp, 0, 0)
+		p["bs" + L] = Vector3(sin(TAU * (ph + bo)) * 30.0 * amp, 0, 0)
+		p["be" + L] = Vector3(-maxf(0.0, cos(TAU * (ph + bo))) * 42.0 * amp, 0, 0)
+	p["body@"] = Vector3(0, absf(sin(TAU * ph * 2.0)) * 0.04 * amp, 0)
+	p["tail2"] = Vector3(sin(TAU * ph + 1.0) * 10.0, sin(TAU * ph) * 8.0, 0)
+	return p
+
+## the cold open's hound: falls out of the storm (5.4 s), lands where the fight starts (5.9 s), crouches low and
+## turns its head to Juno. Low and coiled, never standing tall: it is about to spring.
+const CO_FALL := 5.4
+const CO_LAND := 5.9
+func _cut_hound() -> void:
+	cut_hound.visible = false
+	if sim.cut != "cold_open":
+		return
+	var ct := float(sim.cut_f) / 60.0
+	if ct < CO_FALL:
+		return
+	cut_hound.visible = true
+	var land := Vector3(-1.0, 0, -0.4)
+	var u := clampf((ct - CO_FALL) / (CO_LAND - CO_FALL), 0.0, 1.0)
+	cut_hound.position = land + Vector3(-3.0, 14.0, -2.0) * (1.0 - u * u)
+	cut_hound.rotation = Vector3(0, -PI * 0.5 + 0.5 * clampf((ct - 7.6) / 0.8, 0.0, 1.0), 0)
+	var tick := int(floor(t * 12.0))
+	if tick != pose_tick:
+		var low := Rig.add_pose(H_CROUCH, {"fs_l": Vector3(-14, 0, 12), "fs_r": Vector3(-14, 0, -12), "fe_l": Vector3(26, 0, 0), "fe_r": Vector3(26, 0, 0), "fp_l": Vector3(-12, 0, 0), "fp_r": Vector3(-12, 0, 0),
+			"bs_l": Vector3(-14, 0, 8), "bs_r": Vector3(-14, 0, -8), "be_l": Vector3(26, 0, 0), "be_r": Vector3(26, 0, 0), "bp_l": Vector3(-12, 0, 0), "bp_r": Vector3(-12, 0, 0), "jaw": Vector3(sin(ct * 9.0) * 10.0, 0, 0), "head": Vector3(-8.0 * clampf(ct - 7.8, 0.0, 1.0), 0, 0)})
+		var impact := Rig.add_pose(low, {"body@": Vector3(0, -0.16, 0), "fe_l": Vector3(20, 0, 0), "fe_r": Vector3(20, 0, 0), "neck": Vector3(16, 0, 0)})
+		cut_hound.apply_pose(H_LEAP if u < 1.0 else (impact if ct < CO_LAND + 0.25 else low))
+		if u >= 1.0:
+			cut_hound.lift = cut_hound.lowest()
+	if u >= 1.0:
+		cut_hound.position.y -= cut_hound.lift
+
+func _pose_transform() -> void:
+	var ct := float(sim.cut_f) / 60.0
+	var ppos: Vector3 = sim.pl["pos"]
+	juno.position = ppos - Vector3(0, juno.lift, 0)
+	juno.rotation = Vector3(0, float(sim.pl["yaw"]), 0)
+	brawn.position = ppos - Vector3(0, brawn.lift, 0)
+	brawn.rotation = juno.rotation
+	juno.visible = ct < 1.62
+	brawn.visible = ct >= 1.6
+	var tick := int(floor(t * 12.0 + 1e-4))
+	_pose_foes(tick)
+	if tick != pose_tick:
+		pose_tick = tick
+		var raise := Rig.add_pose(J_IDLE, {"sh_l": Vector3(-61, 0, 4), "el_l": Vector3(-88, 30, 0), "head": Vector3(12, 14, 0), "chest": Vector3(0, -6, 0)})
+		var grip := Rig.add_pose(raise, {"sh_r": Vector3(-66, 0, 33), "el_r": Vector3(-66, 0, 0)})
+		var pull := Rig.add_pose(J_IDLE, {"sh_l": Vector3(-66, 0, 0), "el_l": Vector3(-83, 20, 0), "sh_r": Vector3(-41, 0, -67), "el_r": Vector3(-1, 0, 0), "chest": Vector3(0, 21, 0), "head": Vector3(-6, -16, 0)})
+		var brace := Rig.add_pose(pull, {"head": Vector3(-14, 10, 0), "sh_r": Vector3(16, 0, -18), "chest": Vector3(-6, 0, 0), "hips@": Vector3(0, -0.04, 0)})
+		var clip := [[0.0, J_IDLE], [0.2, J_IDLE], [0.6, raise, "out"], [0.85, grip], [1.0, grip], [1.25, pull, "in"], [1.45, brace, "out"], [2.0, brace]]
+		juno.apply_pose(Rig.sample(clip, ct))
+		var roar := Rig.add_pose(B_IDLE, {"chest": Vector3(-16, 0, 0), "head": Vector3(-24, 0, 0), "sh_l": Vector3(-40, 0, 50), "sh_r": Vector3(-40, 0, -50), "el_l": Vector3(-60, 0, 0), "el_r": Vector3(-60, 0, 0)})
+		var bclip := [[0.0, B_IDLE], [2.6, B_IDLE], [2.85, roar, "out"], [3.6, roar], [4.2, B_IDLE]]
+		brawn.apply_pose(Rig.sample(bclip, ct))
+		var wj := juno.lift
+		juno.lift = juno.lowest()
+		juno.position.y += wj - juno.lift
+		if ct > 2.1:
+			var wb := brawn.lift
+			brawn.lift = brawn.lowest()
+			brawn.position.y += wb - brawn.lift
+	for a in assembly:
+		var u := clampf((ct - 1.62 - float(a["delay"])) / 0.3, 0.0, 1.0)
+		var mi: MeshInstance3D = a["mi"]
+		mi.transform = (a["from"] as Transform3D).interpolate_with(a["rest"], Rig.ease_k(u, "out"))
+		mi.visible = u > 0.0
+	brawn.mat.set_shader_parameter("pulse", -1.0 + clampf((ct - 2.25) / 0.3, 0.0, 1.0) + maxf(0.0, 1.0 - absf(ct - 2.55) / 0.25) * 1.5)
+	if sim.cut_f == 160:
+		_ink(ppos + Vector3(0, 2.0, 0), 4)
+		shake = 0.3
+		_sfx("slam", 0.0); _sfx("drum", -2.0)
+	if sim.cut_f == 164:
+		title.show_title("BRAWNSTONE", Color("#a8ff3e"), Vector2(0.5, 0.42), 1.0)
+	if sim.cut_f == 96:
+		_sfx("form", -2.0)
+
+# ------------------------------------------------------------------------------------------------ camera
+func _camera(dt: float) -> void:
+	var pos: Vector3
+	var look: Vector3
+	var fov := 50.0
+	var roll := 0.0
+	var focus_d := 6.0
+	if sim.cut != "":
+		var r := _cut_camera()
+		pos = r[0]; look = r[1]; fov = r[2]; roll = r[3]
+		shot = sim.cut + ":" + str(r[4])
+		pos = _cam_clear(look, pos, dt, shot != cam_prev_shot)
+		focus_d = pos.distance_to(look)
+	else:
+		var form: String = sim.pl["form"]
+		var ppos: Vector3 = sim.pl["pos"]
+		var h := 1.35 if form == "human" else 2.5
+		var dist := 4.4 if form == "human" else 7.2
+		var turn := ctl.cam_turn(dt) if not auto else Vector2.ZERO
+		if turn.length() > 0.0001:
+			cam_manual += Vector2(-turn.x, turn.y)
+			cam_manual_t = 2.0
+		cam_manual_t -= dt
+		# frame the fight: look past the player at the nearest foe; otherwise along the way forward
+		var target_yaw := PI * 0.5
+		var best := 14.0
+		var foe_p := ppos
+		for f in sim.live_foes():
+			if f["state"] == "wait":
+				continue
+			var d: Vector3 = (f["pos"] as Vector3) - ppos
+			if d.length() < best:
+				best = d.length()
+				target_yaw = atan2(d.x, d.z)
+				foe_p = f["pos"]
+		var fighting := best < 14.0
+		if not fighting:
+			target_yaw = _objective_yaw(ppos)
+		else:
+			# three-quarter on the fight: swing off the line so the foe is never hidden behind the player
+			target_yaw += 0.6 * fight_side
+			dist += minf(best, 8.0) * 0.35
+		if cam_manual_t <= 0.0:
+			cam_manual = cam_manual.lerp(Vector2.ZERO, 1.0 - exp(-dt * 1.2))
+		if fighting:
+			var right0 := Vector3(-cos(target_yaw), 0, sin(target_yaw))
+			fight_side = move_toward(fight_side, -1.0 if right0.z * ppos.z > 0.0 else 1.0, dt * 0.8)
+		cam_yaw = lerp_angle(cam_yaw, target_yaw, 1.0 - exp(-dt * 2.2))
+		var yaw := cam_yaw + cam_manual.x
+		var pitch := clampf(cam_pitch + cam_manual.y, -0.1, 0.9)
+		var f3 := SliceSim.fwd(yaw)
+		var right := Vector3(-cos(yaw), 0, sin(yaw))
+		var focus_t := ppos.lerp(foe_p, 0.35 if fighting else 0.0) + Vector3(0, h, 0)
+		# the framing follows the fight smoothly: a new nearest foe or a foe flung across the deck never jerks the lens
+		var fresh := cam_prev_shot != "play" or cam_focus_s == Vector3.INF
+		cam_focus_s = focus_t if fresh else cam_focus_s.lerp(focus_t, 1.0 - exp(-dt * 4.0))
+		cam_dist_s = dist if fresh else lerpf(cam_dist_s, dist, 1.0 - exp(-dt * 2.5))
+		var focus := cam_focus_s
+		dist = cam_dist_s
+		pos = focus - f3 * dist * cos(pitch) + Vector3(0, dist * sin(pitch), 0) + right * (0.5 if form == "human" else 1.0)
+		pos.z = clampf(pos.z, -4.2, 4.2)
+		pos.x = clampf(pos.x, -10.3, SliceSim.X_MAX - 0.2)
+		pos.y = maxf(pos.y, 0.45)
+		pos = _cam_clear(focus, pos, dt, fresh)
+		# pulled in close behind a big body: rise and look down over the shoulder instead of sitting in his back
+		var hd := Vector2(pos.x - ppos.x, pos.z - ppos.z).length()
+		var body_r := 0.5 if form == "human" else 1.35
+		var want_up := 0.0
+		if hd < body_r + 0.9:
+			want_up = maxf(0.0, ppos.y + h + lerpf(1.6, 0.6, clampf((hd - body_r) / 0.9, 0.0, 1.0)) - pos.y)
+		cam_up_s = want_up if fresh else move_toward(cam_up_s, want_up, dt * 3.0)
+		pos.y += cam_up_s
+		look = focus + f3 * 2.0
+		shot = "play"
+		fov = 52.0 if form == "brawn" else 56.0
+		focus_d = pos.distance_to(focus)
+	pos = _cam_unbody(pos)
+	var amp := 0.012 + shake
+	pos += Vector3(noise.get_noise_2d(t * 1.7, 0.0), noise.get_noise_2d(t * 1.7, 50.0), noise.get_noise_2d(t * 1.7, 90.0)) * amp * 2.0
+	look += Vector3(noise.get_noise_2d(t * 1.3, 10.0), noise.get_noise_2d(t * 1.3, 30.0), 0.0) * amp
+	pos.y = maxf(pos.y, 0.15)
+	cam.global_position = pos
+	if pos.distance_to(look) > 0.01:
+		cam.look_at(look, Vector3.UP)
+	cam.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(roll))
+	cam.fov = fov
+	cam_prev_shot = shot
+	post_mat.set_shader_parameter("focus", focus_d)
+	if cam_attr:
+		cam_attr.dof_blur_far_distance = focus_d + 1.5
+	rain_mat.set_shader_parameter("cam_pos", pos)
+
+## is this point inside the set (containers, winch, bulkhead, superstructure, bulwarks)?
+func _cam_solid(p: Vector3, m: float = 0.25) -> bool:
+	var heights := [5.25, 2.65, 1.6]
+	for i in SliceSim.OBST.size():
+		var r: Rect2 = SliceSim.OBST[i]
+		if r.grow(m).has_point(Vector2(p.x, p.z)) and p.y < float(heights[i]) + m * 0.8:
+			return true
+	if p.x > SliceSim.BULKHEAD_X - m - 0.05 and p.x < SliceSim.BULKHEAD_X + SliceSim.BULKHEAD_T + m + 0.05 and p.y < 4.1:
+		if not (sim.door_broken and absf(p.z) < SliceSim.DOOR_Z - 0.2 and p.y < 3.1):
+			return true
+	if p.x < -10.8 and p.y < 7.2:
+		return true
+	if Vector2(p.x - 24.5, p.z + 3.4).length() < 0.6 and p.y < 9.0:     # deck B's mast
+		return true
+	if Vector2(p.x - 25.5, p.z - 3.3).length() < 0.8 and p.y < 1.0:     # the capstan
+		return true
+	return absf(p.z) > 4.35 and p.y < 1.3
+
+## the rigs the camera must stay out of
+func _cam_rigs(every: bool = false) -> Array:
+	var out: Array = []
+	for r in [juno, brawn, cut_hound]:
+		# (BRAWNSTONE mid-assembly is a cloud of flying stones, not a body yet)
+		if (r as Rig).visible and (every or not (r == brawn and sim.cut == "first_transform" and sim.cut_f < 190)):
+			out.append(r)
+	for f in sim.foes:
+		var id: int = f["id"]
+		# a foe flung through the air passes the lens in a few frames: dodging it would jerk the camera
+		if foe_rigs.has(id) and (foe_rigs[id] as Rig).visible and (every or not (str(f["state"]) in ["air", "dying", "dead"])):
+			out.append(foe_rigs[id])
+	return out
+
+## world box round a rig as posed right now (all visible parts)
+static func _rig_box(r: Rig) -> AABB:
+	var bb := AABB()
+	var first := true
+	for mi in r.parts:
+		if not mi.visible:
+			continue
+		var b := mi.global_transform * mi.get_aabb()
+		bb = b if first else bb.merge(b)
+		first = false
+	return bb
+
+## never inside a body: if the lens is inside a character's box (plus a margin), step it out through the nearest side
+## or over the top, whichever is the shortest way
+func _cam_unbody(p: Vector3) -> Vector3:
+	for r in _cam_rigs():
+		var bb := _rig_box(r).grow(0.6)
+		if not bb.has_point(p):
+			continue
+		var outs := [[bb.position.x - p.x, Vector3(bb.position.x - 0.01, p.y, p.z)], [bb.end.x - p.x, Vector3(bb.end.x + 0.01, p.y, p.z)],
+			[bb.position.z - p.z, Vector3(p.x, p.y, bb.position.z - 0.01)], [bb.end.z - p.z, Vector3(p.x, p.y, bb.end.z + 0.01)],
+			[(bb.end.y - p.y) * 1.5, Vector3(p.x, bb.end.y + 0.01, p.z)]]
+		var best: Vector3 = p
+		var bd := 1e9
+		for o in outs:
+			var q: Vector3 = o[1]
+			if absf(float(o[0])) < bd and not _cam_solid(q):
+				bd = absf(float(o[0])); best = q
+		p = best
+	return p
+
+## how far along focus -> pos the line stays clear (1 = all the way), with a margin round the set
+func _cam_free(focus: Vector3, pos: Vector3, m: float) -> float:
+	for i in range(1, 25):
+		var u := float(i) / 24.0
+		if _cam_solid(focus.lerp(pos, u), m):
+			return float(i - 1) / 24.0
+	return 1.0
+
+## pull the camera in front of whatever stands between it and the player. A wide margin starts the pull early and
+## eases it (no pop); the tight margin is a hard limit applied at once, so the lens never ends up inside the set.
+func _cam_clear(focus: Vector3, pos: Vector3, dt: float = 0.0, snap: bool = true) -> Vector3:
+	var hard := _cam_free(focus, pos, 0.25)
+	var soft := _cam_free(focus, pos, 1.1)
+	if snap or dt <= 0.0:
+		cam_free_s = soft
+	else:
+		cam_free_s = move_toward(cam_free_s, soft, dt * (2.2 if soft < cam_free_s else 0.7))
+	var free := minf(cam_free_s, hard)
+	if free >= 1.0:
+		return pos
+	var p := focus.lerp(pos, maxf(free - 0.04, 0.12))
+	p.y += (1.0 - free) * 1.2
+	return p
+
+func _objective_yaw(ppos: Vector3) -> float:
+	var goal := Vector3(SliceSim.BULKHEAD_X + 3.0, 0, 0)
+	if sim.beat_name() == "puzzle" and not sim.door_broken:
+		goal = Vector3(SliceSim.BULKHEAD_X, 0, 0)
+	if sim.beat_name() in ["alpha", "alpha_intro"]:
+		goal = _foe_pos("alpha")
+	return atan2(goal.x - ppos.x, goal.z - ppos.z)
+
+## the cutscenes' cameras: [pos, look, fov, roll, shot id]. Each cutscene is a few shots; a shot change is a cut.
+func _cut_camera() -> Array:
+	var ct := float(sim.cut_f) / 60.0
+	var ppos: Vector3 = sim.pl["pos"]
+	var fw := SliceSim.fwd(float(sim.pl["yaw"]))
+	var sd := Vector3(fw.z, 0, -fw.x)
+	match sim.cut:
+		"cold_open":
+			if ct < 2.4:
+				# the ferry in the storm, from off her side
+				var u0 := ct / 2.4
+				return [Vector3(9.0, 2.6, 9.5).lerp(Vector3(7.6, 2.3, 8.6), u0), Vector3(-5.0, 2.2, 0.0), 46.0, 0.0, "co_wide"]
+			if ct < 4.4:
+				var u1 := (ct - 2.4) / 2.0
+				return [Vector3(-1.5, 9.0, 4.0).lerp(Vector3(-3.5, 5.0, 3.6), u1), ppos + Vector3(0, 1.0, 0), 44.0, 0.0, "co_crane"]
+			if ct < 5.75:
+				var u2 := (ct - 4.4) / 1.35
+				return [ppos + Vector3(-1.3, 0.45, 0.8).lerp(Vector3(-1.1, 0.35, 0.65), u2), ppos + Vector3(4.0, 5.0, -1.5), 54.0, 0.0, "co_sky"]
+			if ct < 7.4:
+				var u3 := (ct - 5.75) / 1.65
+				return [Vector3(3.2, 1.7, 3.7).lerp(Vector3(2.7, 1.45, 3.4), u3), Vector3(-1.0, 0.7, -0.4), 46.0, -4.0 if ct < 6.2 else 0.0, "co_land"]
+			var u4 := clampf((ct - 7.4) / 2.6, 0.0, 1.0)
+			return [Vector3(-4.6, 0.95, 1.9).lerp(Vector3(-4.0, 0.85, 1.5), u4), Vector3(-1.0, 0.5, -0.4), 40.0, 0.0, "co_hound"]
+		"first_transform":
+			if ct < 0.55:
+				return [ppos + fw * 2.1 + sd * 0.7 + Vector3(0, 1.25, 0), ppos + Vector3(0, 1.35, 0), 36.0, 0.0, "tf_face"]
+			if ct < 1.6:
+				return [ppos + Vector3(1.25, 1.35, -1.95).lerp(Vector3(0.95, 1.4, -1.5), (ct - 0.55) / 1.05), ppos + Vector3(0, 1.3, 0), 38.0, 0.0, "tf_wrist"]
+			if ct < 2.9:
+				var u := clampf((ct - 1.6) / 1.3, 0.0, 1.0)
+				var roll := 14.0 if sim.cut_f >= 160 and sim.cut_f < 200 else 0.0
+				return [ppos + Vector3(4.6, 0.6, 4.9).lerp(Vector3(5.1, 0.55, 5.3), u), ppos + Vector3(0, 1.5, 0).lerp(Vector3(0.2, 1.9, 0), u), 44.0, roll, "tf_wide"]
+			var u5 := clampf((ct - 2.9) / 1.3, 0.0, 1.0)
+			return [ppos + fw * lerpf(6.0, 5.4, u5) + sd * 1.6 + Vector3(0, 1.1, 0), ppos + Vector3(0, 2.3, 0), 46.0, 0.0, "tf_roar"]
+		"alpha_intro":
+			var a := _foe_pos("alpha")
+			var to_a := a - ppos
+			to_a.y = 0.0
+			to_a = to_a.normalized() if to_a.length() > 0.1 else Vector3(1, 0, 0)
+			var sa := Vector3(to_a.z, 0, -to_a.x)
+			var afw := SliceSim.fwd(_foe_yaw("alpha"))
+			var asd := Vector3(afw.z, 0, -afw.x)
+			if ct < 1.6:
+				return [ppos - to_a * 4.6 + sa * 2.5 + Vector3(0, 3.9, 0), a + Vector3(0, 1.1, 0), 40.0, 0.0, "ai_ots"]
+			if ct < 2.9:
+				var hp: Vector3 = (alpha_rig.joints["head"] as Node3D).global_position
+				var u6 := (ct - 1.6) / 1.3
+				return [hp + afw * lerpf(1.9, 1.5, u6) + asd * 1.3 + Vector3(0, 0.15, 0), hp + Vector3(0, 0.05, 0), 36.0, 0.0, "ai_eyes"]
+			if ct < 4.2:
+				var u7 := (ct - 2.9) / 1.3
+				var roll2 := 8.0 if ct > 3.45 and ct < 3.9 else 0.0
+				return [a + afw * lerpf(6.2, 5.6, u7) + asd * 3.0 + Vector3(0, 0.55, 0), a + Vector3(0, 1.9, 0), 48.0, roll2, "ai_rise"]
+			var u8 := (ct - 4.2) / 1.3
+			return [ppos - to_a * lerpf(3.4, 3.0, u8) - sa * 2.3 + Vector3(0, 4.0, 0), a + Vector3(0, 1.5, 0), 40.0, 0.0, "ai_face"]
+		"alpha_down":
+			var a := _foe_pos("alpha")
+			var away: Vector3 = (a - ppos)
+			away.y = 0.0
+			away = away.normalized() if away.length() > 0.1 else Vector3(1, 0, 0)
+			var side := Vector3(-away.z, 0, away.x)
+			# every shot is picked from a ring round the fallen Alpha: the first free spot nearest the wanted direction
+			# (deck B is narrow and the mast and capstan stand on it; a fixed offset put the lens inside a body)
+			if ct < 0.7:
+				return [_free_orbit(a, (away + side * 0.6).normalized(), 4.6, 0.6), a + Vector3(0, 1.0, 0), 46.0, 16.0 if sim.cut_f < 30 else 0.0, "ad_hit"]
+			if ct < 2.4:
+				var dir := side.rotated(Vector3.UP, lerpf(0.0, 0.45, (ct - 0.7) / 1.7))
+				return [_free_orbit(a, dir, 4.8, 1.2, false), a + Vector3(0, 0.6, 0), 44.0, 0.0, "ad_orbit"]
+			return [_free_orbit(a, (away + side * 0.5).normalized(), 3.0, 0.9, false), ppos + Vector3(0, 2.4, 0), 38.0, 0.0, "ad_stand"]
+	return [ppos + Vector3(-4, 2, 0), ppos, 50.0, 0.0, "none"]
+
+## a camera spot round `c`: the free spot (on the deck, not in the set, not in a body, a clear line to `c`) whose
+## direction is nearest `want`; tried at 16 bearings and three distances
+func _free_orbit(c: Vector3, want: Vector3, dist: float, h: float, _hold: bool = true) -> Vector3:
+	var best := c + want * dist + Vector3(0, h + 2.5, 0)
+	var bs := -1e9
+	var rigs := _cam_rigs()
+	var boxes: Array = []
+	for r in rigs:
+		boxes.append(_rig_box(r).grow(0.6))
+	for di in [1.0, 0.8, 1.25]:
+		for k in 16:
+			var dir := want.rotated(Vector3.UP, TAU * k / 16.0)
+			var cp: Vector3 = c + dir * dist * float(di) + Vector3(0, h, 0)
+			if absf(cp.z) > 4.1 or cp.x < SliceSim.BULKHEAD_X + 0.7 or cp.x > SliceSim.X_MAX - 0.3 or _cam_solid(cp, 0.4):
+				continue
+			var inside := false
+			for bb in boxes:
+				if (bb as AABB).has_point(cp):
+					inside = true
+			if inside or _cam_free(c + Vector3(0, h, 0), cp, 0.25) < 1.0:
+				continue
+			var sc: float = dir.dot(want) - absf(float(di) - 1.0) * 0.3
+			if sc > bs:
+				bs = sc; best = cp
+		if bs > 0.3:
+			break
+	return best
+
+func _deck_clamp(cp: Vector3) -> Vector3:
+	cp.z = clampf(cp.z, -4.2, 4.2)
+	cp.x = clampf(cp.x, SliceSim.BULKHEAD_X + 0.8, SliceSim.X_MAX - 0.3)
+	return cp
+
+func _foe_yaw(kind: String) -> float:
+	for f in sim.foes:
+		if f["kind"] == kind:
+			return float(f["yaw"])
+	return -PI * 0.5
+
+## things that happen at set frames inside a cutscene (called once per sim step, so no frame is skipped)
+func _cut_step() -> void:
+	var cf := sim.cut_f
+	match sim.cut:
+		"cold_open":
+			if cf == 12: _caption("c1", 3.0)
+			if cf == 266: _caption("c2", 2.8)
+			if cf == int(CO_LAND * 60.0):
+				var land := Vector3(-1.0, 0, -0.4)
+				fx.burst_chunks("plank", land + Vector3(0, 0.1, 0), 6, 2.5, 3.5, 1.6)
+				fx.dust(land, 7, 1.5, 0.45, Fx.DUST, 0.9)
+				fx.ring(land + Vector3(0, 0.05, 0), 0.3, 2.2, Fx.INKC, 0.35, false, 0.12)
+				shake = maxf(shake, 0.35)
+				_sfx("impact", 0.0); _sfx("crack", -3.0)
+			if cf == int(CO_LAND * 60.0) + 40: _sfx("snarl", -6.0)
+		"first_transform":
+			if cf == 3: _caption("t2", 1.9)
+		"alpha_intro":
+			if cf == 10: _caption("a1", 2.9)
+			if cf == 150: _sfx("snarl", -4.0)
+			if cf == 210:
+				var a := _foe_pos("alpha")
+				fx.on_event({"type": "alpha_slam", "pos": a + SliceSim.fwd(_foe_yaw("alpha")) * 1.3}, sim)
+				shake = maxf(shake, 0.4)
+				_sfx("slam", 0.0); _sfx("drum", -3.0)
+			if cf == 236: _caption("a2", 1.55)
+		"alpha_down":
+			var a := _foe_pos("alpha")
+			for k in 3:
+				if cf == 50 + k * 22:
+					fx.on_event({"type": "coat_crack", "pos": a + Vector3(0, 0.4 + k * 0.2, 0)}, sim)
+					_sfx("crack", -6.0 - k * 2.0)
+			if cf == 100:
+				fx.dust(a, 12, 2.0, 0.7, Fx.DUST, 1.2)
+				_sfx("impact", -2.0)
+			if cf == 150: _caption("a3", 2.4)
+
+func _caption(line: String, secs: float) -> void:
+	var rows := data.by_name("DT_Dialogue")
+	if not rows.has(line):
+		return
+	var r = rows[line]
+	hud.set_caption(r.speaker_name, r.text, secs)
+
+# ------------------------------------------------------------------------------------------------ warm-up, glitch checks
+## the first frames are black (the cold open fades in): show every effect mesh and both foe builds right in front
+## of the camera for three frames, so their pipelines are compiled before they are first needed mid-fight
+func _prewarm() -> void:
+	if prewarm_f > 4 or fx == null:
+		return
+	prewarm_f += 1
+	if prewarm_f == 1:
+		var k := 0
+		for kind in fx.meshes:
+			for m in fx.meshes[kind]:
+				for mat in [fx.stone_mat, fx.lac_mat]:
+					var mi := MeshInstance3D.new()
+					mi.mesh = m
+					mi.material_override = mat
+					cam.add_child(mi)
+					mi.position = Vector3((k % 9 - 4) * 0.5, (k / 9 % 5 - 2) * 0.4, -4.0)
+					warm.append(mi)
+					k += 1
+		alpha_rig.visible = true
+		alpha_rig.global_position = cam.global_position + cam.global_transform.basis * Vector3(1.5, -1.0, -6.0)
+		cut_hound.visible = true
+	elif prewarm_f == 4:
+		for mi in warm:
+			(mi as Node).queue_free()
+		warm.clear()
+		alpha_rig.visible = false
+
+## character volumes for the camera checks: [centre, half extents, yaw] boxes in world space
+func _bodies() -> Array:
+	var out: Array = []
+	var form: String = sim.pl["form"]
+	var pr := brawn if form == "brawn" else juno
+	if pr.visible:
+		var he := Vector3(0.95, 1.6, 0.6) if form == "brawn" else Vector3(0.28, 0.85, 0.22)
+		out.append(["player", pr.global_position + Vector3(0, he.y, 0), he, pr.rotation.y])
+	for id in foe_rigs:
+		var r: Rig = foe_rigs[id]
+		if not r.visible:
+			continue
+		var is_a := r == alpha_rig
+		var he2 := Vector3(0.75, 1.15, 1.5) if is_a else Vector3(0.28, 0.5, 0.75)
+		out.append(["alpha" if is_a else "hound", r.global_position + Vector3(0, he2.y, 0), he2, r.rotation.y])
+	if cut_hound.visible:
+		out.append(["hound", cut_hound.global_position + Vector3(0, 0.5, 0), Vector3(0.28, 0.5, 0.75), cut_hound.rotation.y])
+	return out
+
+func _flag(kind: String, detail: String) -> void:
+	checks[kind] = int(checks.get(kind, 0)) + 1
+	var key := kind + ":" + detail.get_slice(" ", 0)
+	checks_by[key] = int(checks_by.get(key, 0)) + 1
+	if int(checks_by[key]) <= 40:
+		var line := "[check] %s frame=%d t=%.2f beat=%s cut=%s shot=%s %s" % [kind, sim.frame, t, sim.beat_name(), sim.cut, shot, detail]
+		print(line)
+		check_log.append(line)
+
+## per-frame glitch checks (run with --auto --check): the camera inside the set or inside a body (or grazing one, so
+## the near plane cuts it open), a camera pop (a jump or a snap turn that is not a shot change), HUD text running off
+## screen or over other text, feet off the deck
+func _check_frame() -> void:
+	if prewarm_f <= 4:
+		return
+	var cp := cam.global_position
+	var cf := -cam.global_transform.basis.z
+	if _cam_solid(cp):
+		_flag("cam_in_set", "pos=%s" % str(cp.snapped(Vector3.ONE * 0.01)))
+	for r in _cam_rigs(true):
+		for mi in (r as Rig).parts:
+			if not mi.visible:
+				continue
+			var lp: Vector3 = mi.global_transform.affine_inverse() * cp
+			if mi.get_aabb().grow(0.05).has_point(lp):
+				_flag("cam_in_part", "%s/%s" % [(r as Rig).name, mi.get_parent().name])
+				break
+	for b in _bodies():
+		var local: Vector3 = (cp - (b[1] as Vector3)).rotated(Vector3.UP, -float(b[3]))
+		var he: Vector3 = b[2]
+		var out := (local.abs() - he).max(Vector3.ZERO).length()
+		if out <= 0.0:
+			_flag("cam_in_body", "%s pos=%s" % [b[0], str(cp.snapped(Vector3.ONE * 0.01))])
+		elif out < 0.12:
+			_flag("cam_grazing_body", "%s gap=%.2f" % [b[0], out])
+	if shot == last_shot and last_cam_fwd != Vector3.ZERO:
+		var jump := cp.distance_to(last_cam_pos)
+		var turn := rad_to_deg(cf.angle_to(last_cam_fwd))
+		var lim := 0.5 + shake * 2.0
+		if jump > lim:
+			_flag("cam_pop", "moved %.2f m in one frame" % jump)
+		if turn > 9.0 + shake * 40.0:
+			_flag("cam_snap_turn", "turned %.1f deg in one frame" % turn)
+	last_cam_pos = cp
+	last_cam_fwd = cf
+	last_shot = shot
+	# HUD text
+	var vs := hud.vsize()
+	var rects: Array = []
+	for l in hud.text_labels():
+		var lb: Label = l
+		if not lb.visible or lb.text == "":
+			continue
+		var rc := Rect2(lb.position, lb.size)
+		if rc.position.x < 0 or rc.position.y < 0 or rc.end.x > vs.x or rc.end.y > vs.y:
+			_flag("text_off_screen", "%s rect=%s view=%s '%s'" % [lb.name, str(rc), str(vs), lb.text.left(40)])
+		for o in rects:
+			if (o[1] as Rect2).grow(-2.0).intersects(rc.grow(-2.0)):
+				_flag("text_overlap", "%s over %s (%s / %s)" % [lb.name, o[0], str(rc), str(o[1])])
+		rects.append([lb.name, rc])
+	# feet on the deck (the player, standing or walking; not in the hold, not mid-transformation)
+	var form: String = sim.pl["form"]
+	var pr := brawn if form == "brawn" else juno
+	if sim.cut == "" and fall_t < 0.0 or (fall_t > 1.3):
+		if pr.visible:
+			var lo := pr.lowest() + pr.global_position.y
+			if lo > 0.06:
+				_flag("feet_floating", "%s %.2f m" % [form, lo])
+			elif lo < -0.08:
+				_flag("feet_sunk", "%s %.2f m" % [form, lo])
+
+func _check_summary() -> void:
+	var total := 0
+	for k in checks:
+		total += int(checks[k])
+	print("[check] by label: %s" % str(checks_by))
+	print("[check] summary frames=%d %s total=%d" % [sim.frame, str(checks), total])
+
+# ------------------------------------------------------------------------------------------------ sound
+func _build_audio() -> void:
+	var defs := {"rain": "res://audio/rain.wav", "sea": "res://audio/sea.wav", "thunder": "res://audio/thunder.wav", "hum": "res://audio/hum.wav",
+		"whoosh": "res://audio/whoosh.wav", "form": "res://audio/form.wav", "snarl": "res://audio/snarl.wav", "impact": "res://audio/impact.wav",
+		"slam": "res://audio/slam.wav", "crack": "res://audio/crack.wav", "swish": "res://audio/swish.wav",
+		"drum": "res://audio/vsco/bdrum_fff_1.ogg", "drone": "res://audio/vsco/trem_E1_v2_1.ogg"}
+	for k in defs:
+		if not ResourceLoader.exists(defs[k]):
+			continue
+		var st: AudioStream = load(defs[k])
+		var ambient: bool = k in ["drone", "rain", "sea"]
+		if st is AudioStreamOggVorbis and ambient:
+			(st as AudioStreamOggVorbis).loop = true
+		if st is AudioStreamWAV and ambient:
+			# the beds are made seamless (tools/synth_audio.py); loop them in place, so there is no gap at the wrap
+			var wv := st as AudioStreamWAV
+			wv.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wv.loop_begin = 0
+			wv.loop_end = int(wv.get_length() * wv.mix_rate)
+		# each one-shot gets three voices of its own: a new hit never changes the volume of one still ringing
+		# (that jump is an audible click) and never cuts it off
+		var voices: Array = []
+		for v in (1 if ambient else 3):
+			var p := AudioStreamPlayer.new()
+			p.stream = st
+			add_child(p)
+			if ambient and not (st is AudioStreamOggVorbis or (st is AudioStreamWAV and (st as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED)):
+				p.finished.connect(p.play)          # fallback if the import did not loop it
+			voices.append(p)
+		players[k] = {"voices": voices, "next": 0}
+	for amb in [["rain", -6.0], ["sea", -8.0], ["drone", -17.0]]:
+		if players.has(amb[0]):
+			var p: AudioStreamPlayer = players[amb[0]]["voices"][0]
+			p.volume_db = amb[1]
+			p.play()
+
+func _sfx(k: String, db: float) -> void:
+	if not players.has(k):
+		return
+	var e: Dictionary = players[k]
+	var voices: Array = e["voices"]
+	var p: AudioStreamPlayer = voices[int(e["next"]) % voices.size()]
+	e["next"] = int(e["next"]) + 1
+	p.volume_db = db
+	p.play()

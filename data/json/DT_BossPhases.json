@@ -1,0 +1,158 @@
+[
+ {
+  "Name": "alpha_1",
+  "Boss": "alpha",
+  "BossName": "GLOSS ALPHA",
+  "BaseKind": "hound",
+  "Scale": 1.7,
+  "HP": 420,
+  "Coat": 6,
+  "Aggro": 1.4,
+  "Phase": 1,
+  "AtHealth": 1,
+  "PhaseName": "THE COAT",
+  "Hint": "Light hits slide off its coat: heavies, Gate Charge and Fault Slam crack it",
+  "Forms": [
+   "brawn"
+  ]
+ },
+ {
+  "Name": "alpha_2",
+  "Boss": "alpha",
+  "BossName": "GLOSS ALPHA",
+  "BaseKind": "hound",
+  "Scale": 1.7,
+  "HP": 420,
+  "Coat": 6,
+  "Aggro": 1.4,
+  "Phase": 2,
+  "AtHealth": 0.5,
+  "PhaseName": "SPENT THREAD",
+  "Hint": "BRAWNSTONE's thread is spent: survive as Juno, Thread Pull (E) drags it off its feet",
+  "Forms": [
+   "human"
+  ]
+ },
+ {
+  "Name": "alpha_3",
+  "Boss": "alpha",
+  "BossName": "GLOSS ALPHA",
+  "BaseKind": "hound",
+  "Scale": 1.7,
+  "HP": 420,
+  "Coat": 6,
+  "Aggro": 1.4,
+  "Phase": 3,
+  "AtHealth": 0.3,
+  "PhaseName": "THE CRACK",
+  "Hint": "The thread has cooled: press 1 for BRAWNSTONE and finish it",
+  "Forms": [
+   "brawn"
+  ]
+ },
+ {
+  "Name": "brack_1",
+  "Boss": "brack",
+  "BossName": "FOREMAN BRACK",
+  "BaseKind": "shell",
+  "Scale": 1.35,
+  "HP": 400,
+  "Coat": 0,
+  "Aggro": 1.35,
+  "Phase": 1,
+  "AtHealth": 1,
+  "PhaseName": "THE SHIELD",
+  "Hint": "His shield stops everything from the front: 1-2's Counter Stance (E) breaks it. Jump his ground slam",
+  "Forms": [
+   "onetwo"
+  ]
+ },
+ {
+  "Name": "brack_2",
+  "Boss": "brack",
+  "BossName": "FOREMAN BRACK",
+  "BaseKind": "shell",
+  "Scale": 1.35,
+  "HP": 400,
+  "Coat": 0,
+  "Aggro": 1.35,
+  "Phase": 2,
+  "AtHealth": 0.6,
+  "PhaseName": "THE CREW",
+  "Hint": "Two Shellbacks join him: BRAWNSTONE Gate Charge (V) ploughs them into the kiln wall",
+  "Forms": [
+   "brawn",
+   "onetwo"
+  ]
+ },
+ {
+  "Name": "brack_3",
+  "Boss": "brack",
+  "BossName": "FOREMAN BRACK",
+  "BaseKind": "shell",
+  "Scale": 1.35,
+  "HP": 400,
+  "Coat": 0,
+  "Aggro": 1.35,
+  "Phase": 3,
+  "AtHealth": 0.3,
+  "PhaseName": "OVERTIME",
+  "Hint": "He throws the shield down and swings: counter him, then finish it",
+  "Forms": [
+   "onetwo",
+   "brawn"
+  ]
+ },
+ {
+  "Name": "corr_1",
+  "Boss": "corr",
+  "BossName": "VARNISH KNIGHT CORR",
+  "BaseKind": "varnisher",
+  "Scale": 1.55,
+  "HP": 720,
+  "Coat": 0,
+  "Aggro": 1.3,
+  "Phase": 1,
+  "AtHealth": 1,
+  "PhaseName": "THE SHELL",
+  "Hint": "Lacquer turns your hits: U-TURN steam (E, R) softens the shell",
+  "Forms": [
+   "uturn"
+  ]
+ },
+ {
+  "Name": "corr_2",
+  "Boss": "corr",
+  "BossName": "VARNISH KNIGHT CORR",
+  "BaseKind": "varnisher",
+  "Scale": 1.55,
+  "HP": 720,
+  "Coat": 0,
+  "Aggro": 1.3,
+  "Phase": 2,
+  "AtHealth": 0.66,
+  "PhaseName": "THE BREAK",
+  "Hint": "The shell is soft: BRAWNSTONE breaks it (heavies, Gate Charge, Fault Slam)",
+  "Forms": [
+   "brawn"
+  ]
+ },
+ {
+  "Name": "corr_3",
+  "Boss": "corr",
+  "BossName": "VARNISH KNIGHT CORR",
+  "BaseKind": "varnisher",
+  "Scale": 1.55,
+  "HP": 720,
+  "Coat": 0,
+  "Aggro": 1.3,
+  "Phase": 3,
+  "AtHealth": 0.33,
+  "PhaseName": "THE CORE",
+  "Hint": "He is fast without it: 1-2 counters his lance, U-TURN finishes",
+  "Forms": [
+   "onetwo",
+   "uturn"
+  ]
+ }
+]

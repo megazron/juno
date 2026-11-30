@@ -1,0 +1,68 @@
+[
+ {
+  "Name": "juno",
+  "Display": "JUNO",
+  "ColourHex": "#39ff88",
+  "Voice": "juno"
+ },
+ {
+  "Name": "mum",
+  "Display": "ADA (MUM)",
+  "ColourHex": "#d8e6f2",
+  "Voice": "mum"
+ },
+ {
+  "Name": "ennis",
+  "Display": "ENNIS",
+  "ColourHex": "#9dd8ff",
+  "Voice": "ennis"
+ },
+ {
+  "Name": "sevh",
+  "Display": "PRIME CONSERVATOR SEVH",
+  "ColourHex": "#e0b25a",
+  "Voice": "sevh"
+ },
+ {
+  "Name": "hakka",
+  "Display": "HAKKA-RU",
+  "ColourHex": "#7dff4a",
+  "Voice": "hakka"
+ },
+ {
+  "Name": "ixa",
+  "Display": "IXA VARR",
+  "ColourHex": "#2dffb0",
+  "Voice": "ixa"
+ },
+ {
+  "Name": "oreth",
+  "Display": "GUILDMASTER ORETH",
+  "ColourHex": "#3dffa0",
+  "Voice": "oreth"
+ },
+ {
+  "Name": "brack",
+  "Display": "FOREMAN BRACK",
+  "ColourHex": "#bfe8e2",
+  "Voice": "brack"
+ },
+ {
+  "Name": "pim",
+  "Display": "PIM OF THE MOTT",
+  "ColourHex": "#7fe8d8",
+  "Voice": "pim"
+ },
+ {
+  "Name": "corr",
+  "Display": "VARNISH KNIGHT CORR",
+  "ColourHex": "#e0b25a",
+  "Voice": "corr"
+ },
+ {
+  "Name": "halcyon",
+  "Display": "HALCYON P.A.",
+  "ColourHex": "#c9c9c9",
+  "Voice": "halcyon"
+ }
+]

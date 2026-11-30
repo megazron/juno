@@ -1,0 +1,44 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="JUNO: Destroyer of the Universe"
+config/description="Gate A look proof (Godot 4)"
+run/main_scene="res://scenes/look_test.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[audio]
+
+driver/mix_rate=48000
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+
+[editor]
+
+movie_writer/mjpeg_quality=0.92
+movie_writer/fps=60
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.web="gl_compatibility"
+anti_aliasing/quality/msaa_3d=0
+anti_aliasing/quality/screen_space_aa=1
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+
+[shader_globals]
+
+key_dir={
+"type": "vec3",
+"value": Vector3(0.42, 0.78, 0.62)
+}
+ink_amount={
+"type": "float",
+"value": 0.0
+}
