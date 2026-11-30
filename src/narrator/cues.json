@@ -2,75 +2,75 @@
  "intro": [
   {
    "t0": 32.7,
-   "t1": 36.32,
-   "text": "He's fifteen. He has homework due on Monday."
+   "t1": 36.57,
+   "text": "He's fifteen. Homework due Monday."
   },
   {
-   "t0": 38.61,
-   "t1": 41.1,
-   "text": "That's his chair. He's not in it."
+   "t0": 38.58,
+   "t1": 41.34,
+   "text": "His chair. He's not in it."
   },
   {
-   "t0": 44.7,
-   "t1": 49.98,
-   "text": "By Monday, a whole world will call him the Destroyer of the Universe."
+   "t0": 44.68,
+   "t1": 49.56,
+   "text": "By Monday the whole world calls him the Destroyer of the Universe."
   },
   {
-   "t0": 52.5,
-   "t1": 54.67,
+   "t0": 52.47,
+   "t1": 54.74,
    "text": "They're not entirely wrong."
   },
   {
-   "t0": 56.98,
-   "t1": 61.09,
-   "text": "Everything here was kept. Stopped, lacquered, filed."
+   "t0": 57.75,
+   "t1": 62.31,
+   "text": "Everything here got kept. Stopped. Filed."
   },
   {
-   "t0": 77.76,
-   "t1": 79.03,
+   "t0": 96.88,
+   "t1": 98.56,
    "text": "He wasn't."
   },
   {
-   "t0": 91.84,
-   "t1": 95.71,
-   "text": "I kept the page open. I want to see what you do with him."
+   "t0": 125.43,
+   "t1": 129.33,
+   "text": "I left the page open. Curious what you'll do with him."
   }
  ],
  "intro.hl": [
   {
    "t0": 32.7,
-   "t1": 36.32,
-   "text": "Pandrah saal ka hai. Monday ko homework submit karna hai."
+   "t1": 36.57,
+   "text": "Pandrah saal ka hai. Monday ko homework due hai."
   },
   {
-   "t0": 38.61,
-   "t1": 41.1,
-   "text": "Woh uski chair hai. Woh usme nahi hai."
+   "t0": 38.58,
+   "t1": 41.34,
+   "text": "Uski chair. Woh usme nahi hai."
   },
   {
-   "t0": 44.7,
-   "t1": 49.98,
-   "text": "Monday tak poori duniya use Destroyer of the Universe bolegi."
+   "t0": 44.68,
+   "t1": 49.56,
+   "text": "Monday tak poori duniya usse Destroyer of the Universe bulayegi."
   },
   {
-   "t0": 52.5,
-   "t1": 54.67,
-   "text": "Aur woh poori tarah galat bhi nahi hain."
+   "t0": 52.47,
+   "t1": 54.74,
+   "text": "Poori tarah galat bhi nahi hain."
   },
   {
-   "t0": 56.98,
-   "t1": 61.09,
-   "text": "Yahan sab kuch rakh liya gaya. Roka, lacquer kiya, file kar diya."
+   "t0": 57.75,
+   "t1": 62.31,
+   "text": "Yahan sab kuch rakh liya gaya. Roka. File kiya."
   },
   {
-   "t0": 77.76,
-   "t1": 79.03,
-   "text": "Use nahi."
+   "t0": 96.88,
+   "t1": 98.56,
+   "text": "Woh nahi."
   },
   {
-   "t0": 91.84,
-   "t1": 95.71,
-   "text": "Maine page khula rakha hai. Dekhna hai tum uske saath kya karte ho."
+   "t0": 125.43,
+   "t1": 129.33,
+   "text": "Page khula chhoda hai. Dekhte hain tum uske saath kya karte ho."
   }
  ]
 }
