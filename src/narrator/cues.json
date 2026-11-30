@@ -1,75 +1,75 @@
 {
  "intro": [
   {
-   "t0": 32.7,
-   "t1": 36.57,
+   "t0": 36.35,
+   "t1": 40.25,
    "text": "He's fifteen. Homework due Monday."
   },
   {
-   "t0": 38.58,
-   "t1": 41.34,
+   "t0": 42.82,
+   "t1": 45.58,
    "text": "His chair. He's not in it."
   },
   {
-   "t0": 44.68,
-   "t1": 49.56,
+   "t0": 48.9,
+   "t1": 53.78,
    "text": "By Monday the whole world calls him the Destroyer of the Universe."
   },
   {
-   "t0": 52.47,
-   "t1": 54.74,
+   "t0": 56.68,
+   "t1": 58.84,
    "text": "They're not entirely wrong."
   },
   {
-   "t0": 57.75,
-   "t1": 62.31,
+   "t0": 61.18,
+   "t1": 65.73,
    "text": "Everything here got kept. Stopped. Filed."
   },
   {
-   "t0": 96.88,
-   "t1": 98.56,
+   "t0": 94.17,
+   "t1": 95.83,
    "text": "He wasn't."
   },
   {
-   "t0": 125.43,
-   "t1": 129.33,
+   "t0": 120.2,
+   "t1": 124.36,
    "text": "I left the page open. Curious what you'll do with him."
   }
  ],
  "intro.hl": [
   {
-   "t0": 32.7,
-   "t1": 36.57,
+   "t0": 36.35,
+   "t1": 40.25,
    "text": "Pandrah saal ka hai. Monday ko homework due hai."
   },
   {
-   "t0": 38.58,
-   "t1": 41.34,
+   "t0": 42.82,
+   "t1": 45.58,
    "text": "Uski chair. Woh usme nahi hai."
   },
   {
-   "t0": 44.68,
-   "t1": 49.56,
+   "t0": 48.9,
+   "t1": 53.78,
    "text": "Monday tak poori duniya usse Destroyer of the Universe bulayegi."
   },
   {
-   "t0": 52.47,
-   "t1": 54.74,
+   "t0": 56.68,
+   "t1": 58.84,
    "text": "Poori tarah galat bhi nahi hain."
   },
   {
-   "t0": 57.75,
-   "t1": 62.31,
+   "t0": 61.18,
+   "t1": 65.73,
    "text": "Yahan sab kuch rakh liya gaya. Roka. File kiya."
   },
   {
-   "t0": 96.88,
-   "t1": 98.56,
+   "t0": 94.17,
+   "t1": 95.83,
    "text": "Woh nahi."
   },
   {
-   "t0": 125.43,
-   "t1": 129.33,
+   "t0": 120.2,
+   "t1": 124.36,
    "text": "Page khula chhoda hai. Dekhte hain tum uske saath kya karte ho."
   }
  ]
