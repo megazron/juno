@@ -96,3 +96,7 @@ shade_debug={
 "type": "int",
 "value": 0
 }
+calib={
+"type": "int",
+"value": 0
+}

@@ -34,6 +34,10 @@ var acc := 0.0
 var t := 0.0
 var end_t := -1.0
 var perf_dt: Array = []
+## wall-clock time between frames: the engine's delta is smoothed, which spreads one late frame over the next
+## seven as 18 ms frames, so stats on delta counted every OS hiccup eight times (the run-to-run variance)
+var perf_wall: Array = []
+var perf_last_us := 0
 var perf_info: Array = []           # [sim frame, beat, cut] per rendered frame (hitch report)
 var check := false
 var checks: Dictionary = {}         # kind -> count
@@ -47,6 +51,7 @@ var cam_focus_s := Vector3.INF      # smoothed fight framing
 var cam_dist_s := 6.0
 var cam_free_s := 1.0
 var cam_up_s := 0.0
+var cam_fov_s := 0.0                # the fight camera's lens angle (widens, eased, when the set holds it close)
 var cam_p := Vector3.INF            # the lens (after the follow)
 var cam_pv := Vector3.ZERO
 var cam_l := Vector3.INF            # the aim point (after the follow)
@@ -62,6 +67,8 @@ var cam_side_hold := 0.0
 var cam_lift := 0.0                 # extra crane height (radians of pitch) when the wanted spot is walled in
 var cam_extra := 0.0                # extra swing off the fight line when the wanted spot is walled in
 var cam_prev_shot := ""
+var cam_cut_n := 0                  # the fight camera's own cuts (a change of side)
+var cam_cut_cool := 0.0
 var alpha_rig: Rig
 var prewarm_f := 0
 var warm: Array = []
@@ -73,7 +80,21 @@ var boot_t := {}                       # how long each part of the start took (m
 var no_glow := false                  # --no-glow: environment glow off (renderer diagnosis)
 var key_noshadow := false             # --key-noshadow: the key light casts no shadow (renderer diagnosis)
 var no_sky := false                   # --no-sky: a plain background (renderer diagnosis)
+var compat_lum_over := -1.0            # --compat-lum=X: override the browser post pass's frame scale (diagnosis)
+var compat_decode := 1                # --compat-decode=N: the browser post pass's frame decode (diagnosis)
 var post_debug := 0                   # --post-debug=N: the post pass's debug view (1 = the scene before the post pass)
+var fast := false                     # --fast (with --stills): frames away from a still are simulated, not drawn
+var light_only := ""                  # --light=key|amb|lamps|none: only that light (calibration renders)
+var omnis: Array = []
+var web_stills: Array = []            # browser build ?stills=f1,f2: hold at those sim frames until the page has its picture
+var web_hold := -1
+var perf_log := ""                    # --perf-log=FILE: one CSV line per drawn frame (cause of run-to-run variance)
+var perf_rows: PackedStringArray = []
+var perf_t_us := 0
+var perf_pipe := 0.0
+var compat := false                   # the browser renderer (Compatibility)
+var compat_mats: Array = []
+var door_gone := false
 
 var env: Environment
 var key: DirectionalLight3D
@@ -141,6 +162,12 @@ func _ready() -> void:
 		elif s == "--no-sky": no_sky = true
 		elif s == "--key-noshadow": key_noshadow = true
 		elif s == "--no-glow": no_glow = true
+		elif s.begins_with("--compat-decode="): compat_decode = int(s.substr(16))
+		elif s.begins_with("--compat-lum="): compat_lum_over = float(s.substr(13))
+		elif s == "--fast": fast = true
+		elif s.begins_with("--perf-log="): perf_log = s.substr(11)
+		elif s.begins_with("--light="): light_only = s.substr(8)
+		elif s.begins_with("--calib="): RenderingServer.global_shader_parameter_set("calib", int(s.substr(8)))
 		elif s.begins_with("--shade-debug="): RenderingServer.global_shader_parameter_set("shade_debug", int(s.substr(14)))
 		elif s.begins_with("--at="):
 			for x in s.substr(5).split(","):
@@ -154,6 +181,12 @@ func _ready() -> void:
 			web_report = true
 		if qs.contains("perf=1"):
 			perf = true
+		var si := qs.find("stills=")
+		if si >= 0:
+			for x in qs.substr(si + 7).split("&")[0].split(","):
+				if x.is_valid_int():
+					web_stills.append(int(x))
+			fixed_step = true
 	if OS.has_feature("movie") or Engine.get_write_movie_path() != "":
 		fixed_step = true
 	boot_mark("engine")
@@ -228,6 +261,11 @@ func _build() -> void:
 	key.shadow_blur = 1.5
 	add_child(key)
 	key.look_at_from_position(KEY_DIR.normalized() * 20.0, Vector3.ZERO, Vector3.UP)
+	if light_only != "":
+		key.visible = light_only == "key"
+		if light_only != "amb":
+			env.ambient_light_energy = 0.0
+			RenderingServer.global_shader_parameter_set("amb_col", Vector3.ZERO)
 	_omni(Vector3(-7.0, 3.5, -5.0), Color(1.0, 0.12, 0.15), 2.2, 14.0)
 	_omni(Vector3(9.0, 2.8, 3.5), Color(0.2, 1.0, 0.75), 1.2, 12.0)
 	_omni(Vector3(-8.5, 4.5, 3.5), Color(0.75, 1.0, 0.9), 0.8, 10.0)
@@ -278,10 +316,12 @@ func _build() -> void:
 	post_mat.set_shader_parameter("debug_view", maxi(post_debug, 0))
 	q.visible = post_debug >= 0
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		post_mat.set_shader_parameter("compat_lum", 0.25 if env.glow_enabled else 1.0)
+		post_mat.set_shader_parameter("compat_lum", compat_lum_over if compat_lum_over > 0.0 else 1.0)
 		post_mat.set_shader_parameter("compat_exposure", env.tonemap_exposure)
-		# the surfaces haze themselves there (look/shaders/paint_common.gdshaderinc), so the post pass does not
-		post_mat.set_shader_parameter("depth_ok", false)
+		post_mat.set_shader_parameter("compat_decode", compat_decode)
+		# the surfaces haze themselves there (look/shaders/paint_common.gdshaderinc), so the post pass does not; the
+		# depth is still read for the silhouette ink and the depth of field
+		post_mat.set_shader_parameter("post_haze", false)
 	q.material_override = post_mat
 	q.custom_aabb = AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -337,6 +377,83 @@ func _build() -> void:
 	hud.ctl = ctl
 	cl2.add_child(hud)
 	_build_audio()
+	_compat_materials()
+
+## the browser build's own shading, per material: [key gain, ambient gain, lamp gain, facet-edge gain], fitted against
+## the desktop renderer over many frame pairs (look/shaders/paint_common.gdshaderinc); and each material's flat tag
+## colour for the calibration's masks (--shade-debug=8)
+const COMPAT_GAIN := {
+	"deck": [5.453, 8.204, 17.83, 0.3], "set": [2.96, 10.279, 6.116, 0.3], "far": [6.792, 21.964, 73.688, 0.3], "sea": [66.578, 11.953, 24.634, 0.3],
+	"juno": [0.849, 20.369, 23.195, 0.15], "brawn": [1.108, 15.021, 12.574, 0.15], "hound": [11.106, 2.33, 8.413, 0.15], "alpha": [12.412, 2.604, 9.403, 0.15],
+	"fx": [1.329, 0.947, 4.301, 0.3],
+}
+const MAT_TAG := {
+	"deck": Color(1, 0, 0), "set": Color(0, 1, 0), "far": Color(0, 0, 1), "sea": Color(1, 1, 0), "juno": Color(1, 0, 1),
+	"brawn": Color(0, 1, 1), "hound": Color(1, 1, 1), "alpha": Color(0.25, 0, 0), "fx": Color(0, 0.25, 0),
+}
+func _compat_materials() -> void:
+	var by := {"deck": [world.deck_mat], "set": [world.set_mat, world.door_mat], "far": [world.far_mat], "sea": [world.sea_mat],
+		"juno": [juno.mat], "brawn": [brawn.mat], "hound": [cut_hound.mat], "alpha": [alpha_rig.mat],
+		"fx": [fx.stone_mat, fx.lac_mat, fx.plank_mat]}
+	for r in rig_pool:
+		by["hound"].append((r as Rig).mat)
+	compat = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	var mins := PackedVector4Array()
+	var maxs := PackedVector4Array()
+	for b in SHADOW_BOXES:
+		mins.append(Vector4(b[0].x, b[0].y, b[0].z, 0.0)); maxs.append(Vector4(b[1].x, b[1].y, b[1].z, 0.0))
+	for k in by:
+		var g: Array = COMPAT_GAIN[k]
+		var tg: Color = MAT_TAG[k]
+		for m in by[k]:
+			var sm := m as ShaderMaterial
+			sm.set_shader_parameter("compat_gain", Vector3(g[0], g[1], g[2]))
+			sm.set_shader_parameter("compat_edge", g[3])
+			sm.set_shader_parameter("mat_tag", Vector3(tg.r, tg.g, tg.b))
+			if compat:
+				sm.set_shader_parameter("sh_min", mins)
+				sm.set_shader_parameter("sh_max", maxs)
+				sm.set_shader_parameter("sh_n", SHADOW_BOXES.size())
+			compat_mats.append(sm)
+
+## the browser build's cast shadows (paint_common.gdshaderinc compat_shadow): the set's big blocks (the last one is the
+## cargo door, dropped from the list once it is broken) and, every frame, the characters as capsules
+const SHADOW_BOXES := [
+	[Vector3(-8.2, 0.0, -4.35), Vector3(-2.2, 5.2, -1.95)], [Vector3(-4.0, 0.0, -4.4), Vector3(2.0, 2.57, -2.0)],
+	[Vector3(10.1, 0.0, 2.85), Vector3(11.4, 1.6, 4.35)], [Vector3(11.8, 0.0, -4.6), Vector3(12.1, 4.0, -1.3)],
+	[Vector3(11.8, 0.0, 1.3), Vector3(12.1, 4.0, 4.6)], [Vector3(11.8, 3.4, -1.3), Vector3(12.1, 4.0, 1.3)],
+	[Vector3(-11.0, 0.0, 4.53), Vector3(28.0, 1.15, 4.71)], [Vector3(-11.0, 0.0, -4.71), Vector3(28.0, 1.15, -4.53)],
+	[Vector3(-15.4, 0.0, -4.8), Vector3(-11.0, 7.0, 4.8)], [Vector3(24.28, 0.0, -3.62), Vector3(24.72, 9.0, -3.18)],
+	[Vector3(11.8, 0.0, -1.3), Vector3(12.1, 3.4, 1.3)],
+]
+func _compat_shadows() -> void:
+	if not compat:
+		return
+	if sim.door_broken != door_gone:
+		door_gone = sim.door_broken
+		for m in compat_mats:
+			(m as ShaderMaterial).set_shader_parameter("sh_n", SHADOW_BOXES.size() - (1 if door_gone else 0))
+	var caps := PackedVector4Array()
+	var caph := PackedVector4Array()
+	var rigs: Array = [juno, brawn, cut_hound, alpha_rig]
+	for id in foe_rigs:
+		if not rigs.has(foe_rigs[id]):
+			rigs.append(foe_rigs[id])
+	for r in rigs:
+		var rg: Rig = r
+		if not rg.visible or caps.size() >= 6:
+			continue
+		var bb := _rig_box(rg)
+		var c := bb.get_center()
+		caps.append(Vector4(c.x, maxf(bb.position.y, 0.0), c.z, maxf(0.18, 0.36 * maxf(bb.size.x, bb.size.z))))
+		caph.append(Vector4(bb.size.y, 0.85, 0.0, 0.0))
+	var n := caps.size()
+	while caps.size() < 6:
+		caps.append(Vector4(0, -100, 0, 0.1)); caph.append(Vector4.ZERO)
+	for m in [world.deck_mat, world.set_mat, world.door_mat, fx.plank_mat]:
+		(m as ShaderMaterial).set_shader_parameter("sh_cap", caps)
+		(m as ShaderMaterial).set_shader_parameter("sh_caph", caph)
+		(m as ShaderMaterial).set_shader_parameter("sh_cn", n)
 
 func _omni(p: Vector3, c: Color, e: float, r: float) -> void:
 	var o := OmniLight3D.new()
@@ -346,8 +463,12 @@ func _omni(p: Vector3, c: Color, e: float, r: float) -> void:
 	o.omni_range = r
 	o.omni_attenuation = 1.2
 	add_child(o)
+	omnis.append(o)
 	# the same lamp for the browser build's own shading (look/shaders/paint_common.gdshaderinc)
 	var lc := c.srgb_to_linear()
+	if light_only != "" and light_only != "lamps":
+		o.visible = false
+		lc = Color(0, 0, 0)
 	RenderingServer.global_shader_parameter_set("omni_p%d" % omni_n, Vector4(p.x, p.y, p.z, r))
 	RenderingServer.global_shader_parameter_set("omni_c%d" % omni_n, Vector3(lc.r, lc.g, lc.b) * e)
 	omni_n += 1
@@ -430,9 +551,41 @@ func _reset(s: SliceSim) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _process(delta: float) -> void:
+	if web_hold >= 0:
+		# a still for the side-by-side: the same picture stays up until the page says it has it
+		var rs = JavaScriptBridge.eval("window.__juno.resume || 0", true)
+		if int(rs) != web_hold:
+			return
+		web_hold = -1
+	if fast and stills_dir != "":
+		# only the frames just before a still are drawn (the camera and the effects still run every frame)
+		var near := false
+		for f in still_frames:
+			if int(f) - sim.frame >= 0 and int(f) - sim.frame <= 3:
+				near = true
+		RenderingServer.render_loop_enabled = near or frames_drawn < 4
 	if perf:
 		perf_dt.append(delta)
+		var now_us := Time.get_ticks_usec()
+		perf_wall.append(float(now_us - perf_last_us) / 1e6 if perf_last_us > 0 else delta)
+		perf_last_us = now_us
 		perf_info.append([sim.frame, sim.beat_name(), sim.cut])
+		if perf_log != "":
+			if perf_rows.is_empty():
+				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+				perf_rows.append("i,dt_ms,wall_ms,sim_frame,beat,cut,script_prev_us,render_cpu_ms,render_gpu_ms,draw_calls,objects,pipeline_compiles,static_mem_mb,video_mem_mb")
+			# new pipeline (shader variant) compilations since the last frame: a compile is the usual first-use hitch
+			var pc := 0.0
+			for mon in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE,
+					Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+				pc += Performance.get_monitor(mon)
+			var vr := get_viewport().get_viewport_rid()
+			perf_rows.append("%d,%.3f,%.3f,%d,%s,%s,%d,%.3f,%.3f,%d,%d,%d,%.1f,%.1f" % [perf_rows.size() - 1, delta * 1000.0, float(perf_wall[perf_wall.size() - 1]) * 1000.0, sim.frame, sim.beat_name(), sim.cut,
+				perf_t_us, RenderingServer.viewport_get_measured_render_time_cpu(vr), RenderingServer.viewport_get_measured_render_time_gpu(vr),
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+				int(pc - perf_pipe), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+			perf_pipe = pc
+	var t_in := Time.get_ticks_usec()
 	_prewarm()
 	frames_drawn += 1
 	if frames_drawn == 3:
@@ -466,6 +619,7 @@ func _process(delta: float) -> void:
 	t += dt_vis
 	var frozen := sim.hitstop > 0 or paused
 	_pose()
+	_compat_shadows()
 	_camera(dt_vis)
 	fx.hidden = ink_left > 0
 	fx.update(0.0 if frozen else dt_vis, sim, brawn)
@@ -483,6 +637,11 @@ func _process(delta: float) -> void:
 		_check_frame()
 	if stills_dir != "" and still_frames.has(sim.frame):
 		_save_still()
+	if web_stills.has(sim.frame) and web_hold < 0:
+		web_hold = sim.frame
+		JavaScriptBridge.eval("window.__juno.still = %d;" % sim.frame, true)
+		if sim.frame >= int(web_stills.max()):
+			JavaScriptBridge.eval("window.__juno.stills_done = true;", true)
 	if end_t >= 0.0:
 		end_t += dt_vis
 		if end_t > 2.2 and not hud.end_card:
@@ -492,11 +651,17 @@ func _process(delta: float) -> void:
 			_finish()
 	elif stills_dir != "" and not still_frames.is_empty() and sim.frame > int(still_frames.max()):
 		_finish()
+	perf_t_us = Time.get_ticks_usec() - t_in
 
 func _finish() -> void:
 	finished = true
 	if perf:
-		var a: Array = perf_dt.slice(60)
+		var sm: Array = perf_dt.slice(60)
+		sm.sort()
+		if not sm.is_empty():
+			print("[perf] engine delta (smoothed): median=%.2fms 1%%low=%.2fms worst=%.2fms" % [float(sm[sm.size() / 2]) * 1000.0, float(sm[int(sm.size() * 0.99)]) * 1000.0, float(sm[sm.size() - 1]) * 1000.0])
+		# the headline numbers are wall-clock frame intervals
+		var a: Array = perf_wall.slice(60)
 		a.sort()
 		if not a.is_empty():
 			var med: float = a[a.size() / 2]
@@ -504,21 +669,27 @@ func _finish() -> void:
 			print("[perf] frames=%d median=%.2fms (%.0f fps) 1%%low=%.2fms (%.0f fps) worst=%.2fms" % [a.size(), med * 1000.0, 1.0 / med, p99 * 1000.0, 1.0 / p99, (a[a.size() - 1] as float) * 1000.0])
 			# every hitch (a frame over 25 ms) with where it happened, so a spike can be traced to its cause
 			var n_h := 0
-			for i in range(60, perf_dt.size()):
-				var dtf: float = perf_dt[i]
+			for i in range(60, perf_wall.size()):
+				var dtf: float = perf_wall[i]
 				if dtf > 0.025:
 					n_h += 1
 					if n_h <= 40:
 						print("[hitch] %.1fms render_frame=%d sim_frame=%d beat=%s cut=%s" % [dtf * 1000.0, i, perf_info[i][0], perf_info[i][1], perf_info[i][2]])
 			print("[perf] hitches over 25 ms: %d" % n_h)
 			var hl: Array = []
-			for i in range(60, perf_dt.size()):
-				if float(perf_dt[i]) > 0.025 and hl.size() < 60:
-					hl.append("%.0f@%d/%s/%s" % [float(perf_dt[i]) * 1000.0, perf_info[i][0], perf_info[i][1], perf_info[i][2]])
+			for i in range(60, perf_wall.size()):
+				if float(perf_wall[i]) > 0.025 and hl.size() < 60:
+					hl.append("%.0f@%d/%s/%s" % [float(perf_wall[i]) * 1000.0, perf_info[i][0], perf_info[i][1], perf_info[i][2]])
 			if OS.has_feature("web"):
 				JavaScriptBridge.eval("window.__juno.hitches = '%s';" % " ".join(hl), true)
 			if OS.has_feature("web"):
 				JavaScriptBridge.eval("window.__juno.perf = '%s';" % ("frames=%d median=%.2fms 1%%low=%.2fms worst=%.2fms hitches=%d" % [a.size(), med * 1000.0, p99 * 1000.0, (a[a.size() - 1] as float) * 1000.0, n_h]), true)
+	if perf_log != "":
+		var fh := FileAccess.open(perf_log, FileAccess.WRITE)
+		if fh:
+			fh.store_string("\n".join(perf_rows) + "\n")
+			fh.close()
+			print("[perf] per-frame log: %s (%d rows)" % [perf_log, perf_rows.size() - 1])
 	if check:
 		_check_summary()
 	if OS.has_feature("web"):
@@ -684,7 +855,7 @@ func _light(dt: float) -> void:
 	flash = fl
 	key.light_energy = key_energy * (1.0 + fl * 1.6)
 	var kl := key.light_color.srgb_to_linear()
-	RenderingServer.global_shader_parameter_set("key_col", Vector3(kl.r, kl.g, kl.b) * key.light_energy)
+	RenderingServer.global_shader_parameter_set("key_col", Vector3(kl.r, kl.g, kl.b) * key.light_energy * (1.0 if key.visible else 0.0))
 	sky_mat.set_shader_parameter("flash", fl)
 	post_mat.set_shader_parameter("flash", fl * 0.35)
 	var fade := 0.0
@@ -1184,6 +1355,7 @@ func _camera(dt: float) -> void:
 	var fov := 50.0
 	var roll := 0.0
 	var focus_d := 6.0
+	var focus_band := 1.0
 	var omega_p := 14.0
 	var omega_l := 16.0
 	if sim.cut != "":
@@ -1198,8 +1370,8 @@ func _camera(dt: float) -> void:
 		focus_d = pos.distance_to(look)
 	else:
 		var rr := _fight_camera(dt)
-		pos = rr[0]; look = rr[1]; fov = rr[2]; focus_d = rr[3]
-		shot = "play"
+		pos = rr[0]; look = rr[1]; fov = rr[2]; focus_d = rr[3]; focus_band = rr[4]
+		shot = "play" if cam_cut_n == 0 else "play%d" % cam_cut_n
 		omega_p = 6.5
 		omega_l = 8.0
 	# the lens itself never jumps inside a shot: a critically damped follow on position and aim, with a speed limit
@@ -1242,6 +1414,7 @@ func _camera(dt: float) -> void:
 	cam_prev_shot = shot
 	_near_fade(pos)
 	post_mat.set_shader_parameter("focus", focus_d)
+	post_mat.set_shader_parameter("focus_band", focus_band)
 	if cam_attr:
 		cam_attr.dof_blur_far_distance = focus_d + 1.5
 	rain_mat.set_shader_parameter("cam_pos", pos)
@@ -1275,7 +1448,7 @@ func _fight_camera(dt: float) -> Array:
 	cam_manual_t -= dt
 	if cam_manual_t <= 0.0:
 		cam_manual = cam_manual.lerp(Vector2.ZERO, 1.0 - exp(-dt * 1.2))
-	var playing := cam_prev_shot == "play" and cam_tgt_s != Vector3.INF
+	var playing := cam_prev_shot.begins_with("play") and cam_tgt_s != Vector3.INF
 	# lock-on
 	var cur = null
 	var best = null
@@ -1328,7 +1501,7 @@ func _fight_camera(dt: float) -> Array:
 	var look_h := lerpf(h_p * 0.62, maxf(h_p, h_t) * 0.5, cam_lockw * 0.5)
 	# three-quarter: the lens swings off the fight line to the side with more room (held, then eased across)
 	var theta := deg_to_rad(lerpf(22.0, 40.0, cam_lockw))
-	var d_min := 4.6 if form == "human" else 7.0
+	var d_min := 4.6 if form == "human" else 8.4
 	var lateral := maxf(sep * 0.45 * sin(theta) + r_p, sep * 0.55 * sin(theta) + r_t)
 	var fit_d := sep * 0.45 * cos(theta) + r_p + lateral / (0.83 * 0.72)
 	fit_d = maxf(fit_d, maxf(h_p, h_t) * 0.62 / 0.47 + sep * 0.45 * cos(theta) * 0.5)
@@ -1342,8 +1515,8 @@ func _fight_camera(dt: float) -> Array:
 	var best_extra := 0.0
 	var best_lift := 0.0
 	for sd in [cam_side, -cam_side]:
-		for extra in [0.0, 0.35, 0.7, 1.05]:
-			for lift in [0.0, 0.45]:
+		for extra in [0.0, 0.35, 0.7, 1.05, 1.4]:
+			for lift in [0.0, 0.45, 0.8]:
 				# (a higher crane looks over a container or the bulkhead instead of being pulled in to the player's back)
 				var pt: float = pitch + float(lift)
 				var bk := (-dir_l).rotated(Vector3.UP, (theta + extra) * float(sd) + cam_manual.x)
@@ -1360,11 +1533,43 @@ func _fight_camera(dt: float) -> Array:
 		cam_side_hold = maxf(cam_side_hold - dt * 2.0, 0.0)
 	var bk_now := (-dir_l).rotated(Vector3.UP, (theta + cam_extra) * cam_side + cam_manual.x)
 	var f_now := _cam_free(aim, _cam_room(aim + bk_now * dist * cos(pitch + cam_lift) + Vector3(0, dist * sin(pitch + cam_lift), 0)), 1.1, 12)
+	cam_cut_cool -= dt
+	var side_cut := false
 	if cam_side_hold > (0.12 if f_now < 0.55 else 0.5) or not playing:
-		cam_side = best_side
+		# changing sides is a cut, never a swing round behind the player: the swing passed right over his head
+		# (pinned between him and a container or the mast it collapsed to a look straight down)
+		if playing and best_side != cam_side:
+			if cam_cut_cool <= 0.0 or f_now < 0.55:
+				side_cut = true
+				cam_cut_n += 1
+				cam_cut_cool = 2.0
+				cam_side = best_side
+				cam_side_hold = 0.0
+		else:
+			cam_side = best_side
+			cam_side_hold = 0.0
+	# the free spot is far round from a blocked one (backed against a container, the free room is out to the side):
+	# cut to it. Swinging there passed through the blocked arc, where the follow pulled the lens into his back.
+	if playing and not side_cut and best_side == cam_side and f_now < 0.55 and cam_cut_cool <= 0.0 \
+			and (absf(best_extra - cam_extra) > 0.45 or absf(best_lift - cam_lift) > 0.3) and best_sc > f_now + 0.2:
+		side_cut = true
+		cam_cut_n += 1
+		cam_cut_cool = 2.0
 		cam_side_hold = 0.0
+	# the player ran in under the lens (a charge to the rail where the lens cannot back off, or the follow lagging):
+	# cut to the best spot rather than hang over his head
+	if playing and not side_cut and cam_p != Vector3.INF and cam_cut_cool <= 1.5:
+		if Vector2(cam_p.x - ppos.x, cam_p.z - ppos.z).length() < r_p + 0.9:
+			side_cut = true
+			cam_cut_n += 1
+			cam_cut_cool = 2.0
+			cam_side = best_side
+			cam_side_hold = 0.0
+	if side_cut:
+		cam_extra = best_extra; cam_lift = best_lift; cam_side_s = cam_side
 	cam_extra = best_extra if not playing else move_toward(cam_extra, best_extra if best_side == cam_side else cam_extra, dt * 0.9)
-	cam_lift = best_lift if not playing else move_toward(cam_lift, best_lift, dt * 0.6)
+	# (backed against a container the crane rises over its top quickly, before the follow pulls the lens into his back)
+	cam_lift = best_lift if not playing else move_toward(cam_lift, best_lift, dt * (1.4 if f_now < 0.55 else 0.6))
 	cam_side_s = cam_side if not playing else move_toward(cam_side_s, cam_side, dt * 1.1)
 	pitch += cam_lift
 	var back := (-dir_l).rotated(Vector3.UP, (theta + cam_extra) * cam_side_s + cam_manual.x)
@@ -1372,19 +1577,27 @@ func _fight_camera(dt: float) -> Array:
 	var cross := 1.0 - absf(cam_side_s)
 	var pos := aim + back * dist * cos(pitch) + Vector3(0, dist * sin(pitch) + cross * 1.2 * cam_lockw, 0)
 	pos = _cam_room(pos)
-	pos = _cam_clear(aim, pos, dt, not playing)
+	pos = _cam_clear(aim, pos, dt, not playing or side_cut)
 	# pulled in close behind a big body: rise and look down over the shoulder instead of sitting in his back
 	var hd := Vector2(pos.x - ppos.x, pos.z - ppos.z).length()
 	var want_up := 0.0
 	if hd < r_p + 2.2:
 		want_up = maxf(0.0, ppos.y + h_p + lerpf(1.9, 0.4, clampf((hd - r_p) / 2.2, 0.0, 1.0)) - pos.y)
-	cam_up_s = want_up if not playing else move_toward(cam_up_s, want_up, dt * 2.0)
+	cam_up_s = want_up if not playing or side_cut else move_toward(cam_up_s, want_up, dt * 2.0)
 	pos.y += cam_up_s
-	var fov := 50.0 if form == "brawn" else 54.0
+	var fov := 52.0 if form == "brawn" else 54.0
+	# held in close by the set: a wider lens keeps the whole body in the frame (at most ~60% of its height)
+	var d_body := pos.distance_to(ppos + Vector3(0, h_p * 0.5, 0))
+	fov = clampf(maxf(fov, rad_to_deg(2.0 * atan(h_p / (1.2 * maxf(d_body, 0.5))))), fov, 76.0)
+	cam_fov_s = fov if not playing or side_cut or cam_fov_s <= 0.0 else move_toward(cam_fov_s, fov, dt * 30.0)
+	fov = cam_fov_s
 	if check and sim.frame % 30 == 0:
-		print("[cam] f=%d lock=%s sep=%.1f side=%.2f extra=%.2f dist=%.1f want=%s got=%s hd=%.1f up=%.2f" % [sim.frame, tkind if has_t else "-", sep, cam_side_s, cam_extra, dist,
-			str((aim + back * dist * cos(pitch)).snapped(Vector3.ONE * 0.1)), str(pos.snapped(Vector3.ONE * 0.1)), hd, cam_up_s])
-	return [pos, aim, fov, pos.distance_to(lerp(ppos, cam_tgt_s, 0.5) + Vector3(0, look_h, 0))]
+		print("[cam] f=%d lock=%s sep=%.1f side=%.2f extra=%.2f dist=%.1f want=%s got=%s hd=%.1f up=%.2f pl=%s f_now=%.2f best=%d/%.2f/%.2f sc=%.2f" % [sim.frame, tkind if has_t else "-", sep, cam_side_s, cam_extra, dist,
+			str((aim + back * dist * cos(pitch)).snapped(Vector3.ONE * 0.1)), str(pos.snapped(Vector3.ONE * 0.1)), hd, cam_up_s, str(ppos.snapped(Vector3.ONE * 0.1)), f_now, best_side, best_extra, best_lift, best_sc])
+	# focus on the player (he was in the near blur when the focus sat between him and the foe); sharp out to the foe
+	var fd_p := pos.distance_to(ppos + Vector3(0, h_p * 0.6, 0))
+	var fd_t := pos.distance_to(cam_tgt_s + Vector3(0, h_t * 0.5, 0)) if has_t else fd_p
+	return [pos, aim, fov, fd_p, maxf(fd_t - fd_p, 0.0) + 1.0]
 
 ## keep a camera spot over the ship: inboard of the bulwarks, or out over the sea but high enough to see over them
 ## (the deck is narrow; the room outboard lets the lens stand off a fight on the rail side). Smooth, so it never pops.
@@ -1523,13 +1736,19 @@ func _cam_unbody(p: Vector3) -> Vector3:
 func _cam_free(focus: Vector3, pos: Vector3, m: float, steps: int = 24) -> float:
 	# (a player standing against the mast or a container has the aim point inside the margin: the line counts as
 	# blocked only once it has left that and meets the set again, or the lens collapsed onto his head)
+	# (but a line that never leaves that margin and runs on into the set itself is blocked: it scored a spot behind a
+	# container as free when the player stood within a metre of it, and the hard limit then pulled the lens overhead)
 	var outside := not _cam_solid(focus, m)
+	# (only when the aim point itself is clear of the set: aimed into the bulkhead from beside it, every line counted
+	# as blocked and the lens was pulled in over his head)
+	var tight := m > 0.3 and not _cam_solid(focus, 0.25)
 	for i in range(1, steps + 1):
 		var u := float(i) / float(steps)
-		var sol := _cam_solid(focus.lerp(pos, u), m)
+		var q := focus.lerp(pos, u)
+		var sol := _cam_solid(q, m)
 		if not sol:
 			outside = true
-		elif outside:
+		elif outside or (tight and _cam_solid(q, 0.25)):
 			return float(i - 1) / float(steps)
 	return 1.0
 
@@ -1637,8 +1856,11 @@ func _cut_camera() -> Array:
 				# the fall: high over the Alpha, a slow drift round it, so its whole length on the deck reads
 				var dir := (side + away * 0.4).normalized().rotated(Vector3.UP, lerpf(0.0, 0.4, (ct - 0.7) / 1.7))
 				return [_free_orbit(a, dir, 6.2, 3.8, false), a + Vector3(0, 0.45, 0), 44.0, 0.0, "ad_orbit"]
-			# BRAWNSTONE over it: from beyond the fallen Alpha, it lies across the foreground, he stands behind it
-			return [_free_orbit(a, (away + side * 0.55).normalized(), 7.0, 3.0, false), mid + Vector3(0, 0.9, 0), 42.0, 0.0, "ad_stand"]
+			# the last shot, kept simple: low and wide, looking into the red storm glow, so BRAWNSTONE standing and the
+			# Alpha lying read as two clean silhouettes against the sky instead of two dark masses over each other
+			var red := Vector3(-0.8, 0.0, -0.6).normalized()
+			var want := (-red + side * 0.35).normalized()
+			return [_free_orbit(mid, want, 9.0, 2.4, false), mid + Vector3(0, 1.2, 0), 40.0, 0.0, "ad_stand"]
 	return [ppos + Vector3(-4, 2, 0), ppos, 50.0, 0.0, "none"]
 
 ## a camera spot round `c`: the free spot (on the deck, not in the set, not in a body, a clear line to `c`) whose
@@ -1843,6 +2065,32 @@ func _check_frame() -> void:
 	var prr := brawn if str(sim.pl["form"]) == "brawn" else juno
 	if prr.visible and prr.near_fade > 0.3:
 		_flag("player_faded", "%.2f" % prr.near_fade)
+	# in play: the lens right over the player's head (looking down on him), or the player filling the frame
+	if sim.cut == "" and prr.visible:
+		var pp: Vector3 = sim.pl["pos"]
+		var hd := Vector2(cp.x - pp.x, cp.z - pp.z).length()
+		if hd < 1.6 and cp.y > pp.y + prr.height:
+			_flag("cam_overhead", "hd=%.2f h=%.2f" % [hd, cp.y - pp.y])
+		# (each posed part's own box: one world box round the whole rig swells under perspective and overstated it)
+		var y0 := 1e9
+		var y1 := -1e9
+		var behind := false
+		for mi in prr.parts:
+			if not mi.visible:
+				continue
+			var ab: AABB = mi.get_aabb()
+			for k in 8:
+				var c: Vector3 = mi.global_transform * ab.get_endpoint(k)
+				if cam.is_position_behind(c):
+					behind = true
+					break
+				var y := cam.unproject_position(c).y
+				y0 = minf(y0, y); y1 = maxf(y1, y)
+		if not behind and y1 > y0:
+			var vh := maxf(get_viewport().get_visible_rect().size.y, 1.0)
+			var fill: float = (minf(y1, vh) - maxf(y0, 0.0)) / vh
+			if fill > 0.62:
+				_flag("player_fills_frame", "%.2f" % fill)
 	if shot == last_shot and last_cam_fwd != Vector3.ZERO:
 		var jump := cp.distance_to(last_cam_pos)
 		var turn := rad_to_deg(cf.angle_to(last_cam_fwd))

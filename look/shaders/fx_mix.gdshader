@@ -10,6 +10,13 @@ void fragment() {
 	float d = UV2.x > 0.5 ? length(UV - 0.5) * 2.0 : abs(UV.y - 0.5) * 2.0;
 	float rag = vnoise(UV * vec2(9.0, 5.0) + UV2.y * 17.0) * 0.45;
 	float a = 1.0 - step(0.98 - rag, d);
+	// the card colours are written as sRGB; the desktop renderer takes a vertex colour as linear light, which turned the
+	// near-black spray (0.055) into flat grey cut-outs over the characters. The browser renderer keeps sRGB as is.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALBEDO = COLOR.rgb;
+#else
+	vec3 c = max(COLOR.rgb, vec3(0.0));
+	ALBEDO = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+#endif
 	ALPHA = COLOR.a * a;
 }

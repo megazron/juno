@@ -26,7 +26,13 @@ global uniform vec3 amb_col;          // the ambient light colour
 // the deck lamps for the browser build's own shading: position + range, colour times energy (linear)
 global uniform vec4 omni_p0; global uniform vec4 omni_p1; global uniform vec4 omni_p2; global uniform vec4 omni_p3; global uniform vec4 omni_p4;
 global uniform vec3 omni_c0; global uniform vec3 omni_c1; global uniform vec3 omni_c2; global uniform vec3 omni_c3; global uniform vec3 omni_c4;
-global uniform int shade_debug;       // renderer diagnosis (0 = off): 3 flat 1, 4 band value, 5 light colour, 6 attenuation, 7 no key
+global uniform int shade_debug;       // renderer diagnosis (0 = off): 3 flat 1, 4 band value, 5 light colour, 6 attenuation, 7 no key, 8 material tag
+global uniform int calib;             // calibration renders (bits): 1 no per-surface haze (browser build), 2 no emission, 4 no browser cast shadows
+// the browser build's own shading: gains on the key light, the ambient and the lamps, and on the facet edges, fitted
+// per material against the desktop renderer over many frame pairs (tools/calib_fit.py); set from look/characters.gd
+uniform vec3 compat_gain = vec3(1.6, 2.0, 4.0);
+uniform float compat_edge = 0.3;
+uniform vec3 mat_tag = vec3(0.0);     // a flat colour per material for the calibration's material masks
 // The Compatibility renderer (browser build) hands colour uniforms over as written (sRGB); the desktop renderer
 // converts them to linear first. lin_col() does that conversion there, so the colours match.
 vec3 lin_col(vec3 c) {
@@ -173,8 +179,52 @@ vec3 compat_omni(vec4 lp, vec3 lc, vec3 wp, vec3 wn) {
 	float att = nd * pow(max(dist, 0.0001), -1.2);
 	return lc * att * smoothstep(-0.1, 0.6, dot(wn, d / max(dist, 1e-4))) * fill_k;
 }
+// cast shadows for the browser build (it has no shadow map there): the set's big blocks as boxes (containers, winch,
+// bulkhead, bulwarks), the characters as upright capsules from their posed boxes; each a ray test toward the key
+// light, softened by how deep the ray runs through the block, plus a contact darkening right under each character
+uniform vec4 sh_min[12];
+uniform vec4 sh_max[12];
+uniform int sh_n = 0;
+uniform vec4 sh_cap[6];               // xyz = foot of the body, w = radius
+uniform vec4 sh_caph[6];              // x = height, y = strength
+uniform int sh_cn = 0;
+vec2 compat_shadow(vec3 wp, vec3 L) {
+	float sh = 0.0;
+	vec3 o = wp + L * 0.03;
+	vec3 inv = 1.0 / (L + vec3(1e-5));
+	for (int i = 0; i < 12; i++) {
+		if (i >= sh_n) break;
+		vec3 t0 = (sh_min[i].xyz - o) * inv;
+		vec3 t1 = (sh_max[i].xyz - o) * inv;
+		vec3 tn = min(t0, t1), tf = max(t0, t1);
+		float a = max(max(tn.x, tn.y), max(tn.z, 0.0));
+		float b = min(tf.x, min(tf.y, tf.z));
+		sh = max(sh, smoothstep(0.0, 0.3, b - a));
+	}
+	float ao = 1.0;
+	vec2 kxz = L.xz / max(L.y, 0.05);
+	for (int i = 0; i < 6; i++) {
+		if (i >= sh_cn) break;
+		vec3 f = sh_cap[i].xyz;
+		float r = sh_cap[i].w;
+		float y0 = max(wp.y, f.y), y1 = f.y + sh_caph[i].x;
+		if (y1 > y0) {
+			vec2 q0 = wp.xz + kxz * (y0 - wp.y), q1 = wp.xz + kxz * (y1 - wp.y);
+			vec2 sg = q1 - q0;
+			float u = clamp(dot(f.xz - q0, sg) / max(dot(sg, sg), 1e-5), 0.0, 1.0);
+			float d = length(q0 + sg * u - f.xz);
+			sh = max(sh, (1.0 - smoothstep(r * 0.55, r * 1.25, d)) * sh_caph[i].y);
+		}
+		float near = (1.0 - smoothstep(0.0, r * 1.6, length(wp.xz - f.xz))) * (1.0 - smoothstep(0.0, 0.35, wp.y - f.y));
+		ao = min(ao, 1.0 - near * 0.55);
+	}
+	return vec2(1.0 - sh, ao);
+}
 // the post pass's layered haze, done per surface in the browser build (its depth read is not to be trusted there)
 vec3 compat_haze(vec3 c, vec3 wp, vec3 cam, float dist, float t) {
+	if ((calib & 1) != 0) {
+		return c;
+	}
 	float drift = vnoise(wp.xz * 0.06 + vec2(t * 0.05, t * 0.02)) * 0.6 + vnoise(wp.xz * 0.21 - t * 0.08) * 0.4;
 	float h_near = smoothstep(7.0, 22.0, dist) * 0.24;
 	float h_mid = smoothstep(18.0, 60.0, dist) * 0.24;
@@ -193,25 +243,25 @@ vec3 compat_shade(vec3 albedo, vec3 n, vec3 view, mat4 view_m, mat4 inv_view_m, 
 	vec3 bn = normalize(mix(n, normalize(v_sheen_n), band_round));
 	float ndl = dot(bn, L);
 	float e = (v_stroke - 0.5) * 0.22;
-	float b1 = smoothstep(-0.08 + e - band_soft, -0.08 + e + band_soft, ndl);
-	float b2 = smoothstep(0.42 + e - band_soft, 0.42 + e + band_soft, ndl);
-	float v = mix(mix(0.0, mid_value, b1), 1.0, b2);
-	band = clamp(v + v_edge * b1 * 0.6, 0.0, 1.0);
 	vec3 wp = (inv_view_m * vec4(vtx, 1.0)).xyz;
 	vec3 wn = normalize((inv_view_m * vec4(n, 0.0)).xyz);
+	vec2 so = (calib & 4) != 0 ? vec2(1.0) : compat_shadow(wp, key_dir);
+	float b1 = smoothstep(-0.08 + e - band_soft, -0.08 + e + band_soft, ndl);
+	float b2 = smoothstep(0.42 + e - band_soft, 0.42 + e + band_soft, ndl);
+	band = clamp(mix(mix(0.0, mid_value, b1), 1.0, b2) + v_edge * b1 * 0.6, 0.0, 1.0);
+	b1 *= so.x; b2 *= so.x;                       // the shadow joins the dark band, as on the desktop
+	float v = mix(mix(0.0, mid_value, b1), 1.0, b2);
 	vec3 fill = compat_omni(omni_p0, omni_c0, wp, wn) + compat_omni(omni_p1, omni_c1, wp, wn) + compat_omni(omni_p2, omni_c2, wp, wn)
 		+ compat_omni(omni_p3, omni_c3, wp, wn) + compat_omni(omni_p4, omni_c4, wp, wn);
-	// (gains measured against the desktop renderer on the same frame: its surfaces came out about 1.5x brighter in
-	// the key light and far brighter near the lamps than this approximation)
-	vec3 c = albedo * (key_col * v * lin_col(lit_tint) * 1.6 + amb_col * 2.0 + fill * 4.0);
-	c += key_col * v_edge * b1 * edge_strength * 0.3;
+	vec3 c = albedo * (key_col * v * lin_col(lit_tint) * compat_gain.x + (amb_col * compat_gain.y + fill * compat_gain.z) * so.y);
+	c += key_col * v_edge * b1 * edge_strength * compat_edge;
 	if (sheen > 0.0) {
 		vec3 h = normalize(L + view);
 		float sk = sheen;
 		if (sheen_graze > 0.0) {
 			sk *= mix(1.0, smoothstep(0.72, 0.9, 1.0 - max(dot(n, view), 0.0)) * smoothstep(4.0, 9.0, v_camd), sheen_graze);
 		}
-		c += key_col * smoothstep(0.992, 0.996, dot(normalize(v_sheen_n), h) + (v_stroke - 0.5) * 0.04) * sk;
+		c += key_col * smoothstep(0.992, 0.996, dot(normalize(v_sheen_n), h) + (v_stroke - 0.5) * 0.04) * sk * so.x;
 	}
 	return c;
 }

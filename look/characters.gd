@@ -442,7 +442,7 @@ static func _mirror_x(half: Array) -> Array:
 	return out
 
 static func juno(rim: Color) -> Rig:
-	var r := Rig.new(char_material(rim, 0.0, 0.0, 0.4, 4.0, 0.55))
+	var r := Rig.new(char_material(rim, 0.0, 0.0, 0.4, 4.0, 0.8))
 	r.name = "Juno"
 	r.height = 1.72
 	r.joint("hips", "", Vector3(0, 0.92, 0))

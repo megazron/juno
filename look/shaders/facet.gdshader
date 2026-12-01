@@ -72,7 +72,7 @@ void fragment() {
 		float c = max(c1, c2 * 0.6) * smoothstep(0.45, 0.65, vnoise(q3.xy * 0.5 + 3.0)) * near_k;
 		em += lin_col(crack_color) * c * crack;
 	}
-	EMISSION = em;
+	EMISSION = (calib & 2) != 0 ? vec3(0.0) : em;
 	if (shade_debug == 1) {
 		EMISSION = COLOR.rgb;          // the vertex colour as it arrives
 		ALBEDO = vec3(0.0);
@@ -88,7 +88,14 @@ void fragment() {
 	if (ink_amount > 0.5) {
 		ALBEDO = ink_subject ? vec3(1.0, band_c, step(0.05, COLOR.a)) : vec3(0.0);
 	}
+	if (shade_debug == 8) {
+		ALBEDO = mat_tag;
+	}
 #else
+	if (shade_debug == 8) {
+		ALBEDO = vec3(0.0);
+		EMISSION = mat_tag;
+	}
 	if (ink_amount > 0.5) {
 		// ID buffer for the ink frame: subject R = 1, light band in G (from light()), glow in B; everything else black
 		ALBEDO = ink_subject ? vec3(0.0, 1.0, 0.0) : vec3(0.0);

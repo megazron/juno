@@ -24,7 +24,7 @@ static func blank() -> Dictionary:
 		"dodge": false, "skip": false, "fortress": false, "form": -1}
 
 func toward(sim: SliceSim, p: Vector3) -> Vector2:
-	var d := p - (sim.pl["pos"] as Vector3)
+	var d := sim.via_door(sim.pl["pos"], p) - (sim.pl["pos"] as Vector3)
 	var v := Vector2(d.x, d.z)
 	return v.normalized() if v.length() > 0.05 else Vector2.ZERO
 

@@ -36,6 +36,9 @@ void fragment() {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	float band_c;
 	ALBEDO = compat_haze(compat_shade(ALBEDO, NORMAL, VIEW, VIEW_MATRIX, INV_VIEW_MATRIX, VERTEX, band_c), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, INV_VIEW_MATRIX[3].xyz, length(VERTEX), TIME);
+	if (shade_debug == 8) { ALBEDO = mat_tag; }
+#else
+	if (shade_debug == 8) { ALBEDO = vec3(0.0); EMISSION = mat_tag; }
 #endif
 	if (ink_amount > 0.5) { ALBEDO = vec3(0.0); }
 }

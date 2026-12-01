@@ -28,6 +28,8 @@ const X_MAX := 27.4               # the bow of deck B
 const HATCH := Rect2(7.4, -4.4, 2.2, 8.8)       # the rotten hold hatch, the full width of deck A
 const LEVER := Vector3(10.75, 0.0, 3.35)         # the winch lever that drops the steel cover
 const OBST := [Rect2(-8.2, -4.4, 6.0, 2.5), Rect2(-4.0, -4.4, 6.0, 2.4), Rect2(10.1, 2.85, 1.3, 1.5)]
+## round posts on deck B: the mast and the capstan [centre x/z, radius] (bodies walked through them)
+const POSTS := [[Vector2(24.5, -3.4), 0.22], [Vector2(25.5, 3.3), 0.5]]
 const CHARGE_BREAK := 2.4
 const ALPHA_REAR_F := 40          # the rear-up tell before the slam (frames)
 const ALPHA_SLAM_R := 3.0         # the slam's ring on the deck (metres)
@@ -693,6 +695,21 @@ func _door_contact(p: Vector3, charging: bool) -> void:
 			pl["stun"] = 24
 			pl["kb"] = Vector3(-4, 0, 0)
 
+## the way to a point on the other side of the bulkhead once the door is open: first to the front of the door on this
+## side, then through it (a straight line pinned the Alpha and the player against the wall either side of it)
+func via_door(from: Vector3, to: Vector3) -> Vector3:
+	if not door_broken:
+		return to
+	var mid := BULKHEAD_X + BULKHEAD_T * 0.5
+	var a := from.x < mid
+	if a == (to.x < mid):
+		return to
+	var side := -1.0 if a else 1.0
+	var dz := clampf(from.z, -DOOR_Z + 0.45, DOOR_Z - 0.45)
+	if absf(from.z) < DOOR_Z - 0.3 and absf(from.x - mid) < 1.4:
+		return Vector3(mid - side * 1.8, from.y, dz)
+	return Vector3(mid + side * 1.3, from.y, dz)
+
 # ------------------------------------------------------------------------------------------------ collision
 func _rects() -> Array:
 	var out: Array = OBST.duplicate()
@@ -708,6 +725,9 @@ func _blocked(p: Vector3, r: float) -> bool:
 	for rc in _rects():
 		var q := Vector2(clampf(p.x, (rc as Rect2).position.x, (rc as Rect2).end.x), clampf(p.z, (rc as Rect2).position.y, (rc as Rect2).end.y))
 		if q.distance_to(Vector2(p.x, p.z)) < r:
+			return true
+	for po in POSTS:
+		if Vector2(p.x, p.z).distance_to(po[0]) < r + float(po[1]):
 			return true
 	return false
 
@@ -727,6 +747,13 @@ func _collide(p: Vector3, r: float, with_walls: bool) -> Vector3:
 			else:
 				var n := d.normalized() * (r - d.length())
 				p.x += n.x; p.z += n.y
+	for po in POSTS:
+		var c: Vector2 = po[0]
+		var dp := Vector2(p.x, p.z) - c
+		var rr: float = r + float(po[1])
+		if dp.length() < rr:
+			var nn := dp.normalized() if dp.length() > 1e-4 else Vector2(-1, 0)
+			p.x = c.x + nn.x * rr; p.z = c.y + nn.y * rr
 	if with_walls:
 		for w in walls:
 			var wp: Vector3 = w["pos"]
@@ -751,8 +778,11 @@ func _foes() -> void:
 		f["kb"] = kb.move_toward(Vector3.ZERO, 18.0 * DT)
 		f["sf"] = int(f["sf"]) + 1
 		var sf: int = f["sf"]
-		var to_p := ppos - pos
+		var way := via_door(pos, ppos)
+		var to_p := way - pos
 		var dist := Vector2(to_p.x, to_p.z).length()
+		if way != ppos:
+			dist += Vector2(ppos.x - way.x, ppos.z - way.z).length()     # the path through the door, not through the wall
 		match st:
 			"wait":
 				if sf >= int(f["delay"]):

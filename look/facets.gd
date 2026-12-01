@@ -92,12 +92,18 @@ func add_tris(pts: PackedVector3Array, xf: Transform3D, pal: Array, glow: float 
 	# the sharp lit-edge highlight belongs to crystal (saturated green palettes); stone, steel and cloth keep a faint one
 	var sat := 0.0
 	var hue := 0.0
+	var val := 0.0
 	for pc in pal:
 		sat += (pc as Color).s
 		hue += (pc as Color).h
+		val += (pc as Color).v
 	var np := maxf(1.0, float(pal.size()))
 	var crystal := sat / np > 0.45 and hue / np > 0.3 and hue / np < 0.55
 	var edge_w := 1.0 if crystal else 0.08
+	# dark cloth, hair and lacquer: no edge line at all (on a near-black surface even the faint one drew every facet
+	# like a wireframe in close shots)
+	if not crystal and val / np < 0.19:
+		edge_w = 0.0
 	var group_col := {}
 	var group_dir := {}
 	for ti in tris.size():

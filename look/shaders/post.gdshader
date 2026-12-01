@@ -9,14 +9,16 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 
 uniform float focus = 6.0;           // metres
 uniform float dof_far = 0.55;        // blur growth behind focus
-uniform float dof_near = 0.6;
+uniform float dof_near = 0.3;
+uniform float focus_band = 1.0;      // metres past the focus that stay sharp (the player to the foe he is locked on to)
 uniform float dof_max = 3.4;         // max mip
 uniform vec3 haze_near : source_color = vec3(0.035, 0.085, 0.078);
 uniform vec3 haze_far : source_color = vec3(0.11, 0.19, 0.18);
 uniform vec3 haze_red : source_color = vec3(0.32, 0.035, 0.045);
 uniform vec3 red_dir = vec3(-0.8, 0.12, -0.6);   // world direction of the red storm glow (same as the sky)
 uniform bool depth_ok = true;        // false: the depth texture came back empty (fallback: built-in fog + DOF, no ink)
-uniform int debug_view = 0;          // 1 raw scene (no post), 2 linear depth (0-40 m ramp, sky red), 3 haze amount
+uniform bool post_haze = true;       // false in the browser build: its surfaces haze themselves
+uniform int debug_view = 0;          // 1 raw scene (no post), 2 linear depth (0-40 m ramp, sky red), 3 haze/ink/coc, 5 after DOF, 6 before grade
 uniform float haze_k = 1.0;
 uniform float ink_line = 1.7;        // silhouette ink width (px at 1080p)
 uniform vec2 hit_uv = vec2(0.5, 0.5);
@@ -36,13 +38,13 @@ vec3 lin_col(vec3 c) {
 	return c;
 #endif
 }
-// The Compatibility renderer (the browser build) keeps the 3D frame in an RGB10A2 buffer as sRGB times a luminance
-// multiplier (0.25 with glow on, so a little HDR survives), and encodes whatever this pass writes the same way. Read
-// raw, the frame came back as sRGB * 0.25 taken for linear light: mid tones crushed to near black, highlights
-// flattened, the ink frame's ID buffer under its threshold. So the frame is decoded to linear here and the output
-// is handed back linear (divided by the exposure the renderer applies again).
+// The Compatibility renderer (the browser build): measured against the same frame drawn without this pass (raw
+// view, llvmpipe, glow on and off), its screen copy holds the frame as plain linear light, unscaled. v3 read it as
+// sRGB times 0.25 and decoded it: mid tones were crushed to black, edges and highlights over-saturated. Read as is;
+// the output is handed back divided by the exposure the renderer applies again.
 uniform float compat_lum = 1.0;
 uniform float compat_exposure = 1.0;
+uniform int compat_decode = 1;       // 1 linear as stored (measured); 0 the v3 sRGB decode, kept for diagnosis
 
 vec3 srgb_to_lin(vec3 c) {
 	c = max(c, vec3(0.0));
@@ -50,7 +52,10 @@ vec3 srgb_to_lin(vec3 c) {
 }
 vec3 scr(vec2 uv, float lod) {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	return srgb_to_lin(textureLod(screen_tex, uv, lod).rgb / compat_lum);
+	// (the browser renderer's screen copy has no mip levels: a read at any level above 0 of that incomplete chain
+	// comes back black in WebGL, so the depth of field turned every out-of-focus surface black; level 0 only there)
+	vec3 t = textureLod(screen_tex, uv, 0.0).rgb / compat_lum;
+	return compat_decode == 1 ? t : srgb_to_lin(t);
 #else
 	return textureLod(screen_tex, uv, lod).rgb;
 #endif
@@ -106,7 +111,8 @@ void fragment() {
 	if (debug_view == 2) dbg = sky ? vec3(1.0, 0.0, 0.0) : vec3(fract(z), clamp(z / 40.0, 0.0, 1.0), 0.0);
 
 	// depth of field: a small disk of taps at a mip that grows with the circle of confusion
-	float coc = z > focus ? (z - focus) / max(z, 0.01) * dof_far * 6.0 : (focus - z) / max(focus, 0.01) * dof_near * 6.0;
+	float zf = focus + focus_band;
+	float coc = z > zf ? (z - zf) / max(z, 0.01) * dof_far * 6.0 : (z < focus ? (focus - z) / max(focus, 0.01) * dof_near * 6.0 : 0.0);
 	coc = clamp(coc, 0.0, 1.0);
 	float lod = coc * dof_max;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -126,6 +132,7 @@ void fragment() {
 		col = mix(col, acc / 8.0, smoothstep(0.3, 1.2, lod));
 	}
 
+	if (debug_view == 5) dbg = col;
 	// silhouette ink: this pixel is IN FRONT of a depth jump (only silhouettes, never interior detail)
 	float w = ink_line * sc * (1.0 + ink_amount * 1.6);
 	float zmax = z;
@@ -144,7 +151,7 @@ void fragment() {
 	float h_far = smoothstep(35.0, 110.0, dist) * (sky ? 0.16 : 0.55);   // the sky paints its own depth
 	float mist = sky ? 0.0 : (1.0 - smoothstep(-1.0, 2.2, wp.y)) * smoothstep(4.0, 30.0, dist) * 0.35;
 	float haze = clamp((h_near + h_mid + h_far + mist) * (0.75 + 0.5 * drift) * haze_k, 0.0, 0.86);
-	if (!depth_ok) haze = 0.0;
+	if (!depth_ok || !post_haze) haze = 0.0;
 	haze *= 1.0 - smoothstep(1.2, 4.0, lum(col)) * 0.8;
 	vec3 hc = mix(lin_col(haze_near), lin_col(haze_far), smoothstep(10.0, 120.0, dist));
 	vec3 ray = normalize(wp - CAMERA_POSITION_WORLD);
@@ -155,6 +162,7 @@ void fragment() {
 	if (debug_view == 3) dbg = vec3(haze, ink, coc);
 	if (debug_view == 4) dbg = vec3(d * 60.0, d * 600.0, 0.0);
 
+	if (debug_view == 6) dbg = col;
 	// grade: deep green-black shadows, crushed blacks, accents kept clean, vignette
 	float L = lum(col);
 	col = mix(col, col * vec3(0.82, 1.04, 0.98), 1.0 - smoothstep(0.0, 0.25, L));

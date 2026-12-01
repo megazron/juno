@@ -8,6 +8,8 @@ extends Node3D
 var set_mat: ShaderMaterial
 var far_mat: ShaderMaterial
 var deck_mat: ShaderMaterial
+var door_mat: ShaderMaterial
+var sea_mat: ShaderMaterial
 var hatch_whole: MeshInstance3D
 var hatch_broken: MeshInstance3D
 var cover: MeshInstance3D
@@ -164,6 +166,7 @@ func build() -> void:
 	# the cargo door: four plates, so it can come apart
 	var dmat := set_mat.duplicate() as ShaderMaterial
 	dmat.set_shader_parameter("ink_subject", true)
+	door_mat = dmat
 	for k in 4:
 		f = Facets.new(30 + k)
 		var hz := dz * 0.5
@@ -208,6 +211,7 @@ func build() -> void:
 	# white blotches over the rail
 	sm.set_shader_parameter("sheen_graze", 1.0)
 	sea.material_override = sm
+	sea_mat = sm
 	sea.position = Vector3(8, -2.6, 0)
 	sea.extra_cull_margin = 4.0
 	add_child(sea)
